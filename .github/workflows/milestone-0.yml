@@ -38,11 +38,11 @@ jobs:
 
   mac:
     name: Mac app, PreviewHost and the canvas (${{ matrix.runner }})
-    # Apple silicon runners are often short of capacity; the Intel runner is a second chance.
+    # GitHub's Mac runners are often short of capacity, so several kinds are asked for at once.
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-latest, macos-15-intel]
+        runner: [macos-26, macos-15, macos-14, macos-15-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
