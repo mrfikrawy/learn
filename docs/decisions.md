@@ -65,6 +65,10 @@ clock already moves. It is needed by `lab.advance` in milestone 4 and changes no
 **A flood of output is cut with a note.** The runner already cut at 200,000 characters; it now
 adds `[output cut: the program printed N characters]`.
 
+**Mutants run in the runner's own process.** `mutant()` used to start `python -m pytest` per
+planted bug. It now writes the bug, drops the lesson folder's modules from `sys.modules`, runs
+pytest in process and puts the file back, which keeps py-17-5 under the 10-second limit.
+
 **One lock for every platform.** `tools/python-env/requirements.lock` is a universal, hashed uv
 lock made from `requirements.in` (the packages the lessons list). The app installs it with
 `uv pip sync --require-hashes` and records its digest in `ready.json`, so a changed lock rebuilds

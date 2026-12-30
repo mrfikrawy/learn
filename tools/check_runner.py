@@ -13,6 +13,7 @@ The app starts this file in its own process. It is process separation, not a san
 import ast
 import asyncio
 import contextlib
+import importlib
 import io
 import json
 import linecache
@@ -205,7 +206,12 @@ class Runner:
         return types.SimpleNamespace(passed=code == 0, count=len(passed), names=set(passed))
 
     def mutant(self, path, old, new):
-        """Plant a bug in a project file and run the learner's own tests. 1 means the tests caught it."""
+        """Plant a bug in a project file and run the learner's own tests. 1 means the tests caught it.
+
+        The tests run in this process, like tests(), with the project's modules imported afresh,
+        so each mutant costs one pytest run and not one new Python. (The first version started a
+        new Python per mutant, which took py-17-5 past the lesson's time limit.)
+        """
         with open(path, encoding="utf-8") as f:
             original = f.read()
         if old not in original:
@@ -213,15 +219,21 @@ class Runner:
         try:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(original.replace(old, new))
-            with self.test_file() as test:
-                done = subprocess.run(
-                    [sys.executable, "-B", "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", test],
-                    capture_output=True, timeout=60,
-                )
-            return 0 if done.returncode == 0 else 1
+            self.forget_project_modules()
+            return 0 if self.tests().passed else 1
         finally:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(original)
+            self.forget_project_modules()
+
+    def forget_project_modules(self):
+        """Drop modules loaded from the lesson folder, so the next import reads the files again."""
+        folder = os.path.realpath(os.getcwd()) + os.sep
+        for name, module in list(sys.modules.items()):
+            file = getattr(module, "__file__", None)
+            if file and os.path.realpath(file).startswith(folder):
+                del sys.modules[name]
+        importlib.invalidate_caches()
 
     @contextlib.contextmanager
     def test_file(self):
