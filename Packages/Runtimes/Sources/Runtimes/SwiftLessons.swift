@@ -273,7 +273,7 @@ public actor LessonBuilder {
             files.append(checksFile)
             glue += """
 
-            private struct TowersReporter: @unchecked Sendable {
+            \(isolated)private struct TowersReporter: @unchecked Sendable {
                 typealias Report = @convention(c) (UnsafePointer<CChar>?) -> Void
                 let report: Report
             }

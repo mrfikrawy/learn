@@ -80,7 +80,7 @@ private final class Collector: @unchecked Sendable {
     private(set) var cut = false
     let limit: Int
     let onOutput: (@Sendable (ProcessStream, Data) -> Void)?
-    private var whenClosed: (() -> Void)?
+    private var whenClosed: (@Sendable () -> Void)?
 
     init(limit: Int, onOutput: (@Sendable (ProcessStream, Data) -> Void)?) {
         self.limit = limit
@@ -109,7 +109,7 @@ private final class Collector: @unchecked Sendable {
     }
 
     /// Calls `action` once both pipes are closed (at once if they already are).
-    func onBothClosed(_ action: @escaping () -> Void) {
+    func onBothClosed(_ action: @escaping @Sendable () -> Void) {
         lock.lock()
         if openPipes == 0 {
             lock.unlock()
@@ -191,7 +191,8 @@ public enum ProcessRunner {
             throw ProcessError.couldNotStart(executable: executable.path, code: code)
         }
 
-        let process = RunningProcess(pid: pid)
+        let childPID = pid
+        let process = RunningProcess(pid: childPID)
         started?(process)
         let collector = Collector(limit: outputLimit, onOutput: onOutput)
         read(outPipe[0], into: collector, as: .standardOutput)
@@ -217,10 +218,10 @@ public enum ProcessRunner {
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 var status: Int32 = 0
-                while waitpid(pid, &status, 0) == -1, errno == EINTR {}
+                while waitpid(childPID, &status, 0) == -1, errno == EINTR {}
                 process.markEnded()
                 // The group may still hold children that keep the pipes open; end them too.
-                killpg(pid, SIGKILL)
+                killpg(childPID, SIGKILL)
                 timer.cancel()
                 let finalStatus = status
                 collector.onBothClosed {

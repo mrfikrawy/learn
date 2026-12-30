@@ -102,18 +102,18 @@ public struct ProgressStore: Sendable {
         return ProgressStore(folder: base.appending(path: "Towers", directoryHint: .isDirectory))
     }
 
-    static let encoder: JSONEncoder = {
+    static var encoder: JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         return encoder
-    }()
+    }
 
-    static let decoder: JSONDecoder = {
+    static var decoder: JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return decoder
-    }()
+    }
 
     public func load() throws -> ProgressFile {
         guard FileManager.default.fileExists(atPath: file.path) else { return ProgressFile() }

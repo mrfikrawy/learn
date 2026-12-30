@@ -1,0 +1,250 @@
+{
+  "about": "Every feature with a way to check it. Change only passes, and only after seeing it work (CLAUDE.md).",
+  "features": [
+    {
+      "id": "m0-python-env",
+      "milestone": 0,
+      "feature": "Private CPython 3.14 and the locked environment, made by uv in Application Support",
+      "check": "towers-cli python-setup on a Mac with no environment yet: the venv appears in ~/Library/Application Support/Towers/Python and ready.json holds the lock's digest",
+      "passes": false
+    },
+    {
+      "id": "m0-python-94",
+      "milestone": 0,
+      "feature": "The 94 Python code tasks that need neither PostgreSQL nor lab pass and fail as they should on the real libraries",
+      "check": "towers-cli python-verify prints 94 passed, 0 failed",
+      "passes": false
+    },
+    {
+      "id": "m0-python-speed",
+      "milestone": 0,
+      "feature": "A small Python lesson answers in under half a second",
+      "check": "towers-cli python-verify prints a median solution run under 500 ms",
+      "passes": false
+    },
+    {
+      "id": "m0-python-group",
+      "milestone": 0,
+      "feature": "⌘. and the time limit end the learner's process group at once",
+      "check": "towers-cli python-faults: both group checks return in under 5 s",
+      "passes": false
+    },
+    {
+      "id": "m0-python-flood",
+      "milestone": 0,
+      "feature": "A flood of output is cut with a note",
+      "check": "towers-cli python-faults: 100,000 lines are cut with the note",
+      "passes": false
+    },
+    {
+      "id": "m0-redis-fake",
+      "milestone": 0,
+      "feature": "Redis runs in memory behind the real redis-py client",
+      "check": "py-15-test-1, py-15-test-2 and py-25-test-2 pass in python-verify with no Redis server",
+      "passes": false
+    },
+    {
+      "id": "m0-swift-support",
+      "milestone": 0,
+      "feature": "Probe and the check functions compile for the iOS simulator",
+      "check": "towers-cli swift-verify prints LessonSupport built with no errors",
+      "passes": false
+    },
+    {
+      "id": "m0-previewhost",
+      "milestone": 0,
+      "feature": "PreviewHost builds, installs and answers on 127.0.0.1:47811",
+      "check": "towers-cli swift-verify prints PreviewHost running",
+      "passes": false
+    },
+    {
+      "id": "m0-sample-lesson",
+      "milestone": 0,
+      "feature": "sw-03-2: the solution compiles without warnings and passes all three checks; the starter compiles and fails all three",
+      "check": "towers-cli swift-verify prints that sw-03-2 is proved",
+      "passes": false
+    },
+    {
+      "id": "m0-hot-swap",
+      "milestone": 0,
+      "feature": "A lesson edit is compiled to a new library and swapped into the running host",
+      "check": "towers-cli canvas-timing: every edit's new label is on the screen",
+      "passes": false
+    },
+    {
+      "id": "m0-ten-edits",
+      "milestone": 0,
+      "feature": "Ten edits from the last key to the new picture, each under 3 seconds",
+      "check": "towers-cli canvas-timing on his Mac: under 3 s for 10 of 10",
+      "passes": false
+    },
+    {
+      "id": "m0-canvas-tap",
+      "milestone": 0,
+      "feature": "A tap sent from the canvas reaches the view in the simulator",
+      "check": "towers-cli canvas-timing: tapping 3 selects it",
+      "passes": false
+    },
+    {
+      "id": "m0-host-crash",
+      "milestone": 0,
+      "feature": "A crash or an endless loop in body restarts PreviewHost only, and the next build shows again",
+      "check": "towers-cli canvas-faults passes",
+      "passes": false
+    },
+    {
+      "id": "m0-xcode-pictures",
+      "milestone": 0,
+      "feature": "Eight pictures of the real Xcode in dark mode, with region frames, in docs/xcode and docs/look.md",
+      "check": "on his Mac, with Screen Recording and Accessibility allowed: the eight files exist and look.md has the frames",
+      "passes": false
+    },
+    {
+      "id": "m1-window",
+      "milestone": 1,
+      "feature": "The full Xcode-like window with sample data: toolbar, navigators, editor, sidebar, canvas, debug area, bottom bar",
+      "check": "by hand on his Mac, with a picture beside the reference",
+      "passes": false
+    },
+    {
+      "id": "m1-look",
+      "milestone": 1,
+      "feature": "docs/look.md within 2 points and 3 colour levels in still regions",
+      "check": "by hand on his Mac, with a picture beside the reference",
+      "passes": false
+    },
+    {
+      "id": "m1-shortcuts",
+      "milestone": 1,
+      "feature": "25 Xcode shortcuts work in the editor and window",
+      "check": "by hand on his Mac, with a picture beside the reference",
+      "passes": false
+    },
+    {
+      "id": "m1-editor-1000",
+      "milestone": 1,
+      "feature": "Typing never stutters in a file of 1,000 lines",
+      "check": "by hand on his Mac, with a picture beside the reference",
+      "passes": false
+    },
+    {
+      "id": "m1-lsp",
+      "milestone": 1,
+      "feature": "Completion with type icons, documentation and placeholders from sourcekit-lsp and a Python language server",
+      "check": "by hand on his Mac, with a picture beside the reference",
+      "passes": false
+    },
+    {
+      "id": "m1-theme",
+      "milestone": 1,
+      "feature": "Code colours come from his own Default (Dark) theme",
+      "check": "by hand on his Mac, with a picture beside the reference",
+      "passes": false
+    },
+    {
+      "id": "m1-icon",
+      "milestone": 1,
+      "feature": "An original app icon",
+      "check": "by hand on his Mac, with a picture beside the reference",
+      "passes": false
+    },
+    {
+      "id": "m2-python-floor-1",
+      "milestone": 2,
+      "feature": "Python floor 1 from opening the app to the mission, in both languages",
+      "check": "see PROMPT.md section 12 for this milestone's done-when",
+      "passes": false
+    },
+    {
+      "id": "m2-faults",
+      "milestone": 2,
+      "feature": "An endless loop, a crash and 100,000 printed lines do no harm in the app",
+      "check": "see PROMPT.md section 12 for this milestone's done-when",
+      "passes": false
+    },
+    {
+      "id": "m3-swiftui-floor-1",
+      "milestone": 3,
+      "feature": "SwiftUI floor 1 written, proved and playable in the live canvas",
+      "check": "see PROMPT.md section 12 for this milestone's done-when",
+      "passes": false
+    },
+    {
+      "id": "m3-faults",
+      "milestone": 3,
+      "feature": "A crash inside body and a simulator shut down mid-lesson do no harm",
+      "check": "see PROMPT.md section 12 for this milestone's done-when",
+      "passes": false
+    },
+    {
+      "id": "m4-python-all",
+      "milestone": 4,
+      "feature": "SQL, terminal, file, order and quiz lessons, stepping, API client, tables, phone",
+      "check": "see PROMPT.md section 12 for this milestone's done-when",
+      "passes": false
+    },
+    {
+      "id": "m4-postgres",
+      "milestone": 4,
+      "feature": "A private PostgreSQL with a clean database per run; floors 9 and up",
+      "check": "see PROMPT.md section 12 for this milestone's done-when",
+      "passes": false
+    },
+    {
+      "id": "m4-lab",
+      "milestone": 4,
+      "feature": "The lab helper module: advance, seconds, queries, run_worker, run_beat",
+      "check": "see PROMPT.md section 12 for this milestone's done-when",
+      "passes": false
+    },
+    {
+      "id": "m4-stepping",
+      "milestone": 4,
+      "feature": "Step forward and backward through a recording of up to 2,000 steps",
+      "check": "see PROMPT.md section 12 for this milestone's done-when",
+      "passes": false
+    },
+    {
+      "id": "m5-next-step",
+      "milestone": 5,
+      "feature": "A simulated month gives the right next step every day",
+      "check": "see PROMPT.md section 12 for this milestone's done-when",
+      "passes": false
+    },
+    {
+      "id": "m5-progress-safe",
+      "milestone": 5,
+      "feature": "A forced quit while saving loses nothing; daily backups for 30 days; export and import",
+      "check": "see PROMPT.md section 12 for this milestone's done-when",
+      "passes": false
+    },
+    {
+      "id": "m5-web-import",
+      "milestone": 5,
+      "feature": "Progress from the web course imports",
+      "check": "see PROMPT.md section 12 for this milestone's done-when",
+      "passes": false
+    },
+    {
+      "id": "m6-swiftui-tower",
+      "milestone": 6,
+      "feature": "SwiftUI floors 2 to 20, four at a time, each batch proved by the script",
+      "check": "see PROMPT.md section 12 for this milestone's done-when",
+      "passes": false
+    },
+    {
+      "id": "m7-yazan",
+      "milestone": 7,
+      "feature": "Yazan in the assistant sidebar through the claude command, off at first",
+      "check": "see PROMPT.md section 12 for this milestone's done-when",
+      "passes": false
+    },
+    {
+      "id": "m7-restore",
+      "milestone": 7,
+      "feature": "Complete state restoration",
+      "check": "see PROMPT.md section 12 for this milestone's done-when",
+      "passes": false
+    }
+  ]
+}
