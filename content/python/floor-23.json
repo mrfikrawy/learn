@@ -1,0 +1,920 @@
+{
+ "n": 23,
+ "title": {
+  "ar": "بوابة الموبايل",
+  "en": "The mobile gate"
+ },
+ "topics": {
+  "ar": "توثيق وإصدارات وعميل Swift",
+  "en": "Docs, versions and a Swift client"
+ },
+ "ships": {
+  "ar": "API واحد للويب والآيفون",
+  "en": "One API for web and iPhone"
+ },
+ "story": {
+  "ar": "النهارده ملعبك. 22 أسبوع وإنت بتتعلم الناحية التانية من السلك، والأسبوع ده بترجع للآيفون ومعاك السيرفر بإيدك. هتعرف حاجة قليل من مبرمجين الموبايل يعرفوها: الـ API الكويس بيتصمم من شاشة التليفون لورا، مش من الجداول لقدام.",
+  "en": "Today is your home ground. For 22 weeks you have been learning the other end of the wire, and this week you go back to the iPhone with the server in your hand. You will learn something few mobile developers know: a good API is designed from the phone screen backwards, not from the tables forwards."
+ },
+ "lessons": [
+  {
+   "id": "py-23-1",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "توثيق بيولّد كود",
+    "en": "Documentation that generates code"
+   },
+   "goal": {
+    "ar": "اسم الدالة في بايثون يبقى اسم الدالة في سويفت.",
+    "en": "The function name in Python becomes the function name in Swift."
+   },
+   "explain": {
+    "ar": "ملف `/openapi.json` مش للفرجة. أدوات زي `swift-openapi-generator` من Apple بتقراه وتولّد **عميل Swift كامل**: أنواع، ودوال، وأخطاء. غيّرت الـ API؟ Xcode يحمرّ عند السطر اللي اتأثر.\n\nبس الناتج بجودة الملف. الافتراضي بيسمّي العملية `read_listings_listing_id_get`، ومحدش عايز ينادي دي من سويفت. 5 حاجات بتفرق:\n\n- `operationId` قصير وواضح: خليه اسم الدالة\n- `tags` بتجمّع المسارات، و`summary` سطر لكل واحد\n- الأخطاء المتوقعة مكتوبة في `responses`\n- مثال حقيقي في الحقول `examples`\n- المسارات الداخلية مخفية `include_in_schema=False`",
+    "en": "The file `/openapi.json` is not for show. Tools like Apple's `swift-openapi-generator` read it and generate a **complete Swift client**: types, functions and errors. You changed the API? Xcode turns red at the line that was affected.\n\nBut the result is only as good as the file. The default names the operation `read_listings_listing_id_get`, and nobody wants to call that from Swift. 5 things make the difference:\n\n- A short, clear `operationId`: make it the function name\n- `tags` group the paths, and `summary` is one line for each\n- The expected errors are written in `responses`\n- A real example in the fields with `examples`\n- Internal paths are hidden with `include_in_schema=False`"
+   },
+   "compare": {
+    "swift": "let page = try await client\n  .listListings(query: .init(area: \"Hawally\"))\n  .ok.body.json",
+    "python": "@router.get(\"/listings\")\ndef list_listings(\n    area: str | None = None\n): ..."
+   },
+   "demo": {
+    "code": "from fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get(\"/listings/{listing_id}\")\ndef read(listing_id: int):\n    return {}\n\n@app.post(\"/listings\", status_code=201)\ndef create(data: dict):\n    return {}\n\nfor path, methods in app.openapi()[\"paths\"].items():\n    for method, info in methods.items():\n        print(method.upper(), path, \"->\", info[\"operationId\"])\n",
+    "language": "python",
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "جهّز التوثيق لمولّد Swift:\n- `operationId` = اسم الدالة، عن طريق `generate_unique_id_function` في `FastAPI`\n- العنوان `Aqar API` والنسخة `1.0.0`\n- كل مسار له tag اسمه `listings` و`summary`\n- `GET /listings/{listing_id}` موثّق فيه 404 بوصف\n- حقل `title` له مثال\n- `/internal/ping` مش ظاهر في التوثيق، ولسه شغال",
+     "en": "Prepare the documentation for the Swift generator:\n- `operationId` = the function name, through `generate_unique_id_function` in `FastAPI`\n- The title `Aqar API` and the version `1.0.0`\n- Every path has a tag named `listings` and a `summary`\n- `GET /listings/{listing_id}` documents 404 with a description\n- The field `title` has an example\n- `/internal/ping` does not show in the documentation, and still works"
+    },
+    "starter": "from fastapi import APIRouter, FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel, Field\n\napp = FastAPI()\nrouter = APIRouter(prefix=\"/listings\")\n\nclass ListingIn(BaseModel):\n    title: str = Field(min_length=3)\n    price: int = Field(gt=0)\n\n@router.get(\"/{listing_id}\")\ndef read_listing(listing_id: int):\n    raise HTTPException(404)\n\n@router.post(\"\", status_code=201)\ndef create_listing(data: ListingIn):\n    return {\"id\": 1}\n\napp.include_router(router)\n\n@app.get(\"/internal/ping\")\ndef ping():\n    return \"pong\"\n\nfor path, methods in app.openapi()[\"paths\"].items():\n    print(path, {m: i[\"operationId\"] for m, i in methods.items()})\n",
+    "checks": "_s = app.openapi(); _p = _s[\"paths\"]\n_ops = [i for m in _p.values() for i in m.values()]\nT(\"اسم العملية هو اسم الدالة\", lambda: sorted(i[\"operationId\"] for i in _ops) == [\"create_listing\", \"read_listing\"], \"generate_unique_id_function=lambda route: route.name\")\nT(\"العنوان والنسخة\", lambda: (_s[\"info\"][\"title\"], _s[\"info\"][\"version\"]) == (\"Aqar API\", \"1.0.0\"))\nT(\"كل مسار له tag\", lambda: all(i.get(\"tags\") == [\"listings\"] for i in _ops))\nT(\"summary مكتوب بإيدك\", lambda: all(i[\"summary\"] and i[\"summary\"] not in (\"Read Listing\", \"Create Listing\") for i in _ops))\nT(\"404 موثّق بوصف\", lambda: len(_p[\"/listings/{listing_id}\"][\"get\"][\"responses\"][\"404\"][\"description\"]) > 5)\nT(\"مثال للعنوان\", lambda: bool(_s[\"components\"][\"schemas\"][\"ListingIn\"][\"properties\"][\"title\"].get(\"examples\")), 'Field(min_length=3, examples=[\"...\"])')\nT(\"الداخلي مخفي\", lambda: \"/internal/ping\" not in _p)\nT(\"والداخلي شغال\", lambda: TestClient(app).get(\"/internal/ping\").json() == \"pong\")",
+    "checkLabels": {
+     "اسم العملية هو اسم الدالة": "The operation name is the function name",
+     "العنوان والنسخة": "The title and the version",
+     "كل مسار له tag": "Every path has a tag",
+     "summary مكتوب بإيدك": "A summary written by you",
+     "404 موثّق بوصف": "404 documented with a description",
+     "مثال للعنوان": "An example for the title",
+     "الداخلي مخفي": "The internal one is hidden",
+     "والداخلي شغال": "And the internal one works"
+    },
+    "solution": "from fastapi import APIRouter, FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel, Field\n\napp = FastAPI(title=\"Aqar API\", version=\"1.0.0\", generate_unique_id_function=lambda route: route.name)\nrouter = APIRouter(prefix=\"/listings\", tags=[\"listings\"])\n\nclass ListingIn(BaseModel):\n    title: str = Field(min_length=3, examples=[\"2-bedroom flat with sea view\"])\n    price: int = Field(gt=0, examples=[350])\n\n@router.get(\"/{listing_id}\", summary=\"One listing with its office\", responses={404: {\"description\": \"No active listing with this id\"}})\ndef read_listing(listing_id: int):\n    raise HTTPException(404)\n\n@router.post(\"\", status_code=201, summary=\"Add a listing to my office\")\ndef create_listing(data: ListingIn):\n    return {\"id\": 1}\n\napp.include_router(router)\n\n@app.get(\"/internal/ping\", include_in_schema=False)\ndef ping():\n    return \"pong\"\n\nfor path, methods in app.openapi()[\"paths\"].items():\n    print(path, {m: i[\"operationId\"] for m, i in methods.items()})\n",
+    "hints": [
+     {
+      "ar": "`FastAPI(title=..., version=..., generate_unique_id_function=lambda route: route.name)`",
+      "en": "`FastAPI(title=..., version=..., generate_unique_id_function=lambda route: route.name)`"
+     },
+     {
+      "ar": "الـ tag على الراوتر مرة واحدة: `APIRouter(prefix=\"/listings\", tags=[\"listings\"])`",
+      "en": "The tag goes on the router once: `APIRouter(prefix=\"/listings\", tags=[\"listings\"])`"
+     },
+     {
+      "ar": "`responses={404: {\"description\": \"...\"}}` و`summary=\"...\"` جوه الديكوريتور.",
+      "en": "`responses={404: {\"description\": \"...\"}}` and `summary=\"...\"` inside the decorator."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "كتالوج IKEA: لو القطعة مكتوب عليها \"خشبة 1\"، محدش هيركّب صح. لو مكتوب \"رجل شمال أمامية\"، أي حد يركّبها، حتى روبوت. المولّد هو الروبوت.",
+     "en": "A furniture assembly booklet: if the piece says \"wood 1\", nobody will put it together right. If it says \"front left leg\", anyone can, even a robot. The generator is the robot."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "دالتين اسمهم `create` في ملفين مختلفين، والـ operationId هو اسم الدالة. يحصل إيه؟",
+     "en": "Two functions named `create` in two different files, and the operationId is the function name. What happens?"
+    },
+    "options": [
+     {
+      "ar": "عادي",
+      "en": "Nothing special"
+     },
+     {
+      "ar": "اسمين مكررين، والمولّد يقع أو يلخبط",
+      "en": "Two duplicate names, and the generator falls or mixes them up"
+     },
+     {
+      "ar": "FastAPI بيغيّرهم",
+      "en": "FastAPI renames them"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "سمّيهم `create_listing` و`create_lead`.",
+     "en": "Name them `create_listing` and `create_lead`."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "operationId وtags وresponses وexamples.",
+     "en": "operationId, tags, responses and examples."
+    },
+    "inYourProject": {
+     "ar": "عميل Swift لـ aqar-api يتولّد من لينك واحد في مهمة الأسبوع.",
+     "en": "A Swift client for aqar-api is generated from one link in the week's mission."
+    },
+    "next": {
+     "ar": "والناس اللي على نسخة قديمة من التطبيق؟",
+     "en": "And the people on an old version of the app?"
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-23-2",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "نسخة قديمة في جيب العميل",
+    "en": "An old version in the customer's pocket"
+   },
+   "goal": {
+    "ar": "تغيّر شكل السعر من غير ما تكسر تطبيق عمره 6 شهور.",
+    "en": "Change the shape of the price without breaking an app that is 6 months old."
+   },
+   "explain": {
+    "ar": "الموقع بتحدّثه في دقيقة. التطبيق اللي على موبايل العميل؟ ممكن ما يتحدّثش سنة. فالقاعدة: **أي شكل بعتّه للموبايل، إنت مديون بيه**.\n\n- **الإضافة** آمنة: حقل جديد، مسار جديد. `Codable` بيتجاهل اللي ما يعرفوش\n- **الكسر**: شلت حقل، غيّرت نوعه، أو خليت مدخل إجباري\n\nلازم تكسر؟ اعمل `/v2` **جنب** `/v1`، والاتنين يقروا من نفس الدالة. وقول للقديم إن ليه نهاية بهيدر `Sunset`.\n\nولو نسخة فيها مشكلة أمان؟ الموبايل يبعت `X-App-Version`، والأقدم من الحد ياخد **426** بكود `update_required`، فالتطبيق يعرض شاشة \"حدّث\".\n\nانتبه: `\"1.10.0\" > \"1.9.0\"` كنصوص غلط!",
+    "en": "You update the website in a minute. The app on the customer's phone? It may not be updated for a year. So the rule: **any shape you sent to the phone is a debt you owe**.\n\n- **Adding** is safe: a new field, a new path. `Codable` ignores what it does not know\n- **Breaking**: you removed a field, changed its type, or made an input required\n\nYou must break it? Make `/v2` **beside** `/v1`, with both reading from the same function. And tell the old one that it has an end with a `Sunset` header.\n\nAnd if a version has a security problem? The phone sends `X-App-Version`, and anything older than the limit gets **426** with the code `update_required`, so the app shows an \"update\" screen.\n\nCareful: `\"1.10.0\" > \"1.9.0\"` as text is wrong!"
+   },
+   "demo": {
+    "code": "versions = [\"1.9.0\", \"1.10.0\", \"1.2.0\"]\nprint(\"as text:   \", sorted(versions))\nprint(\"as numbers:\", sorted(versions, key=lambda v: [int(part) for part in v.split(\".\")]))\nprint('\"1.10.0\" > \"1.9.0\" ->', \"1.10.0\" > \"1.9.0\")\n",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "الشكل القديم: `\"price\": 350`. الجديد: `\"price\": {\"amount\": \"350.000\", \"currency\": \"KWD\"}`.\n- `GET /v1/listings` بالقديم ومعاه هيدر `Sunset: Sat, 30 Jun 2040 23:59:59 GMT`\n- `GET /v2/listings` بالجديد، والاتنين من `find_listings()`\n- dependency اسمها `supported` على الاتنين: `X-App-Version` أقل من `MINIMUM` يرجّع 426 و`{\"code\": \"update_required\"}` في `detail`. من غير الهيدر (الويب) يعدّي، وشكل غلط 400",
+     "en": "The old shape: `\"price\": 350`. The new one: `\"price\": {\"amount\": \"350.000\", \"currency\": \"KWD\"}`.\n- `GET /v1/listings` with the old one and the header `Sunset: Sat, 30 Jun 2040 23:59:59 GMT`\n- `GET /v2/listings` with the new one, and both from `find_listings()`\n- A dependency named `supported` on both: an `X-App-Version` lower than `MINIMUM` returns 426 with `{\"code\": \"update_required\"}` in `detail`. Without the header (the web) it passes, and a wrong shape is 400"
+    },
+    "starter": "from decimal import Decimal\nfrom typing import Annotated\nfrom fastapi import Depends, FastAPI, Header, HTTPException, Response\nfrom fastapi.testclient import TestClient\nfrom app.data import find_listings\n\nMINIMUM = \"1.4.0\"\napp = FastAPI()\n\ndef supported(x_app_version: Annotated[str | None, Header()] = None):\n    if x_app_version and x_app_version < MINIMUM:\n        raise HTTPException(426, {\"code\": \"update_required\"})\n\n@app.get(\"/v1/listings\")\ndef list_v1():\n    return find_listings()\n\nclient = TestClient(app)\nprint(client.get(\"/v1/listings\").json())\nprint(client.get(\"/v1/listings\", headers={\"X-App-Version\": \"1.10.0\"}).status_code)\n",
+    "files": {
+     "app/data.py": "calls = 0\n\ndef find_listings():\n    global calls\n    calls += 1\n    return [{\"id\": 1, \"title\": \"Flat in Hawally\", \"price_fils\": 350_000}, {\"id\": 2, \"title\": \"Studio\", \"price_fils\": 199_500}]\n"
+    },
+    "checks": "import app.data as _d\n_g = lambda p, v=None: client.get(p, headers={\"X-App-Version\": v} if v else {})\nT(\"v1 بالشكل القديم\", lambda: _g(\"/v1/listings\").json() == [{\"id\": 1, \"title\": \"Flat in Hawally\", \"price\": 350}, {\"id\": 2, \"title\": \"Studio\", \"price\": 199.5}])\nT(\"350 رقم صحيح زي زمان\", lambda: _g(\"/v1/listings\").text.count(\"350.0\") == 0, \"Swift القديم بيفك Int: ابعت 350 مش 350.0\")\nT(\"v1 فيه Sunset\", lambda: _g(\"/v1/listings\").headers.get(\"sunset\") == \"Sat, 30 Jun 2040 23:59:59 GMT\")\nT(\"v2 بالشكل الجديد\", lambda: [x[\"price\"] for x in _g(\"/v2/listings\").json()] == [{\"amount\": \"350.000\", \"currency\": \"KWD\"}, {\"amount\": \"199.500\", \"currency\": \"KWD\"}])\nT(\"v2 من غير Sunset\", lambda: \"sunset\" not in _g(\"/v2/listings\").headers)\nT(\"1.10.0 أحدث من 1.4.0\", lambda: (_g(\"/v1/listings\", \"1.10.0\").status_code, _g(\"/v2/listings\", \"1.10.0\").status_code) == (200, 200), \"قارن أرقام مش نصوص\")\nT(\"القديمة 426 بالكود\", lambda: (_g(\"/v2/listings\", \"1.3.9\").status_code, _g(\"/v2/listings\", \"1.3.9\").json()[\"detail\"][\"code\"]) == (426, \"update_required\"))\nT(\"الحد نفسه مقبول\", lambda: _g(\"/v1/listings\", \"1.4.0\").status_code == 200)\nT(\"نسخة غلط 400\", lambda: (_g(\"/v1/listings\", \"abc\").status_code, _g(\"/v1/listings\", \"1..2\").status_code) == (400, 400))\ndef _once(): n = _d.calls; _g(\"/v1/listings\"); _g(\"/v2/listings\"); return _d.calls - n\nT(\"الاتنين من نفس الدالة\", lambda: _once() == 2)",
+    "checkLabels": {
+     "v1 بالشكل القديم": "v1 with the old shape",
+     "350 رقم صحيح زي زمان": "350 is a whole number like before",
+     "Swift القديم بيفك Int: ابعت 350 مش 350.0": "The old Swift decodes an Int: send 350, not 350.0",
+     "v1 فيه Sunset": "v1 has Sunset",
+     "v2 بالشكل الجديد": "v2 with the new shape",
+     "v2 من غير Sunset": "v2 without Sunset",
+     "1.10.0 أحدث من 1.4.0": "1.10.0 is newer than 1.4.0",
+     "قارن أرقام مش نصوص": "Compare numbers, not text",
+     "القديمة 426 بالكود": "The old one gets 426 with the code",
+     "الحد نفسه مقبول": "The limit itself is accepted",
+     "نسخة غلط 400": "A wrong version gets 400",
+     "الاتنين من نفس الدالة": "Both from the same function"
+    },
+    "preview": {
+     "type": "phoneList",
+     "expression": "client.get(\"/v1/listings\").json()"
+    },
+    "solution": "from decimal import Decimal\nfrom typing import Annotated\nfrom fastapi import Depends, FastAPI, Header, HTTPException, Response\nfrom fastapi.testclient import TestClient\nfrom app.data import find_listings\n\nMINIMUM = \"1.4.0\"\napp = FastAPI()\n\ndef parse(version):\n    return [int(part) for part in version.split(\".\")]\n\ndef supported(x_app_version: Annotated[str | None, Header()] = None):\n    if x_app_version is None:\n        return\n    try:\n        old = parse(x_app_version) < parse(MINIMUM)\n    except ValueError:\n        raise HTTPException(400, {\"code\": \"bad_version\"})\n    if old:\n        raise HTTPException(426, {\"code\": \"update_required\"})\n\ndef old_price(fils):\n    return fils // 1000 if fils % 1000 == 0 else fils / 1000\n\n@app.get(\"/v1/listings\", dependencies=[Depends(supported)])\ndef list_v1(response: Response):\n    response.headers[\"Sunset\"] = \"Sat, 30 Jun 2040 23:59:59 GMT\"\n    return [{\"id\": ad[\"id\"], \"title\": ad[\"title\"], \"price\": old_price(ad[\"price_fils\"])} for ad in find_listings()]\n\n@app.get(\"/v2/listings\", dependencies=[Depends(supported)])\ndef list_v2():\n    return [{\"id\": ad[\"id\"], \"title\": ad[\"title\"], \"price\": {\"amount\": str(Decimal(ad[\"price_fils\"]) / 1000 + Decimal(\"0.000\")), \"currency\": \"KWD\"}} for ad in find_listings()]\n\nclient = TestClient(app)\nprint(client.get(\"/v1/listings\").json())\nprint(client.get(\"/v1/listings\", headers={\"X-App-Version\": \"1.10.0\"}).status_code)\n",
+    "hints": [
+     {
+      "ar": "`parse(\"1.10.0\")` ترجّع `[1, 10, 0]`، واللستات بتتقارن رقم رقم.",
+      "en": "`parse(\"1.10.0\")` returns `[1, 10, 0]`, and lists are compared number by number."
+     },
+     {
+      "ar": "`int(\"abc\")` بترمي `ValueError`: امسكها وارجع 400.",
+      "en": "`int(\"abc\")` raises `ValueError`: catch it and answer 400."
+     },
+     {
+      "ar": "السعر الجديد: `f\"{fils // 1000}.{fils % 1000:03d}\"` زي الأسبوع 6.",
+      "en": "The new price: `f\"{fils // 1000}.{fils % 1000:03d}\"` like week 6."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "شركة كهربا غيّرت شكل الفيشة: ما بتروحش تكسر كل الفِيَش القديمة في البيوت. بتركّب الجديدة جنبها، وتبعت جواب \"القديمة هتقف في يونيو\"، ومحدش يصحى يلاقي تلاجته طافية.",
+     "en": "An electricity company changed the shape of the plug: it does not go and break every old plug in people's homes. It installs the new one beside it, sends a letter \"the old one stops in June\", and nobody wakes up to a dead fridge."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "زوّدت حقل `views` في رد `/v1/listings`. محتاج v2؟",
+     "en": "You added a `views` field to the answer of `/v1/listings`. Do you need v2?"
+    },
+    "options": [
+     {
+      "ar": "آه، أي تغيير محتاج",
+      "en": "Yes, any change needs it"
+     },
+     {
+      "ar": "لأ، الإضافة ما بتكسرش Codable",
+      "en": "No, adding does not break Codable"
+     },
+     {
+      "ar": "بس لو الحقل رقم",
+      "en": "Only if the field is a number"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "المهم إنه ما يبقاش إجباري في سويفت القديم، وهو أصلًا مش عارفه.",
+     "en": "What matters is that it is not required in the old Swift, which does not know about it anyway."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "v1 جنب v2، وSunset، و426، ومقارنة النسخ كأرقام.",
+     "en": "v1 beside v2, Sunset, 426, and comparing versions as numbers."
+    },
+    "inYourProject": {
+     "ar": "السعر في aqar-api يتحوّل للفلس من غير ما تطبيق قديم يقع.",
+     "en": "The price in aqar-api moves to fils without an old app falling."
+    },
+    "next": {
+     "ar": "نكتب عميل Swift بإيدنا مرة.",
+     "en": "We write a Swift client by hand once."
+    }
+   },
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-23-3",
+   "kind": "file",
+   "minutes": 11,
+   "title": {
+    "ar": "عميل Swift محترم",
+    "en": "A decent Swift client"
+   },
+   "goal": {
+    "ar": "طبقة شبكة واحدة بتفهم كل ردود السيرفر.",
+    "en": "One network layer that understands every answer of the server."
+   },
+   "explain": {
+    "ar": "إنت كتبت طبقات شبكة قبل كده. الجديد إنك عارف الناحية التانية، فكل سطر له سبب:\n\n- التوكن في `Authorization`، **عمره** ما يكون في الرابط: الروابط بتتسجل في سجلات السيرفر والبروكسي\n- `snake_case` بتتحول بـ `convertFromSnakeCase`، فالسيرفر يفضل بايثون والتطبيق يفضل سويفت\n- أي كود بره 200..299 = افتح ظرف الخطأ بتاع أسبوع 8، وارميه كنوع\n- `X-Request-ID` من عندك: لو المستخدم اشتكى، الرقم معاك\n\n**فخ التواريخ**: `.iso8601` في `JSONDecoder` بيقع لو التاريخ فيه كسور ثانية، وبايثون بتبعتها. الحل من السيرفر: `created_at.replace(microsecond=0)`، أو نوع مخصص يشيلها مرة واحدة لكل النماذج.",
+    "en": "You have written network layers before. What is new is that you know the other side, so every line has a reason:\n\n- The token goes in `Authorization`, **never** in the link: links are written in the logs of servers and proxies\n- `snake_case` is converted with `convertFromSnakeCase`, so the server stays Python and the app stays Swift\n- Any code outside 200..299 = open the error envelope from week 8, and throw it as a type\n- `X-Request-ID` comes from you: if the user complains, you have the number\n\n**The date trap**: `.iso8601` in `JSONDecoder` fails if the date has fractions of a second, and Python sends them. Fix it on the server: `created_at.replace(microsecond=0)`, or a custom type that removes them once for every model."
+   },
+   "demo": {
+    "code": "import Foundation\n\n// the error envelope from week 8, as a Swift type\nstruct APIError: Error, Decodable {\n    struct Body: Decodable {\n        let code: String\n        let message: String\n        let fields: [String: String]?\n    }\n    let error: Body\n}\n\n// the app decides with code, and shows message\nfunc handle(_ failure: APIError) -> String {\n    switch failure.error.code {\n    case \"update_required\": \"Please update the app\"\n    case \"already_rented\": \"Someone was faster\"\n    default: failure.error.message\n    }\n}\n",
+    "language": "swift",
+    "fileName": "APIClient.swift",
+    "note": {
+     "ar": "- `code` للكود و`message` للشاشة: وعد ثابت، ونص بيتغير\n- نوع واحد يكفي كل أخطاء السيرفر، عشان وحّدنا شكلها",
+     "en": "- `code` is for the code and `message` is for the screen: a fixed promise, and a text that changes\n- One type is enough for all the server errors, because we gave them one shape"
+    },
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "العميل ده شغال في العادي وبيقع في كل حاجة تانية. صلّح الخمسة:\n- التوكن في الرابط: انقله لهيدر `Authorization` بـ `Bearer`\n- الأسماء `snake_case` مش بتتفك: ضيف `keyDecodingStrategy`\n- مفيش هيدر `X-Request-ID`: ضيفه بـ `UUID().uuidString`\n- الكود مش بيتفحص: لو مش في `200..<300` فك `APIError` **وارميه**\n- `try!` بتوقّع التطبيق: خليها `try`",
+     "en": "This client works in the normal case and falls in everything else. Fix all five:\n- The token is in the link: move it to an `Authorization` header with `Bearer`\n- `snake_case` names do not decode: add `keyDecodingStrategy`\n- There is no `X-Request-ID` header: add it with `UUID().uuidString`\n- The status code is not checked: if it is not in `200..<300`, decode `APIError` **and throw it**\n- `try!` crashes the app: make it `try`"
+    },
+    "starter": "import Foundation\n\nstruct APIClient {\n    let base: URL\n    let token: @Sendable () async -> String?\n\n    private var decoder: JSONDecoder {\n        let decoder = JSONDecoder()\n        decoder.dateDecodingStrategy = .iso8601\n        return decoder\n    }\n\n    func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {\n        var items = query\n        if let token = await token() {\n            items.append(URLQueryItem(name: \"token\", value: token))\n        }\n        var request = URLRequest(url: base.appending(path: path).appending(queryItems: items))\n        request.timeoutInterval = 15\n\n        let (data, response) = try await URLSession.shared.data(for: request)\n        return try! decoder.decode(T.self, from: data)\n    }\n}\n",
+    "fileName": "APIClient.swift",
+    "rules": [
+     {
+      "pattern": "setValue\\(\"Bearer \\\\\\(\\w+\\)\", forHTTPHeaderField: \"Authorization\"\\)",
+      "flags": "",
+      "label": {
+       "ar": "التوكن في هيدر Authorization",
+       "en": "The token is in the Authorization header"
+      },
+      "mustNotMatch": false,
+      "hint": {
+       "ar": "request.setValue(\"Bearer \\(token)\", forHTTPHeaderField: \"Authorization\")",
+       "en": "request.setValue(\"Bearer \\(token)\", forHTTPHeaderField: \"Authorization\")"
+      }
+     },
+     {
+      "pattern": "name: \"token\"",
+      "flags": "",
+      "label": {
+       "ar": "التوكن مش في الرابط",
+       "en": "The token is not in the link"
+      },
+      "mustNotMatch": true
+     },
+     {
+      "pattern": "keyDecodingStrategy = \\.convertFromSnakeCase",
+      "flags": "",
+      "label": {
+       "ar": "الأسماء بتتحول",
+       "en": "The names are converted"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "setValue\\(UUID\\(\\)\\.uuidString, forHTTPHeaderField: \"X-Request-ID\"\\)",
+      "flags": "",
+      "label": {
+       "ar": "رقم الطلب من التطبيق",
+       "en": "A request number from the app"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "as\\? HTTPURLResponse",
+      "flags": "",
+      "label": {
+       "ar": "بيقرا كود الرد",
+       "en": "It reads the answer's status code"
+      },
+      "mustNotMatch": false,
+      "hint": {
+       "ar": "guard let http = response as? HTTPURLResponse else { ... }",
+       "en": "guard let http = response as? HTTPURLResponse else { ... }"
+      }
+     },
+     {
+      "pattern": "200\\.\\.<300[\\s\\S]*throw try [\\w.]*decode\\(APIError\\.self, from: data\\)|throw try [\\w.]*decode\\(APIError\\.self, from: data\\)[\\s\\S]*200\\.\\.<300",
+      "flags": "",
+      "label": {
+       "ar": "الخطأ بيتفك وبيترمي",
+       "en": "The error is decoded and thrown"
+      },
+      "mustNotMatch": false,
+      "hint": {
+       "ar": "guard 200..<300 ~= http.statusCode else { throw try decoder.decode(APIError.self, from: data) }",
+       "en": "guard 200..<300 ~= http.statusCode else { throw try decoder.decode(APIError.self, from: data) }"
+      }
+     },
+     {
+      "pattern": "try!",
+      "flags": "",
+      "label": {
+       "ar": "مفيش try!",
+       "en": "No try!"
+      },
+      "mustNotMatch": true
+     },
+     {
+      "pattern": "return try decoder\\.decode\\(T\\.self, from: data\\)",
+      "flags": "",
+      "label": {
+       "ar": "الرد السليم بيترجع",
+       "en": "The healthy answer is returned"
+      },
+      "mustNotMatch": false
+     }
+    ],
+    "solution": "import Foundation\n\nstruct APIClient {\n    let base: URL\n    let token: @Sendable () async -> String?\n\n    private var decoder: JSONDecoder {\n        let decoder = JSONDecoder()\n        decoder.keyDecodingStrategy = .convertFromSnakeCase\n        decoder.dateDecodingStrategy = .iso8601\n        return decoder\n    }\n\n    func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {\n        var request = URLRequest(url: base.appending(path: path).appending(queryItems: query))\n        request.timeoutInterval = 15\n        request.setValue(UUID().uuidString, forHTTPHeaderField: \"X-Request-ID\")\n        if let token = await token() {\n            request.setValue(\"Bearer \\(token)\", forHTTPHeaderField: \"Authorization\")\n        }\n\n        let (data, response) = try await URLSession.shared.data(for: request)\n        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }\n        guard 200..<300 ~= http.statusCode else {\n            throw try decoder.decode(APIError.self, from: data)\n        }\n        return try decoder.decode(T.self, from: data)\n    }\n}\n",
+    "hints": [
+     {
+      "ar": "الهيدر: `request.setValue(\"Bearer \\(token)\", forHTTPHeaderField: \"Authorization\")`",
+      "en": "The header: `request.setValue(\"Bearer \\(token)\", forHTTPHeaderField: \"Authorization\")`"
+     },
+     {
+      "ar": "بعد استلام الرد: `guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }`",
+      "en": "After the answer arrives: `guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }`"
+     },
+     {
+      "ar": "و`guard 200..<300 ~= http.statusCode else { throw try decoder.decode(APIError.self, from: data) }`",
+      "en": "And `guard 200..<300 ~= http.statusCode else { throw try decoder.decode(APIError.self, from: data) }`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "مترجم فوري بينك وبين موظف أجنبي: لو الموظف قال \"مرفوض، ناقص توقيع\"، المترجم الكويس يقولك \"مرفوض، ناقص توقيع\". الوحش يقولك \"فيه مشكلة\"، أو الأسوأ: يغمى عليه (`try!`).",
+     "en": "A live interpreter between you and a foreign employee: if the employee says \"refused, a signature is missing\", a good interpreter tells you \"refused, a signature is missing\". A bad one says \"there is a problem\", or worse, he faints (`try!`)."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "التوكن انتهى والسيرفر رد 401. العميل يعمل إيه؟",
+     "en": "The token expired and the server answered 401. What does the client do?"
+    },
+    "options": [
+     {
+      "ar": "يعرض خطأ",
+      "en": "It shows an error"
+     },
+     {
+      "ar": "يجيب access جديد بالـ refresh مرة واحدة، ويعيد الطلب",
+      "en": "It gets a new access token with the refresh one, once, and repeats the request"
+     },
+     {
+      "ar": "يخرج المستخدم فورًا",
+      "en": "It logs the user out at once"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "ومرة **واحدة** حتى لو 5 طلبات رجعوا 401 مع بعض: `actor` بيحلها.",
+     "en": "And only **once**, even if 5 requests came back with 401 together: an `actor` solves it."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "طبقة شبكة بتفهم الظرف والأسماء والأكواد.",
+     "en": "A network layer that understands the envelope, the names and the codes."
+    },
+    "inYourProject": {
+     "ar": "تطبيق عقار يعرض رسالة السيرفر الحقيقية بدل \"حدث خطأ\".",
+     "en": "The AqarFinder app shows the server's real message instead of \"an error occurred\"."
+    },
+    "next": {
+     "ar": "النت قطع بعد ما المستخدم داس \"ابعت\". اتبعت ولا لأ؟",
+     "en": "The internet was cut after the user pressed \"send\". Was it sent or not?"
+    }
+   }
+  },
+  {
+   "id": "py-23-4",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "الزرار اللي اتداس مرتين",
+    "en": "The button pressed twice"
+   },
+   "goal": {
+    "ar": "طلب العميل يوصل مرة واحدة مهما النت قطع.",
+    "en": "A customer request arrives once, no matter how often the internet is cut."
+   },
+   "explain": {
+    "ar": "المستخدم في الأسانسير، داس \"ابعت طلبي\". السيرفر استلم وحفظ، والرد ضاع في السكة. التطبيق شايف timeout. يعيد؟ ممكن يبقى طلبين. ما يعيدش؟ ممكن ما يكونش وصل.\n\nالحل **Idempotency-Key**: التطبيق يعمل رقم عشوائي **مع كل ضغطة**، ويبعت نفس الرقم مع كل إعادة. السيرفر:\n\n1. أول مرة يشوف الرقم: ينفّذ، ويحفظ **الرد** ليوم\n2. نفس الرقم تاني: يرجّع نفس الرد من غير ما ينفّذ\n3. نفس الرقم **ببيانات مختلفة**: 422، ده استخدام غلط\n4. نفس الرقم والأول لسه شغال: 409\n\nده نفس اللي بوابات الدفع بتعمله، وهو اللي بيمنع خصم الفلوس مرتين.",
+    "en": "The user is in the elevator and pressed \"send my request\". The server received and saved it, and the answer got lost on the way. The app sees a timeout. Repeat? That may make two requests. Do not repeat? It may never have arrived.\n\nThe answer is an **Idempotency-Key**: the app makes a random number **with each press**, and sends the same number with every retry. The server:\n\n1. The first time it sees the number: it does the work, and keeps the **answer** for a day\n2. The same number again: it returns the same answer without doing the work\n3. The same number **with different data**: 422, this is wrong use\n4. The same number while the first is still running: 409\n\nThis is exactly what payment gateways do, and it is what prevents charging the money twice."
+   },
+   "demo": {
+    "code": "from fastapi import FastAPI\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\nleads = []\n\n@app.post(\"/leads\", status_code=201)\ndef create(data: dict):\n    leads.append(data)\n    return {\"id\": len(leads)}\n\nclient = TestClient(app)\nbody = {\"name\": \"Sara\", \"phone\": \"55512345\"}\nclient.post(\"/leads\", json=body)          # saved, but the answer got lost\nclient.post(\"/leads\", json=body)          # the app tries again\nprint(\"requests in the office:\", len(leads))\n",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل `POST /leads` بهيدر `Idempotency-Key` (من 8 لـ 64 حرف، وغيره 422):\n- احجز المفتاح `idem:{key}` في Redis بـ `nx=True` ليوم. القيمة JSON فيها بصمة الجسم، ومفيش رد لسه\n- محجوز ببصمة مختلفة: 422. محجوز ومفيش رد: 409. فيه رد: رجّعه بنفس الكود ومعاه هيدر `Idempotent-Replay: true`\n- لو `save_lead` رمت خطأ، شيل الحجز عشان الإعادة تعدّي",
+     "en": "Complete `POST /leads` with an `Idempotency-Key` header (8 to 64 characters, anything else is 422):\n- Reserve the key `idem:{key}` in Redis with `nx=True` for a day. The value is JSON with the fingerprint of the body, and no answer yet\n- Reserved with a different fingerprint: 422. Reserved with no answer: 409. It has an answer: return it with the same status code and the header `Idempotent-Replay: true`\n- If `save_lead` raises an error, remove the reservation so the retry goes through"
+    },
+    "starter": "import json\nfrom typing import Annotated\nfrom fastapi import FastAPI, Header, HTTPException\nfrom fastapi.responses import JSONResponse\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel\nfrom app.store import fingerprint, leads, r, save_lead\n\napp = FastAPI()\nDAY = 86400\n\nclass LeadIn(BaseModel):\n    name: str\n    phone: str\n\n@app.post(\"/leads\", status_code=201)\ndef create(data: LeadIn, idempotency_key: Annotated[str, Header(min_length=8, max_length=64)]):\n    body = data.model_dump()\n    return save_lead(body)\n\nclient = TestClient(app, raise_server_exceptions=False)\nfor attempt in range(2):\n    answer = client.post(\"/leads\", json={\"name\": \"Sara\", \"phone\": \"55512345\"}, headers={\"Idempotency-Key\": \"tap-0001\"})\n    print(answer.status_code, answer.json(), len(leads))\n",
+    "files": {
+     "app/store.py": "import hashlib, json\nimport redis\n\nr = redis.Redis(decode_responses=True)\nleads = []\nfail_next = []\nduring_save = []\n\ndef fingerprint(body: dict) -> str:\n    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()\n\ndef save_lead(body: dict) -> dict:\n    while during_save:          # lets a test press the button again while we work\n        during_save.pop()()\n    if fail_next:\n        raise fail_next.pop()\n    leads.append(body)\n    return {\"id\": len(leads), \"status\": \"new\"}\n"
+    },
+    "checks": "import app.store as _st\ndef _p(key, name=\"Sara\", phone=\"1\"): return client.post(\"/leads\", json={\"name\": name, \"phone\": phone}, headers={\"Idempotency-Key\": key} if key else {})\ndef _fresh(): _st.leads.clear(); _st.r.flushall()\n_fresh(); _a, _b = _p(\"tap-aaaa\"), _p(\"tap-aaaa\")\nT(\"مرتين = طلب واحد\", lambda: len(_st.leads) == 1)\nT(\"نفس الرد ونفس الكود\", lambda: (_a.status_code, _a.json()) == (_b.status_code, _b.json()) == (201, {\"id\": 1, \"status\": \"new\"}))\nT(\"التاني متعلّم عليه\", lambda: _b.headers.get(\"idempotent-replay\") == \"true\" and \"idempotent-replay\" not in _a.headers)\nT(\"ضغطة جديدة طلب جديد\", lambda: _p(\"tap-bbbb\").json()[\"id\"] == 2)\nT(\"نفس المفتاح ببيانات تانية 422\", lambda: (_p(\"tap-aaaa\", name=\"Mona\").status_code, len(_st.leads)) == (422, 2))\ndef _held(): _fresh(); got = []; _st.during_save.append(lambda: got.append(_p(\"tap-dddd\").status_code)); _p(\"tap-dddd\"); return got[0] if got else None\nT(\"الأول لسه شغال 409\", lambda: _held() == 409, \"محجوز ومفيش رد محفوظ\")\nT(\"من غير مفتاح 422\", lambda: _p(None).status_code == 422)\nT(\"مفتاح قصير 422\", lambda: _p(\"abc\").status_code == 422)\ndef _retry(): _fresh(); _st.fail_next.append(ConnectionError(\"db\")); a = _p(\"tap-eeee\").status_code; b = _p(\"tap-eeee\").status_code; return a, b, len(_st.leads)\nT(\"فشل ثم إعادة تنجح\", lambda: _retry() == (500, 201, 1), \"r.delete(key) قبل ما ترمي الخطأ تاني\")\ndef _day(): from lab import advance; _fresh(); _p(\"tap-ffff\"); advance(hours=25); _p(\"tap-ffff\"); return len(_st.leads)\nT(\"الحجز بيخلص بعد يوم\", lambda: _day() == 2)",
+    "checkLabels": {
+     "مرتين = طلب واحد": "Twice = one request",
+     "نفس الرد ونفس الكود": "The same answer and the same code",
+     "التاني متعلّم عليه": "The second one is marked",
+     "ضغطة جديدة طلب جديد": "A new press is a new request",
+     "نفس المفتاح ببيانات تانية 422": "The same key with other data gets 422",
+     "الأول لسه شغال 409": "The first is still running: 409",
+     "محجوز ومفيش رد محفوظ": "Reserved with no saved answer",
+     "من غير مفتاح 422": "Without a key: 422",
+     "مفتاح قصير 422": "A short key: 422",
+     "فشل ثم إعادة تنجح": "A failure, then a retry that works",
+     "r.delete(key) قبل ما ترمي الخطأ تاني": "r.delete(key) before you raise the error again",
+     "الحجز بيخلص بعد يوم": "The reservation ends after a day"
+    },
+    "solution": "import json\nfrom typing import Annotated\nfrom fastapi import FastAPI, Header, HTTPException\nfrom fastapi.responses import JSONResponse\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel\nfrom app.store import fingerprint, leads, r, save_lead\n\napp = FastAPI()\nDAY = 86400\n\nclass LeadIn(BaseModel):\n    name: str\n    phone: str\n\n@app.post(\"/leads\", status_code=201)\ndef create(data: LeadIn, idempotency_key: Annotated[str, Header(min_length=8, max_length=64)]):\n    body = data.model_dump()\n    key, mark = f\"idem:{idempotency_key}\", fingerprint(body)\n\n    if not r.set(key, json.dumps({\"print\": mark, \"answer\": None}), nx=True, ex=DAY):\n        seen = json.loads(r.get(key))\n        if seen[\"print\"] != mark:\n            raise HTTPException(422, \"This key was used with different data\")\n        if seen[\"answer\"] is None:\n            raise HTTPException(409, \"The first try is still running\")\n        return JSONResponse(seen[\"answer\"], status_code=201, headers={\"Idempotent-Replay\": \"true\"})\n\n    try:\n        answer = save_lead(body)\n    except Exception:\n        r.delete(key)\n        raise\n    r.set(key, json.dumps({\"print\": mark, \"answer\": answer}), ex=DAY)\n    return answer\n\nclient = TestClient(app, raise_server_exceptions=False)\nfor attempt in range(2):\n    answer = client.post(\"/leads\", json={\"name\": \"Sara\", \"phone\": \"55512345\"}, headers={\"Idempotency-Key\": \"tap-0001\"})\n    print(answer.status_code, answer.json(), len(leads))\n",
+    "hints": [
+     {
+      "ar": "الحجز: `r.set(key, json.dumps({...}), nx=True, ex=DAY)` بترجّع None لو المفتاح موجود.",
+      "en": "The reservation: `r.set(key, json.dumps({...}), nx=True, ex=DAY)` returns None if the key exists."
+     },
+     {
+      "ar": "لو موجود: اقراه، وقارن البصمة الأول، وبعدها شوف فيه رد ولا لأ.",
+      "en": "If it exists: read it, compare the fingerprint first, and then see whether it has an answer."
+     },
+     {
+      "ar": "`save_lead` جوه try، وفي except: `r.delete(key)` ثم `raise`.",
+      "en": "`save_lead` inside a try, and in the except: `r.delete(key)` and then `raise`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "بتدّي الجرسون ورقة مرقّمة \"7: كباب\". تاه ورجع يسألك؟ تدّيله نفس الورقة 7. المطبخ شاف 7 قبل كده؟ مش هيعمل كباب تاني، هيقول \"طلعت خلاص\". لو الورقة 7 مكتوب عليها المرة دي \"سمك\"، المطبخ يوقف ويسأل.",
+     "en": "You give the waiter a numbered slip \"7: kebab\". He got lost and came back to ask? You hand him the same slip 7. Has the kitchen seen 7 before? It will not make another kebab, it will say \"already served\". And if slip 7 now says \"fish\", the kitchen stops and asks."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "المفتاح يتعمل إمتى في التطبيق؟",
+     "en": "When is the key made in the app?"
+    },
+    "options": [
+     {
+      "ar": "مع كل إرسال",
+      "en": "With every send"
+     },
+     {
+      "ar": "مرة عند الضغطة، ويفضل هو هو مع الإعادات",
+      "en": "Once at the press, and it stays the same for the retries"
+     },
+     {
+      "ar": "مرة واحدة للتطبيق كله",
+      "en": "Once for the whole app"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "لو اتغير مع كل محاولة، كأنك ما عملتش حاجة.",
+     "en": "If it changed with every try, it would be as if you did nothing."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "Idempotency-Key: حجز، وبصمة، ورد محفوظ.",
+     "en": "Idempotency-Key: a reservation, a fingerprint, and a saved answer."
+    },
+    "inYourProject": {
+     "ar": "طلبات عملاء AqarFinder من الموبايل ما تتكررش ولا تضيع.",
+     "en": "AqarFinder customer requests from the phone are never repeated and never lost."
+    },
+    "next": {
+     "ar": "نجمع الويب والآيفون على باب واحد.",
+     "en": "We bring the web and the iPhone to one door."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic",
+    "redis"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-23-5",
+   "kind": "code",
+   "minutes": 12,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: API واحد للويب والآيفون",
+    "en": "Project: one API for the web and the iPhone"
+   },
+   "goal": {
+    "ar": "شاشة رئيسية بطلب واحد، من أي جهاز.",
+    "en": "A home screen in one request, from any device."
+   },
+   "explain": {
+    "ar": "الويب بيدخل بـ **كوكي**، والآيفون بـ **Bearer**. مش محتاج سيرفرين: محتاج `current_user` واحدة تفهم الاتنين.\n\n- فيه `Authorization`؟ امشي بيه\n- مفيش، وفيه كوكي `session`؟ امشي بيها، ولو الطلب بيغيّر افحص `Origin` (أسبوع 18)\n- الاتنين مش موجودين: 401\n\nوالشاشة الرئيسية: لو التطبيق بيبعت 4 طلبات أول ما يفتح، على شبكة موبايل ضعيفة ده ثانيتين. مسار `/v1/home` بيجمّعهم في رد واحد. اسم النمط **BFF**: السيرفر بيتشكّل على قد الشاشة.",
+    "en": "The web enters with a **cookie**, and the iPhone with a **Bearer**. You do not need two servers: you need one `current_user` that understands both.\n\n- There is an `Authorization`? Go with it\n- There is none, but there is a `session` cookie? Go with that, and if the request changes something check `Origin` (week 18)\n- Neither is there: 401\n\nAnd the home screen: if the app sends 4 requests the moment it opens, on a weak mobile network that is two seconds. A `/v1/home` path gathers them in one answer. The pattern is called **BFF**: the server is shaped to fit the screen."
+   },
+   "demo": {
+    "code": "import asyncio, time\n\nasync def fetch(name):\n    await asyncio.sleep(0.4)       # one trip on a weak mobile network\n    return name\n\nasync def four_requests():\n    start = time.monotonic()\n    for name in (\"me\", \"stats\", \"listings\", \"leads\"):\n        await fetch(name)          # each one waits for the login before it\n    return time.monotonic() - start\n\nasync def one_request():\n    start = time.monotonic()\n    await fetch(\"home\")\n    return time.monotonic() - start\n\nmany = asyncio.run(four_requests())\none = asyncio.run(one_request())\nprint(f\"4 requests: {many:.1f}s   1 request: {one:.1f}s\")\n",
+    "language": "python",
+    "steppable": true,
+    "preview": {
+     "type": "bars",
+     "expression": "[(\"4 طلبات\", many, \"1.6 ثانية\"), (\"/v1/home\", one, \"0.4 ثانية\")]"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "- `current_user`: Bearer من `TOKENS`، أو كوكي `session` من `SESSIONS`. الـ Bearer له الأولوية، ولو غلط 401 حتى لو الكوكي سليمة. الطلب بالكوكي وبيغيّر لازم `Origin` في `ALLOWED` وإلا 403\n- `GET /v1/home`: `{\"user\", \"stats\": {\"active\", \"new_leads\"}, \"latest\": [...]}`. `user` اسم المكتب، و`latest` آخر 3 إعلانات (الأحدث الأول) بـ `id` و`title` و`price` بس، وكله للمكتب ده فقط\n- `POST /v1/listings/{listing_id}/rent`: 204، و404 لو مش بتاعه",
+     "en": "- `current_user`: a Bearer from `TOKENS`, or a `session` cookie from `SESSIONS`. The Bearer has priority, and if it is wrong the answer is 401 even with a good cookie. A request with the cookie that changes something needs an `Origin` in `ALLOWED`, or 403\n- `GET /v1/home`: `{\"user\", \"stats\": {\"active\", \"new_leads\"}, \"latest\": [...]}`. `user` is the office name, and `latest` is the last 3 listings (newest first) with only `id`, `title` and `price`, all of it for this office only\n- `POST /v1/listings/{listing_id}/rent`: 204, and 404 if it is not theirs"
+    },
+    "starter": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, HTTPException, Request, Response\nfrom fastapi.testclient import TestClient\nfrom app.data import ALLOWED, LEADS, LISTINGS, SESSIONS, TOKENS\n\napp = FastAPI()\n\ndef current_user(request: Request) -> str:\n    raise HTTPException(401)\n\nCurrentUser = Annotated[str, Depends(current_user)]\n\n@app.get(\"/v1/home\")\ndef home(office: CurrentUser):\n    return {}\n\nclient = TestClient(app)\nprint(client.get(\"/v1/home\", headers={\"Authorization\": \"Bearer ios-token\"}).json())\n",
+    "files": {
+     "app/data.py": "TOKENS = {\"ios-token\": \"almadar\", \"ios-sedra\": \"sedra\"}\nSESSIONS = {\"web-session\": \"almadar\"}\nALLOWED = {\"https://aqar.example\"}\n\nLISTINGS = [\n    {\"id\": 1, \"office\": \"almadar\", \"title\": \"Studio\", \"price\": 200, \"status\": \"active\", \"owner_phone\": \"99887766\"},\n    {\"id\": 2, \"office\": \"almadar\", \"title\": \"Family flat\", \"price\": 550, \"status\": \"active\", \"owner_phone\": \"99887766\"},\n    {\"id\": 3, \"office\": \"sedra\", \"title\": \"Villa\", \"price\": 1800, \"status\": \"active\", \"owner_phone\": \"66554433\"},\n    {\"id\": 4, \"office\": \"almadar\", \"title\": \"Shop\", \"price\": 900, \"status\": \"rented\", \"owner_phone\": \"99887766\"},\n    {\"id\": 5, \"office\": \"almadar\", \"title\": \"Sea view flat\", \"price\": 750, \"status\": \"active\", \"owner_phone\": \"99887766\"},\n]\nLEADS = [\n    {\"listing_id\": 1, \"status\": \"new\"}, {\"listing_id\": 2, \"status\": \"won\"},\n    {\"listing_id\": 5, \"status\": \"new\"}, {\"listing_id\": 3, \"status\": \"new\"},\n]\n"
+    },
+    "checks": "from fastapi.testclient import TestClient as _TC\nimport app.data as _d\ndef _c(method=\"GET\", path=\"/v1/home\", token=None, cookie=None, origin=None):\n    h = {}\n    if token: h[\"Authorization\"] = f\"Bearer {token}\"\n    if origin: h[\"Origin\"] = origin\n    return _TC(app, cookies={\"session\": cookie} if cookie else None).request(method, path, headers=h)\nT(\"الآيفون يدخل\", lambda: _c(token=\"ios-token\").json()[\"user\"] == \"almadar\")\nT(\"الويب يدخل\", lambda: _c(cookie=\"web-session\").json()[\"user\"] == \"almadar\")\nT(\"نفس الرد للاتنين\", lambda: _c(token=\"ios-token\").json() == _c(cookie=\"web-session\").json())\nT(\"من غير حاجة 401\", lambda: _c().status_code == 401)\nT(\"توكن غلط 401 حتى مع كوكي سليمة\", lambda: _c(token=\"bad\", cookie=\"web-session\").status_code == 401)\nT(\"الأرقام للمكتب ده بس\", lambda: _c(token=\"ios-token\").json()[\"stats\"] == {\"active\": 3, \"new_leads\": 2})\nT(\"آخر 3 بالأحدث\", lambda: _c(token=\"ios-token\").json()[\"latest\"] == [{\"id\": 5, \"title\": \"Sea view flat\", \"price\": 750}, {\"id\": 4, \"title\": \"Shop\", \"price\": 900}, {\"id\": 2, \"title\": \"Family flat\", \"price\": 550}])\nT(\"مكتب تاني يشوف بتاعه\", lambda: (lambda j: (j[\"stats\"], len(j[\"latest\"])))(_c(token=\"ios-sedra\").json()) == ({\"active\": 1, \"new_leads\": 1}, 1))\nT(\"كوكي من موقع غريب 403\", lambda: (_c(\"POST\", \"/v1/listings/1/rent\", cookie=\"web-session\", origin=\"https://evil.example\").status_code, _c(\"POST\", \"/v1/listings/1/rent\", cookie=\"web-session\").status_code) == (403, 403))\nT(\"الآيفون مش محتاج Origin\", lambda: _c(\"POST\", \"/v1/listings/1/rent\", token=\"ios-token\").status_code == 204)\nT(\"واتأجر فعلًا\", lambda: _d.LISTINGS[0][\"status\"] == \"rented\")\nT(\"كوكي من موقعنا 204\", lambda: _c(\"POST\", \"/v1/listings/2/rent\", cookie=\"web-session\", origin=\"https://aqar.example\").status_code == 204)\nT(\"مش بتاعه 404\", lambda: (_c(\"POST\", \"/v1/listings/3/rent\", token=\"ios-token\").status_code, _d.LISTINGS[2][\"status\"]) == (404, \"active\"))",
+    "checkLabels": {
+     "الآيفون يدخل": "The iPhone enters",
+     "الويب يدخل": "The web enters",
+     "نفس الرد للاتنين": "The same answer for both",
+     "من غير حاجة 401": "With nothing: 401",
+     "توكن غلط 401 حتى مع كوكي سليمة": "A wrong token gets 401 even with a good cookie",
+     "الأرقام للمكتب ده بس": "The numbers are for this office only",
+     "آخر 3 بالأحدث": "The last 3, newest first",
+     "مكتب تاني يشوف بتاعه": "Another office sees its own",
+     "كوكي من موقع غريب 403": "A cookie from a strange site: 403",
+     "الآيفون مش محتاج Origin": "The iPhone does not need an Origin",
+     "واتأجر فعلًا": "And it really was rented",
+     "كوكي من موقعنا 204": "A cookie from our site: 204",
+     "مش بتاعه 404": "Not theirs: 404"
+    },
+    "preview": {
+     "type": "phoneList",
+     "expression": "[dict(x, status=\"active\") for x in client.get(\"/v1/home\", headers={\"Authorization\": \"Bearer ios-token\"}).json()[\"latest\"]]",
+     "t": "Al Madar"
+    },
+    "solution": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, HTTPException, Request, Response\nfrom fastapi.testclient import TestClient\nfrom app.data import ALLOWED, LEADS, LISTINGS, SESSIONS, TOKENS\n\napp = FastAPI()\n\ndef current_user(request: Request) -> str:\n    header = request.headers.get(\"authorization\")\n    if header:\n        office = TOKENS.get(header.removeprefix(\"Bearer \"))\n    else:\n        office = SESSIONS.get(request.cookies.get(\"session\"))\n        if office and request.method not in {\"GET\", \"HEAD\", \"OPTIONS\"} and request.headers.get(\"origin\") not in ALLOWED:\n            raise HTTPException(403)\n    if office is None:\n        raise HTTPException(401, headers={\"WWW-Authenticate\": \"Bearer\"})\n    return office\n\nCurrentUser = Annotated[str, Depends(current_user)]\n\n@app.get(\"/v1/home\")\ndef home(office: CurrentUser):\n    mine = [ad for ad in LISTINGS if ad[\"office\"] == office]\n    ids = {ad[\"id\"] for ad in mine}\n    latest = sorted(mine, key=lambda ad: ad[\"id\"], reverse=True)[:3]\n    return {\n        \"user\": office,\n        \"stats\": {\n            \"active\": sum(ad[\"status\"] == \"active\" for ad in mine),\n            \"new_leads\": sum(lead[\"status\"] == \"new\" and lead[\"listing_id\"] in ids for lead in LEADS),\n        },\n        \"latest\": [{\"id\": ad[\"id\"], \"title\": ad[\"title\"], \"price\": ad[\"price\"]} for ad in latest],\n    }\n\n@app.post(\"/v1/listings/{listing_id}/rent\", status_code=204)\ndef rent(listing_id: int, office: CurrentUser):\n    for ad in LISTINGS:\n        if ad[\"id\"] == listing_id and ad[\"office\"] == office:\n            ad[\"status\"] = \"rented\"\n            return\n    raise HTTPException(404)\n\nclient = TestClient(app)\nprint(client.get(\"/v1/home\", headers={\"Authorization\": \"Bearer ios-token\"}).json())\n",
+    "hints": [
+     {
+      "ar": "`current_user`: لو فيه `authorization` متبصّش على الكوكي خالص.",
+      "en": "`current_user`: if there is an `authorization`, do not look at the cookie at all."
+     },
+     {
+      "ar": "الطلبات اللي تخص المكتب: اعمل مجموعة أرقام إعلاناته الأول.",
+      "en": "The requests that belong to the office: make a set of its listing numbers first."
+     },
+     {
+      "ar": "فحص `Origin` جوه فرع الكوكي بس، وللطلبات اللي بتغيّر.",
+      "en": "The `Origin` check goes inside the cookie branch only, and for requests that change something."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "نادي بابين: واحد للأعضاء بالكارت (الآيفون) وواحد للي على الليستة (الويب). جوه، نفس الصالة ونفس الخدمة. والجرسون الشاطر مش بيروح المطبخ 4 مرات عشان الميّه والعيش والسلطة: بيجيب الصينية كلها مرة.",
+     "en": "A club with two doors: one for members with a card (the iPhone) and one for people on the list (the web). Inside, the same hall and the same service. And a smart waiter does not walk to the kitchen 4 times for water, bread and salad: he brings the whole tray once."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه بنرفض توكن غلط حتى لو الكوكي سليمة؟",
+     "en": "Why do we refuse a wrong token even if the cookie is good?"
+    },
+    "options": [
+     {
+      "ar": "غلطة",
+      "en": "A mistake"
+     },
+     {
+      "ar": "عشان مصدر واحد واضح للهوية، من غير تخمين",
+      "en": "To have one clear source of identity, without guessing"
+     },
+     {
+      "ar": "الكوكي أضعف",
+      "en": "The cookie is weaker"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الخلط بين هويتين باب مشاكل صعب تتلاقى.",
+     "en": "Mixing two identities opens problems that are hard to find."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "هوية واحدة بمدخلين، وشاشة كاملة بطلب.",
+     "en": "One identity with two entrances, and a whole screen in one request."
+    },
+    "inYourProject": {
+     "ar": "نفس aqar-api يخدم لوحة الويب وتطبيق الآيفون من غير سطر مكرر.",
+     "en": "The same aqar-api serves the web dashboard and the iPhone app without one repeated line."
+    },
+    "next": {
+     "ar": "اختبار بوابة الموبايل، وبعدها المشروع الكبير.",
+     "en": "The mobile gate test, and after it the big project."
+    }
+   },
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-23-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "كاشف الكسر",
+    "en": "The breakage detector"
+   },
+   "task": {
+    "ar": "قبل كل نشر، قارن عقد الـ API القديم بالجديد. اكتب `breaking(old, new)` ترجّع لستة نصوص مترتبة أبجديًا:\n- مسار اختفى: `GET /x: removed`\n- حقل اختفى من الرد: `GET /x: field price removed`\n- نوع حقل اتغير: `GET /x: field price integer -> string`\n- مدخل بقى إجباري، جديد أو كان اختياري: `GET /x: param area now required`\n\nالإضافات مش كسر. شكل العقد باين في الكود (`params`: الاسم وهل إجباري).",
+    "en": "Before every deploy, compare the old API contract with the new one. Write `breaking(old, new)` that returns a list of texts in alphabetical order:\n- A path disappeared: `GET /x: removed`\n- A field disappeared from the answer: `GET /x: field price removed`\n- The type of a field changed: `GET /x: field price integer -> string`\n- An input became required, new or previously optional: `GET /x: param area now required`\n\nAdditions are not a breakage. The shape of the contract is visible in the code (`params`: the name and whether it is required)."
+   },
+   "starter": "old = {\n    \"GET /listings\": {\"params\": {\"area\": False}, \"returns\": {\"id\": \"integer\", \"title\": \"string\", \"price\": \"integer\"}},\n    \"GET /offices\": {\"params\": {}, \"returns\": {\"id\": \"integer\"}},\n}\nnew = {\n    \"GET /listings\": {\"params\": {\"area\": True, \"sort\": False}, \"returns\": {\"id\": \"integer\", \"price\": \"string\", \"views\": \"integer\"}},\n}\n\ndef breaking(old, new):\n    return []\n\nprint(\"\\n\".join(breaking(old, new)))\n",
+   "checks": "T(\"الأربع أنواع\", lambda: breaking(old, new) == [\"GET /listings: field price integer -> string\", \"GET /listings: field title removed\", \"GET /listings: param area now required\", \"GET /offices: removed\"])\nT(\"نفس العقد\", lambda: breaking(old, old) == [])\nT(\"الإضافات مش كسر\", lambda: breaking({\"GET /a\": {\"params\": {}, \"returns\": {\"id\": \"integer\"}}}, {\"GET /a\": {\"params\": {\"q\": False}, \"returns\": {\"id\": \"integer\", \"x\": \"string\"}}, \"GET /b\": {\"params\": {\"z\": True}, \"returns\": {}}}) == [])\nT(\"مدخل جديد إجباري\", lambda: breaking({\"GET /a\": {\"params\": {}, \"returns\": {}}}, {\"GET /a\": {\"params\": {\"q\": True}, \"returns\": {}}}) == [\"GET /a: param q now required\"])\nT(\"كان إجباري من الأول\", lambda: breaking({\"GET /a\": {\"params\": {\"q\": True}, \"returns\": {}}}, {\"GET /a\": {\"params\": {\"q\": True}, \"returns\": {}}}) == [])\nT(\"إجباري بقى اختياري مش كسر\", lambda: breaking({\"GET /a\": {\"params\": {\"q\": True}, \"returns\": {}}}, {\"GET /a\": {\"params\": {\"q\": False}, \"returns\": {}}}) == [])",
+   "checkLabels": {
+    "الأربع أنواع": "The four kinds",
+    "نفس العقد": "The same contract",
+    "الإضافات مش كسر": "Additions are not a breakage",
+    "مدخل جديد إجباري": "A new required input",
+    "كان إجباري من الأول": "It was required from the start",
+    "إجباري بقى اختياري مش كسر": "Required that became optional is not a breakage"
+   },
+   "solution": "old = {\n    \"GET /listings\": {\"params\": {\"area\": False}, \"returns\": {\"id\": \"integer\", \"title\": \"string\", \"price\": \"integer\"}},\n    \"GET /offices\": {\"params\": {}, \"returns\": {\"id\": \"integer\"}},\n}\nnew = {\n    \"GET /listings\": {\"params\": {\"area\": True, \"sort\": False}, \"returns\": {\"id\": \"integer\", \"price\": \"string\", \"views\": \"integer\"}},\n}\n\ndef breaking(old, new):\n    found = []\n    for route, before in old.items():\n        after = new.get(route)\n        if after is None:\n            found.append(f\"{route}: removed\")\n            continue\n        for field, kind in before[\"returns\"].items():\n            now = after[\"returns\"].get(field)\n            if now is None:\n                found.append(f\"{route}: field {field} removed\")\n            elif now != kind:\n                found.append(f\"{route}: field {field} {kind} -> {now}\")\n        for param, required in after[\"params\"].items():\n            if required and not before[\"params\"].get(param, False):\n                found.append(f\"{route}: param {param} now required\")\n    return sorted(found)\n\nprint(\"\\n\".join(breaking(old, new)))\n",
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-23-test-2",
+   "kind": "quiz",
+   "title": {
+    "ar": "مواقف من الموبايل",
+    "en": "Situations from the phone"
+   },
+   "task": {
+    "ar": "6 مواقف. لازم كلهم صح.",
+    "en": "6 situations. All of them must be right."
+   },
+   "questions": [
+    {
+     "question": {
+      "ar": "التطبيق استلم 422 على فورم الطلب",
+      "en": "The app received a 422 on the request form"
+     },
+     "options": [
+      {
+       "ar": "يعيد نفس الطلب",
+       "en": "It repeats the same request"
+      },
+      {
+       "ar": "يعرض الرسالة جنب الخانة من `fields`",
+       "en": "It shows the message beside the field, from `fields`"
+      },
+      {
+       "ar": "يقفل الشاشة",
+       "en": "It closes the screen"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "4xx معناها الطلب نفسه محتاج يتغير.",
+      "en": "4xx means the request itself has to change."
+     }
+    },
+    {
+     "question": {
+      "ar": "503 ومعاها `Retry-After: 20`",
+      "en": "A 503 with `Retry-After: 20`"
+     },
+     "options": [
+      {
+       "ar": "يعيد فورًا في لوب",
+       "en": "It retries at once in a loop"
+      },
+      {
+       "ar": "يستنى 20 ثانية ويعيد",
+       "en": "It waits 20 seconds and retries"
+      },
+      {
+       "ar": "يخرج المستخدم",
+       "en": "It logs the user out"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "السيرفر قالك إمتى.",
+      "en": "The server told you when."
+     }
+    },
+    {
+     "question": {
+      "ar": "عايز تغيّر `status` من نص لرقم في `/v1`",
+      "en": "You want to change `status` from text to a number in `/v1`"
+     },
+     "options": [
+      {
+       "ar": "غيّرها وابعت تحديث للتطبيق",
+       "en": "Change it and send an app update"
+      },
+      {
+       "ar": "حقل جديد `status_code` جنب القديم، أو `/v2`",
+       "en": "A new field `status_code` beside the old one, or `/v2`"
+      },
+      {
+       "ar": "امسح `/v1`",
+       "en": "Delete `/v1`"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "النسخ القديمة هتقع في Codable فورًا.",
+      "en": "The old versions would fall in Codable at once."
+     }
+    },
+    {
+     "question": {
+      "ar": "enum في سويفت للحالة، والسيرفر زوّد حالة جديدة `reserved`",
+      "en": "A Swift enum for the status, and the server added a new status `reserved`"
+     },
+     "options": [
+      {
+       "ar": "مفيش مشكلة",
+       "en": "No problem"
+      },
+      {
+       "ar": "الفك هيقع لو مفيش حالة احتياطية زي `unknown`",
+       "en": "Decoding will fall if there is no fallback case like `unknown`"
+      },
+      {
+       "ar": "السيرفر يرفض",
+       "en": "The server refuses"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "اتفق من الأول: القيم ممكن تزيد.",
+      "en": "Agree from the start: the values may grow."
+     }
+    },
+    {
+     "question": {
+      "ar": "فين تخزّن الـ refresh token على الآيفون؟",
+      "en": "Where do you store the refresh token on the iPhone?"
+     },
+     "options": [
+      {
+       "ar": "UserDefaults",
+       "en": "UserDefaults"
+      },
+      {
+       "ar": "Keychain",
+       "en": "Keychain"
+      },
+      {
+       "ar": "ملف نصي",
+       "en": "A text file"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "UserDefaults مش متشفّر وبيدخل في النسخ الاحتياطية.",
+      "en": "UserDefaults is not encrypted, and it goes into backups."
+     }
+    },
+    {
+     "question": {
+      "ar": "قايمة الإعلانات بتنزّل 2 ميجا JSON",
+      "en": "The listings page downloads 2 MB of JSON"
+     },
+     "options": [
+      {
+       "ar": "عادي مع 5G",
+       "en": "Fine with 5G"
+      },
+      {
+       "ar": "صفحات بـ cursor، وحقول الكارت بس، وضغط",
+       "en": "Pages with a cursor, only the card fields, and compression"
+      },
+      {
+       "ar": "أزوّد السيرفر",
+       "en": "I add servers"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "الشاشة بتعرض 6 كروت. ابعت 6 كروت.",
+      "en": "The screen shows 6 cards. Send 6 cards."
+     }
+    }
+   ]
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "عميل Swift متولّد من السيرفر بتاعك",
+   "en": "A Swift client generated from your own server"
+  },
+  "why": {
+   "ar": "آخر مرة تكتب `struct Listing: Codable` بإيدك.",
+   "en": "The last time you write `struct Listing: Codable` by hand."
+  },
+  "steps": [
+   {
+    "ar": "ضيف `generate_unique_id_function` في aqar-api، وراجع إن كل دالة اسمها فريد وواضح.",
+    "en": "Add `generate_unique_id_function` in aqar-api, and check that every function has a unique and clear name."
+   },
+   {
+    "ar": "في Xcode ضيف الحزم التلاتة من Apple: `swift-openapi-generator` و`swift-openapi-runtime` و`swift-openapi-urlsession`، وفعّل الـ plugin على التارجت.",
+    "en": "In Xcode add Apple's three packages: `swift-openapi-generator`, `swift-openapi-runtime` and `swift-openapi-urlsession`, and enable the plugin on the target."
+   },
+   {
+    "ar": "نزّل `openapi.json` بالأمر اللي تحت، وحطه مع ملف الإعداد جوه التارجت، واعمل Build.",
+    "en": "Download `openapi.json` with the command below, put it with the config file inside the target, and Build."
+   },
+   {
+    "ar": "اعرض قايمة الإعلانات من السيرفر الحقيقي بالكود المتولّد، وصوّر الشاشة من موبايلك.",
+    "en": "Show the listings page from the real server with the generated code, and take a picture of the screen on your phone."
+   }
+  ],
+  "question": {
+   "ar": "لما غيّرت حقل في السيرفر وولّدت تاني، Xcode وقف فين؟",
+   "en": "When you changed a field on the server and generated again, where did Xcode stop?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "openapi-generator-config.yaml",
+     "en": "openapi-generator-config.yaml"
+    },
+    "code": "generate:\n  - types\n  - client\naccessModifier: internal\nnamingStrategy: idiomatic\n",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "تنزيل العقد",
+     "en": "Downloading the contract"
+    },
+    "code": "curl -o AqarApp/openapi.json https://api-learn.example.com/openapi.json\n",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "ListingsView.swift",
+     "en": "ListingsView.swift"
+    },
+    "code": "import SwiftUI\nimport OpenAPIRuntime\nimport OpenAPIURLSession\n\nstruct ListingsView: View {\n    @State private var titles: [String] = []\n    @State private var problem: String?\n\n    private let client = Client(\n        serverURL: URL(string: \"https://api-learn.example.com\")!,\n        transport: URLSessionTransport()\n    )\n\n    var body: some View {\n        List(titles, id: \\.self) { Text($0) }\n            .overlay { if let problem { ContentUnavailableView(problem, systemImage: \"wifi.slash\") } }\n            .task { await load() }\n    }\n\n    private func load() async {\n        do {\n            let page = try await client.listListings(query: .init(area: \"Hawally\")).ok.body.json\n            titles = page.items.map(\\.title)\n        } catch {\n            problem = \"Could not reach the server\"\n        }\n    }\n}\n",
+    "language": "swift"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "Swift OpenAPI Generator",
+   "url": "https://github.com/apple/swift-openapi-generator"
+  },
+  {
+   "title": "FastAPI: توليد العملاء",
+   "url": "https://fastapi.tiangolo.com/advanced/generate-clients/"
+  }
+ ]
+}

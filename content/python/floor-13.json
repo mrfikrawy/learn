@@ -1,0 +1,683 @@
+{
+ "n": 13,
+ "title": {
+  "ar": "مين يفتح إيه",
+  "en": "Who opens what"
+ },
+ "topics": {
+  "ar": "الصلاحيات وعزل المكاتب",
+  "en": "Permissions and keeping offices apart"
+ },
+ "ships": {
+  "ar": "زائر ومكتب وأدمن",
+  "en": "Visitor, office and admin"
+ },
+ "story": {
+  "ar": "البطاقات اتوزعت. بس بطاقة ساكن الدور التالت ما ينفعش تفتح شقة الدور السابع. ده أكتر باب بيتفتح غلط في الـ APIs كلها: OWASP حاطاه رقم واحد. الأسبوع ده كل باب هيسأل سؤالين: إنت مين؟ والحاجة دي بتاعتك؟",
+  "en": "The cards have been handed out. But the card of someone on the third floor must not open a flat on the seventh. This is the door most often left open in APIs: OWASP ranks it number one. This week every door asks two questions: who are you? And is this thing yours?"
+ },
+ "lessons": [
+  {
+   "id": "py-13-1",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "الأدوار",
+    "en": "Roles"
+   },
+   "goal": {
+    "ar": "مسار الأدمن يفتح للأدمن بس، بسطر واحد.",
+    "en": "An admin route opens for admins only, in one line."
+   },
+   "explain": {
+    "ar": "`current_user` جاوب على \"إنت مين\". دلوقتي \"مسموحلك؟\". أبسط صورة هي **دور** لكل مستخدم.\n\n`require(\"admin\")` دالة **بترجّع** dependency: مصنع بوّابين، كل باب تطلبله بوّاب بمواصفات.\n\nالفرق مهم للموبايل:\n\n- **401**: مش عارفك. يفتح شاشة الدخول\n- **403**: عارفك وممنوع. يعرض \"مش مسموح\"، ومايطردكش\n\nولو قسم كامل للأدمن، حطها على الراوتر نفسه: `APIRouter(prefix=\"/admin\", dependencies=[Depends(require(\"admin\"))])` فمتنساش مسار.",
+    "en": "`current_user` answered \"who are you\". Now: \"are you allowed?\". The simplest form is one **role** per user.\n\n`require(\"admin\")` is a function that **returns** a dependency: a doorman factory, where each door orders a doorman to its own spec.\n\nThe difference matters on mobile:\n\n- **401**: I do not know you. Open the login screen\n- **403**: I know you and you are not allowed. Show \"not allowed\", and do not sign the user out\n\nIf a whole section is for admins, put it on the router itself: `APIRouter(prefix=\"/admin\", dependencies=[Depends(require(\"admin\"))])`, so you never forget a route."
+   },
+   "compare": {
+    "swift": "if user.role == .admin {\n  AdminTab()\n}\n// hides a button, protects nothing",
+    "python": "@app.get(\"/admin/offices\",\n  dependencies=[Depends(require(\"admin\"))])"
+   },
+   "demo": {
+    "code": "from fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\nfrom app.auth import CurrentUser\n\napp = FastAPI()\n\ndef require(*roles: str):\n    def check(user: CurrentUser):\n        if user.role not in roles:\n            raise HTTPException(403, \"Not allowed\")\n        return user\n    return check\n\n@app.get(\"/admin/stats\", dependencies=[Depends(require(\"admin\"))])\ndef stats():\n    return {\"offices\": 2}\n\nc = TestClient(app)\nfor who in [None, \"almadar\", \"root\"]:\n    headers = {\"Authorization\": f\"Bearer {who}\"} if who else {}\n    print(who, c.get(\"/admin/stats\", headers=headers).status_code)",
+    "language": "python",
+    "files": {
+     "app/models.py": "# 2 offices, 4 users, 4 listings\nfrom sqlalchemy import ForeignKey, create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(unique=True)\n    name: Mapped[str]\n    suspended: Mapped[bool] = mapped_column(default=False)\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    username: Mapped[str] = mapped_column(unique=True)\n    role: Mapped[str]                      # admin, office or agent\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\"))\n    title: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    owner_phone: Mapped[str] = mapped_column(default=\"+96599990000\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\ndb = Session(engine)\ndb.add_all([Office(slug=\"almadar\", name=\"Almadar\"), Office(slug=\"sedra\", name=\"Sedra\")])\ndb.commit()\ndb.add_all([\n    User(username=\"root\", role=\"admin\"),\n    User(username=\"almadar\", role=\"office\", office_id=1),\n    User(username=\"almadar-agent\", role=\"agent\", office_id=1),\n    User(username=\"sedra\", role=\"office\", office_id=2),\n    Listing(office_id=1, title=\"2-bedroom flat\", price=350),\n    Listing(office_id=1, title=\"Full floor\", price=750, status=\"hidden\"),\n    Listing(office_id=2, title=\"Studio\", price=220),\n    Listing(office_id=2, title=\"Annex\", price=300, status=\"hidden\"),\n])\ndb.commit()\n",
+     "app/auth.py": "# lab only: the token here is just the username, so we can focus on permissions\nfrom typing import Annotated\nfrom fastapi import Depends, HTTPException\nfrom fastapi.security import HTTPAuthorizationCredentials, HTTPBearer\nfrom sqlalchemy import select\nfrom app.models import User, db\n\nbearer = HTTPBearer(auto_error=False)\n\ndef current_user(cred: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> User:\n    user = db.scalar(select(User).where(User.username == cred.credentials)) if cred else None\n    if user is None:\n        raise HTTPException(401, \"Log in first\")\n    return user\n\nCurrentUser = Annotated[User, Depends(current_user)]\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "راوتر `/admin` فيه مسارين. اقفله **كله** للأدمن من مكان واحد. وضيف `POST /listings` يرجّع 201 وفيه `office_id` بتاع المستخدم، مسموح لـ `office` و`agent` بس.",
+     "en": "The `/admin` router has two routes. Lock **all of it** for admins from one place. Then add `POST /listings`, which returns 201 with the user's `office_id` and is allowed only for `office` and `agent`."
+    },
+    "starter": "from fastapi import APIRouter, Depends, FastAPI, HTTPException\nfrom app.auth import CurrentUser\n\napp = FastAPI()\n\ndef require(*roles: str):\n    def check(user: CurrentUser):\n        if user.role not in roles:\n            raise HTTPException(403, \"Not allowed\")\n        return user\n    return check\n\nadmin = APIRouter(prefix=\"/admin\")\n\n@admin.get(\"/offices\")\ndef offices():\n    return [\"almadar\", \"sedra\"]\n\n@admin.delete(\"/offices/{slug}\", status_code=204)\ndef remove(slug: str):\n    return None\n\napp.include_router(admin)",
+    "files": {
+     "app/models.py": "# 2 offices, 4 users, 4 listings\nfrom sqlalchemy import ForeignKey, create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(unique=True)\n    name: Mapped[str]\n    suspended: Mapped[bool] = mapped_column(default=False)\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    username: Mapped[str] = mapped_column(unique=True)\n    role: Mapped[str]                      # admin, office or agent\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\"))\n    title: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    owner_phone: Mapped[str] = mapped_column(default=\"+96599990000\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\ndb = Session(engine)\ndb.add_all([Office(slug=\"almadar\", name=\"Almadar\"), Office(slug=\"sedra\", name=\"Sedra\")])\ndb.commit()\ndb.add_all([\n    User(username=\"root\", role=\"admin\"),\n    User(username=\"almadar\", role=\"office\", office_id=1),\n    User(username=\"almadar-agent\", role=\"agent\", office_id=1),\n    User(username=\"sedra\", role=\"office\", office_id=2),\n    Listing(office_id=1, title=\"2-bedroom flat\", price=350),\n    Listing(office_id=1, title=\"Full floor\", price=750, status=\"hidden\"),\n    Listing(office_id=2, title=\"Studio\", price=220),\n    Listing(office_id=2, title=\"Annex\", price=300, status=\"hidden\"),\n])\ndb.commit()\n",
+     "app/auth.py": "# lab only: the token here is just the username, so we can focus on permissions\nfrom typing import Annotated\nfrom fastapi import Depends, HTTPException\nfrom fastapi.security import HTTPAuthorizationCredentials, HTTPBearer\nfrom sqlalchemy import select\nfrom app.models import User, db\n\nbearer = HTTPBearer(auto_error=False)\n\ndef current_user(cred: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> User:\n    user = db.scalar(select(User).where(User.username == cred.credentials)) if cred else None\n    if user is None:\n        raise HTTPException(401, \"Log in first\")\n    return user\n\nCurrentUser = Annotated[User, Depends(current_user)]\n"
+    },
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app)\ngo = lambda m, u, who=None: c.request(m, u, headers={\"Authorization\": f\"Bearer {who}\"} if who else {}).status_code\nT(\"الأدمن يدخل\", lambda: go(\"GET\", \"/admin/offices\", \"root\") == 200)\nT(\"المكتب 403\", lambda: go(\"GET\", \"/admin/offices\", \"almadar\") == 403)\nT(\"الزائر 401\", lambda: go(\"GET\", \"/admin/offices\") == 401)\nT(\"المسح كمان محمي\", lambda: go(\"DELETE\", \"/admin/offices/sedra\", \"almadar\") == 403 and go(\"DELETE\", \"/admin/offices/sedra\", \"root\") == 204)\nT(\"القفل على الراوتر مرة واحدة\", lambda: src.count('require(\"admin\")') == 1, \"APIRouter(prefix=\\\"/admin\\\", dependencies=[Depends(require(\\\"admin\\\"))])\")\nT(\"المكتب والموظف يضيفوا\", lambda: [go(\"POST\", \"/listings\", w) for w in (\"almadar\", \"almadar-agent\")] == [201, 201])\nT(\"الأدمن مش بيضيف إعلانات\", lambda: go(\"POST\", \"/listings\", \"root\") == 403)\nT(\"office_id من المستخدم\", lambda: c.post(\"/listings\", headers={\"Authorization\": \"Bearer sedra\"}).json()[\"office_id\"] == 2)",
+    "checkLabels": {
+     "الأدمن يدخل": "The admin gets in",
+     "المكتب 403": "The office gets 403",
+     "الزائر 401": "A visitor gets 401",
+     "المسح كمان محمي": "Delete is protected too",
+     "القفل على الراوتر مرة واحدة": "The lock is on the router, once",
+     "المكتب والموظف يضيفوا": "The office and the agent can add",
+     "الأدمن مش بيضيف إعلانات": "The admin does not add listings",
+     "office_id من المستخدم": "office_id comes from the user"
+    },
+    "solution": "from typing import Annotated\nfrom fastapi import APIRouter, Depends, FastAPI, HTTPException\nfrom app.auth import CurrentUser\nfrom app.models import User\n\napp = FastAPI()\n\ndef require(*roles: str):\n    def check(user: CurrentUser):\n        if user.role not in roles:\n            raise HTTPException(403, \"Not allowed\")\n        return user\n    return check\n\nadmin = APIRouter(prefix=\"/admin\", dependencies=[Depends(require(\"admin\"))])\n\n@admin.get(\"/offices\")\ndef offices():\n    return [\"almadar\", \"sedra\"]\n\n@admin.delete(\"/offices/{slug}\", status_code=204)\ndef remove(slug: str):\n    return None\n\napp.include_router(admin)\n\nStaff = Annotated[User, Depends(require(\"office\", \"agent\"))]\n\n@app.post(\"/listings\", status_code=201)\ndef create(user: Staff):\n    return {\"office_id\": user.office_id}",
+    "hints": [
+     {
+      "ar": "الراوتر بياخد `dependencies=[Depends(require(\"admin\"))]`",
+      "en": "The router takes `dependencies=[Depends(require(\"admin\"))]`"
+     },
+     {
+      "ar": "`check` بترجّع `user`، فتقدر تستخدمها كمدخل: `Annotated[User, Depends(require(\"office\", \"agent\"))]`",
+      "en": "`check` returns `user`, so you can use it as a parameter: `Annotated[User, Depends(require(\"office\", \"agent\"))]`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "مصنع بوّابين: تتصل تقول \"عايز بوّاب مايدخّلش غير المدير\"، يبعتلك واحد متدرب على كده. وممكن تحطه على باب الدور كله بدل ما تحط واحد على كل أوضة وتنسى أوضة.",
+     "en": "A doorman factory: you call and say \"I want a doorman who only lets the manager in\", and they send one trained for that. You can put him at the door of the whole floor instead of one per room, where you would forget a room."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "خبّيت زرار \"امسح المكتب\" في تطبيق iOS لغير الأدمن. كده آمن؟",
+     "en": "You hid the \"delete office\" button in the iOS app for anyone who is not an admin. Is it safe now?"
+    },
+    "options": [
+     {
+      "ar": "آه",
+      "en": "Yes"
+     },
+     {
+      "ar": "لأ، أي حد يبعت الطلب من بره التطبيق",
+      "en": "No, anyone can send the request from outside the app"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الواجهة ذوق، والسيرفر هو الأمان.",
+     "en": "The interface is manners. The server is security."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "require وحماية الراوتر و401 ضد 403.",
+     "en": "require, protecting the router, and 401 versus 403."
+    },
+    "inYourProject": {
+     "ar": "قسم أدمن المشروع في AqarFinder يتقفل بسطر واحد.",
+     "en": "AqarFinder's project admin section gets locked with one line."
+    },
+    "next": {
+     "ar": "المكتب ضد المكتب: العزل.",
+     "en": "Office versus office: isolation."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-13-2",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "عزل المكاتب",
+    "en": "Keeping offices apart"
+   },
+   "goal": {
+    "ar": "مكتب ما يشوفش ولا يعدّل حاجة مكتب تاني.",
+    "en": "An office cannot see or change anything that belongs to another office."
+   },
+   "explain": {
+    "ar": "أشهر ثغرة API في العالم (OWASP رقم 1: **BOLA**): مستخدم مسجّل دخول وسليم، بيغيّر رقم في الرابط من `/listings/1` لـ `/listings/3` ويعدّل إعلان مكتب تاني. الدور صح، والحاجة مش بتاعته.\n\nالقاعدة: متجيبش الصف بالرقم وبعدين تفتكر تفحص. **حط المالك في الاستعلام نفسه**:\n\n`where(Listing.id == id, Listing.office_id == user.office_id)`\n\nولو مش بتاعه رجّع **404** مش 403. الـ 403 بتأكدله إن الرقم موجود.\n\nو`office_id` دايمًا من المستخدم، **عمره** ما ييجي من جسم الطلب.",
+    "en": "The most famous API hole in the world (OWASP number 1: **BOLA**): a valid, signed-in user changes a number in the link from `/listings/1` to `/listings/3` and edits another office's listing. The role is right, and the thing is not theirs.\n\nThe rule: do not fetch the row by number and then remember to check. **Put the owner in the query itself**:\n\n`where(Listing.id == id, Listing.office_id == user.office_id)`\n\nAnd if it is not theirs return **404**, not 403. A 403 confirms that the number exists.\n\nAnd `office_id` always comes from the user. It **never** comes from the request body."
+   },
+   "demo": {
+    "code": "from fastapi import FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\nfrom app.auth import CurrentUser\nfrom app.models import Listing, db\n\napp = FastAPI()\n\n@app.patch(\"/listings/{listing_id}\")\ndef set_price(listing_id: int, price: int, user: CurrentUser):\n    ad = db.get(Listing, listing_id)          # the hole is here\n    if ad is None:\n        raise HTTPException(404, \"Not found\")\n    ad.price = price\n    db.commit()\n    return {\"id\": ad.id, \"price\": ad.price}\n\nc = TestClient(app)\nthief = {\"Authorization\": \"Bearer almadar\"}   # office number 1\nr = c.patch(\"/listings/3?price=1\", headers=thief)   # a listing of office number 2\nprint(r.status_code, r.json())\nprint(\"Sedra studio now costs:\", db.get(Listing, 3).price)",
+    "language": "python",
+    "files": {
+     "app/models.py": "# 2 offices, 4 users, 4 listings\nfrom sqlalchemy import ForeignKey, create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(unique=True)\n    name: Mapped[str]\n    suspended: Mapped[bool] = mapped_column(default=False)\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    username: Mapped[str] = mapped_column(unique=True)\n    role: Mapped[str]                      # admin, office or agent\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\"))\n    title: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    owner_phone: Mapped[str] = mapped_column(default=\"+96599990000\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\ndb = Session(engine)\ndb.add_all([Office(slug=\"almadar\", name=\"Almadar\"), Office(slug=\"sedra\", name=\"Sedra\")])\ndb.commit()\ndb.add_all([\n    User(username=\"root\", role=\"admin\"),\n    User(username=\"almadar\", role=\"office\", office_id=1),\n    User(username=\"almadar-agent\", role=\"agent\", office_id=1),\n    User(username=\"sedra\", role=\"office\", office_id=2),\n    Listing(office_id=1, title=\"2-bedroom flat\", price=350),\n    Listing(office_id=1, title=\"Full floor\", price=750, status=\"hidden\"),\n    Listing(office_id=2, title=\"Studio\", price=220),\n    Listing(office_id=2, title=\"Annex\", price=300, status=\"hidden\"),\n])\ndb.commit()\n",
+     "app/auth.py": "# lab only: the token here is just the username, so we can focus on permissions\nfrom typing import Annotated\nfrom fastapi import Depends, HTTPException\nfrom fastapi.security import HTTPAuthorizationCredentials, HTTPBearer\nfrom sqlalchemy import select\nfrom app.models import User, db\n\nbearer = HTTPBearer(auto_error=False)\n\ndef current_user(cred: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> User:\n    user = db.scalar(select(User).where(User.username == cred.credentials)) if cred else None\n    if user is None:\n        raise HTTPException(401, \"Log in first\")\n    return user\n\nCurrentUser = Annotated[User, Depends(current_user)]\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب dependency اسمها `own_listing` ترجّع الإعلان لو بتاع مكتب المستخدم، والأدمن يوصل لأي إعلان، وغير كده 404. واستخدمها في `PATCH` و`DELETE`. و`GET /office/listings` يرجّع أرقام إعلانات مكتبه بس.",
+     "en": "Write a dependency called `own_listing` that returns the listing if it belongs to the user's office. The admin can reach any listing, and anything else is 404. Use it in `PATCH` and `DELETE`. And `GET /office/listings` returns only the ids of the office's own listings."
+    },
+    "starter": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom sqlalchemy import select\nfrom app.auth import CurrentUser\nfrom app.models import Listing, db\n\napp = FastAPI()\n\n@app.get(\"/office/listings\")\ndef mine(user: CurrentUser):\n    return list(db.scalars(select(Listing.id).order_by(Listing.id)))\n\n@app.patch(\"/listings/{listing_id}\")\ndef set_price(listing_id: int, price: int, user: CurrentUser):\n    ad = db.get(Listing, listing_id)\n    ad.price = price\n    db.commit()\n    return {\"id\": ad.id, \"price\": ad.price}\n\n@app.delete(\"/listings/{listing_id}\", status_code=204)\ndef remove(listing_id: int, user: CurrentUser):\n    db.delete(db.get(Listing, listing_id))\n    db.commit()",
+    "files": {
+     "app/models.py": "# 2 offices, 4 users, 4 listings\nfrom sqlalchemy import ForeignKey, create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(unique=True)\n    name: Mapped[str]\n    suspended: Mapped[bool] = mapped_column(default=False)\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    username: Mapped[str] = mapped_column(unique=True)\n    role: Mapped[str]                      # admin, office or agent\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\"))\n    title: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    owner_phone: Mapped[str] = mapped_column(default=\"+96599990000\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\ndb = Session(engine)\ndb.add_all([Office(slug=\"almadar\", name=\"Almadar\"), Office(slug=\"sedra\", name=\"Sedra\")])\ndb.commit()\ndb.add_all([\n    User(username=\"root\", role=\"admin\"),\n    User(username=\"almadar\", role=\"office\", office_id=1),\n    User(username=\"almadar-agent\", role=\"agent\", office_id=1),\n    User(username=\"sedra\", role=\"office\", office_id=2),\n    Listing(office_id=1, title=\"2-bedroom flat\", price=350),\n    Listing(office_id=1, title=\"Full floor\", price=750, status=\"hidden\"),\n    Listing(office_id=2, title=\"Studio\", price=220),\n    Listing(office_id=2, title=\"Annex\", price=300, status=\"hidden\"),\n])\ndb.commit()\n",
+     "app/auth.py": "# lab only: the token here is just the username, so we can focus on permissions\nfrom typing import Annotated\nfrom fastapi import Depends, HTTPException\nfrom fastapi.security import HTTPAuthorizationCredentials, HTTPBearer\nfrom sqlalchemy import select\nfrom app.models import User, db\n\nbearer = HTTPBearer(auto_error=False)\n\ndef current_user(cred: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> User:\n    user = db.scalar(select(User).where(User.username == cred.credentials)) if cred else None\n    if user is None:\n        raise HTTPException(401, \"Log in first\")\n    return user\n\nCurrentUser = Annotated[User, Depends(current_user)]\n"
+    },
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app, raise_server_exceptions=False)\nH = lambda w: {\"Authorization\": \"Bearer \" + w}\nT(\"المكتب يعدّل بتاعه\", lambda: c.patch(\"/listings/1?price=360\", headers=H(\"almadar\")).json() == {\"id\": 1, \"price\": 360})\nT(\"مش بتاعه 404\", lambda: c.patch(\"/listings/3?price=1\", headers=H(\"almadar\")).status_code == 404)\nT(\"السعر ما اتلمسش\", lambda: db.get(Listing, 3).price == 220)\nT(\"مسح مش بتاعه 404\", lambda: c.delete(\"/listings/4\", headers=H(\"almadar\")).status_code == 404 and db.get(Listing, 4) is not None)\nT(\"رقم وهمي 404\", lambda: c.patch(\"/listings/99?price=1\", headers=H(\"almadar\")).status_code == 404)\nT(\"الأدمن يوصل لأي إعلان\", lambda: c.patch(\"/listings/3?price=230\", headers=H(\"root\")).status_code == 200)\nT(\"قايمة مكتبه بس\", lambda: c.get(\"/office/listings\", headers=H(\"sedra\")).json() == [3, 4])\nT(\"الفحص في مكان واحد\", lambda: src.count(\"Depends(own_listing)\") >= 1 and \"def own_listing\" in src)\nT(\"مسح بتاعه\", lambda: c.delete(\"/listings/2\", headers=H(\"almadar\")).status_code == 204)",
+    "checkLabels": {
+     "المكتب يعدّل بتاعه": "An office edits its own",
+     "مش بتاعه 404": "Not theirs: 404",
+     "السعر ما اتلمسش": "The price was not touched",
+     "مسح مش بتاعه 404": "Deleting someone else's gives 404",
+     "رقم وهمي 404": "An unknown number gives 404",
+     "الأدمن يوصل لأي إعلان": "The admin reaches any listing",
+     "قايمة مكتبه بس": "Only its own office's list",
+     "الفحص في مكان واحد": "The check lives in one place",
+     "مسح بتاعه": "Deleting its own"
+    },
+    "solution": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom sqlalchemy import select\nfrom app.auth import CurrentUser\nfrom app.models import Listing, db\n\napp = FastAPI()\n\ndef own_listing(listing_id: int, user: CurrentUser) -> Listing:\n    query = select(Listing).where(Listing.id == listing_id)\n    if user.role != \"admin\":\n        query = query.where(Listing.office_id == user.office_id)\n    ad = db.scalar(query)\n    if ad is None:\n        raise HTTPException(404, \"Listing not found\")\n    return ad\n\nOwnListing = Annotated[Listing, Depends(own_listing)]\n\n@app.get(\"/office/listings\")\ndef mine(user: CurrentUser):\n    query = select(Listing.id).where(Listing.office_id == user.office_id).order_by(Listing.id)\n    return list(db.scalars(query))\n\n@app.patch(\"/listings/{listing_id}\")\ndef set_price(ad: OwnListing, price: int):\n    ad.price = price\n    db.commit()\n    return {\"id\": ad.id, \"price\": ad.price}\n\n@app.delete(\"/listings/{listing_id}\", status_code=204)\ndef remove(ad: OwnListing):\n    db.delete(ad)\n    db.commit()",
+    "hints": [
+     {
+      "ar": "`own_listing(listing_id: int, user: CurrentUser)`: بتاخد الرقم من الرابط والمستخدم من التوكن.",
+      "en": "`own_listing(listing_id: int, user: CurrentUser)`: it takes the number from the link and the user from the token."
+     },
+     {
+      "ar": "ابني الاستعلام، ولو مش أدمن زوّد `where(Listing.office_id == user.office_id)`.",
+      "en": "Build the query, and if not an admin add `where(Listing.office_id == user.office_id)`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "كارت الفندق بيفتح الأسانسير (إنت نزيل فعلًا). بس لو كارت 301 بيفتح 305 كمان، يبقى الفندق فاحص \"نزيل؟\" ونسي \"نزيل **الأوضة دي**؟\".",
+     "en": "A hotel card opens the lift (you really are a guest). But if the card for 301 also opens 305, the hotel checked \"is a guest?\" and forgot \"is a guest **of this room**?\"."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه 404 مش 403 لإعلان مكتب تاني؟",
+     "en": "Why 404 and not 403 for another office's listing?"
+    },
+    "options": [
+     {
+      "ar": "أسهل",
+      "en": "It is easier"
+     },
+     {
+      "ar": "403 بتأكد إن الرقم موجود",
+      "en": "403 confirms that the number exists"
+     },
+     {
+      "ar": "مفيش فرق",
+      "en": "There is no difference"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "المهاجم ممكن يعدّ إعلاناتك واحد واحد.",
+     "en": "An attacker could count your listings one by one."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "BOLA والعزل جوه الاستعلام.",
+     "en": "BOLA, and isolation inside the query."
+    },
+    "inYourProject": {
+     "ar": "جرّب في AqarFinder: ادخل بمكتب وغيّر رقم إعلان مكتب تاني في الطلب. لو اتعدّل، دي أولوية النهارده.",
+     "en": "Try it in AqarFinder: sign in as one office and change the listing number in the request to another office's. If it gets edited, that is today's priority."
+    },
+    "next": {
+     "ar": "القواعد كترت: نجمعها.",
+     "en": "The rules are piling up: let's gather them."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-13-3",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "القواعد في مكان واحد",
+    "en": "Rules in one place"
+   },
+   "goal": {
+    "ar": "سؤال واحد `can(user, action, ad)` لكل النظام.",
+    "en": "One question, `can(user, action, ad)`, for the whole system."
+   },
+   "explain": {
+    "ar": "لما القواعد تكتر، بتلاقي نفس الـ if متكررة في 9 مسارات، وواحدة منهم قديمة. الحل دالة سياسة واحدة: مين، عايز يعمل إيه، في إيه.\n\nمكسبها إنها **من غير ويب ولا داتابيز**، فتختبر كل الاحتمالات في جدول. لو زاد دور جديد، بتزوّد سطر.\n\nالقاعدة الأساسية: **ارفض إلا لو مسموح**. أي أكشن مش معروف = لأ. العكس (اسمح إلا لو ممنوع) بيفتح باب مع كل ميزة جديدة تنساها.",
+    "en": "When rules pile up you find the same if repeated in 9 routes, and one of them is out of date. The answer is one policy function: who, wants to do what, to what.\n\nIts gain is that it has **no web and no database**, so you can test every possibility in a table. A new role? You add a line.\n\nThe basic rule: **refuse unless allowed**. Any unknown action = no. The opposite (allow unless forbidden) opens a door with every new feature you forget."
+   },
+   "demo": {
+    "code": "from dataclasses import dataclass\n\n@dataclass\nclass User:\n    role: str\n    office_id: int | None = None\n\n@dataclass\nclass Ad:\n    office_id: int\n    status: str = \"active\"\n\nRULES = {\n    \"office\": {\"view\", \"edit\", \"delete\"},\n    \"agent\": {\"view\", \"edit\"},\n}\n\ndef can(user: User | None, action: str, ad: Ad) -> bool:\n    if action == \"view\" and ad.status == \"active\":\n        return True\n    if user is None:\n        return False\n    if user.role == \"admin\":\n        return True\n    return user.office_id == ad.office_id and action in RULES.get(user.role, set())\n\npeople = {\"visitor\": None, \"agent\": User(\"agent\", 1), \"office\": User(\"office\", 1), \"other office\": User(\"office\", 2), \"admin\": User(\"admin\")}\nhidden = Ad(office_id=1, status=\"hidden\")\nfor name, user in people.items():\n    print(name, {a: can(user, a, hidden) for a in (\"view\", \"edit\", \"delete\")})",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "زوّد القواعد دي على `can`:\n- أكشن `publish`: للمكتب صاحب الإعلان (مش الموظف)، والأدمن\n- المكتب **المتوقف** (`ad.suspended`): محدش من المكتب يعدّل أو يمسح أو ينشر، يتفرج بس. وإعلاناته النشطة تختفي عن الزوار وعن باقي المكاتب\n- أكشن مش معروف (أي حاجة غير الأربعة): ممنوع حتى للأدمن",
+     "en": "Add these rules to `can`:\n- the action `publish`: for the office that owns the listing (not the agent), and the admin\n- a **suspended** office (`ad.suspended`): nobody from the office can edit, delete or publish, only look. And its active listings disappear for visitors and other offices\n- an unknown action (anything outside the four): refused even for the admin"
+    },
+    "starter": "from dataclasses import dataclass\n\n@dataclass\nclass User:\n    role: str\n    office_id: int | None = None\n\n@dataclass\nclass Ad:\n    office_id: int\n    status: str = \"active\"\n    suspended: bool = False\n\nRULES = {\"office\": {\"view\", \"edit\", \"delete\"}, \"agent\": {\"view\", \"edit\"}}\n\ndef can(user: User | None, action: str, ad: Ad) -> bool:\n    if action == \"view\" and ad.status == \"active\":\n        return True\n    if user is None:\n        return False\n    if user.role == \"admin\":\n        return True\n    return user.office_id == ad.office_id and action in RULES.get(user.role, set())\n\nprint(can(User(\"office\", 1), \"publish\", Ad(1)))",
+    "checks": "A, O, G, X = User(\"admin\"), User(\"office\", 1), User(\"agent\", 1), User(\"office\", 2)\nhid, act, sus = Ad(1, \"hidden\"), Ad(1), Ad(1, \"active\", True)\nrow = lambda ad, a: [can(u, a, ad) for u in (None, G, O, X, A)]\nT(\"النشر للمكتب والأدمن\", lambda: row(hid, \"publish\") == [False, False, True, False, True])\nT(\"المسح\", lambda: row(hid, \"delete\") == [False, False, True, False, True])\nT(\"التعديل\", lambda: row(act, \"edit\") == [False, True, True, False, True])\nT(\"النشط للكل\", lambda: row(act, \"view\") == [True] * 5)\nT(\"المخفي لأهله\", lambda: row(hid, \"view\") == [False, True, True, False, True])\nT(\"المتوقف: الرؤية لأهله والأدمن بس\", lambda: row(sus, \"view\") == [False, True, True, False, True])\nT(\"المتوقف: مفيش كتابة غير للأدمن\", lambda: [row(sus, a) for a in (\"edit\", \"delete\", \"publish\")] == [[False] * 4 + [True]] * 3)\nT(\"أكشن غريب ممنوع للكل\", lambda: row(act, \"export\") == [False] * 5)",
+    "checkLabels": {
+     "النشر للمكتب والأدمن": "Publishing is for the office and the admin",
+     "المسح": "Deleting",
+     "التعديل": "Editing",
+     "النشط للكل": "Active is for everyone",
+     "المخفي لأهله": "Hidden is for its owners",
+     "المتوقف: الرؤية لأهله والأدمن بس": "Suspended: only its owners and the admin can see it",
+     "المتوقف: مفيش كتابة غير للأدمن": "Suspended: nobody writes except the admin",
+     "أكشن غريب ممنوع للكل": "An odd action is refused for everyone"
+    },
+    "solution": "from dataclasses import dataclass\n\n@dataclass\nclass User:\n    role: str\n    office_id: int | None = None\n\n@dataclass\nclass Ad:\n    office_id: int\n    status: str = \"active\"\n    suspended: bool = False\n\nACTIONS = {\"view\", \"edit\", \"delete\", \"publish\"}\nRULES = {\"office\": {\"view\", \"edit\", \"delete\", \"publish\"}, \"agent\": {\"view\", \"edit\"}}\n\ndef can(user: User | None, action: str, ad: Ad) -> bool:\n    if action not in ACTIONS:\n        return False\n    if action == \"view\" and ad.status == \"active\" and not ad.suspended:\n        return True\n    if user is None:\n        return False\n    if user.role == \"admin\":\n        return True\n    if user.office_id != ad.office_id:\n        return False\n    if ad.suspended and action != \"view\":\n        return False\n    return action in RULES.get(user.role, set())\n\nprint(can(User(\"office\", 1), \"publish\", Ad(1)))",
+    "hints": [
+     {
+      "ar": "أول سطر: `if action not in ACTIONS: return False`",
+      "en": "The first line: `if action not in ACTIONS: return False`"
+     },
+     {
+      "ar": "رتّب من الأعم للأخص: أكشن معروف، رؤية عامة، زائر، أدمن، مكتب تاني، متوقف، وبعدها الدور.",
+      "en": "Go from general to specific: known action, public view, visitor, admin, another office, suspended, and then the role."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "كتيّب تعليمات واحد عند الأمن بدل ما كل حارس يبقى ليه تعليماته. تغيير قاعدة = تعديل صفحة واحدة، وكل الحراس بيقروا منها. ولو السؤال مش في الكتيّب، الإجابة \"لأ\".",
+     "en": "One rule book at the security desk, instead of each guard having his own instructions. Changing a rule = editing one page, and every guard reads from it. And if the question is not in the book, the answer is \"no\"."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "زوّدت ميزة \"تصدير العملاء\" ونسيت تكتب قاعدتها. الأأمن يحصل إيه؟",
+     "en": "You added an \"export customers\" feature and forgot to write its rule. What is the safest outcome?"
+    },
+    "options": [
+     {
+      "ar": "تشتغل للكل",
+      "en": "It works for everyone"
+     },
+     {
+      "ar": "تترفض للكل لحد ما تكتبها",
+      "en": "It is refused for everyone until you write it"
+     },
+     {
+      "ar": "تشتغل للأدمن",
+      "en": "It works for the admin"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "العطل يتلاحظ في دقيقة، والتسريب ممكن ما يتلاحظش سنة.",
+     "en": "A fault gets noticed in a minute. A leak may go unnoticed for a year."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "سياسة مركزية و\"ارفض إلا لو مسموح\".",
+     "en": "A central policy, and \"refuse unless allowed\"."
+    },
+    "inYourProject": {
+     "ar": "توقيف مكتب متأخر في الاشتراك يبقى حقل واحد، مش تعديل في 9 مسارات.",
+     "en": "Suspending an office that is late on its subscription becomes one field, not edits in 9 routes."
+    },
+    "next": {
+     "ar": "مين عمل إيه وإمتى؟",
+     "en": "Who did what, and when?"
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-13-4",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "سجل الحركات",
+    "en": "The activity log"
+   },
+   "goal": {
+    "ar": "تعرف مين غيّر السعر وإمتى ومن كام لكام.",
+    "en": "Know who changed the price, when, and from what to what."
+   },
+   "explain": {
+    "ar": "\"السعر اتغير لوحده!\" جملة هتسمعها. من غير سجل، كلمة قصاد كلمة. الـ **audit log** جدول بيتكتب فيه بس، ما بيتعدّلش:\n\nمين (`actor`)، عمل إيه (`action`)، في إيه (`entity` ورقمه)، والتغييرات قبل وبعد في `JSONB`.\n\nقاعدتين:\n\n- يتكتب في **نفس المعاملة** مع التعديل. سجل من غير تعديل كدب، وتعديل من غير سجل ثقب\n- خزّن اللي **اتغير** بس، ومتحطش أسرار فيه",
+    "en": "\"The price changed by itself!\" is a sentence you will hear. Without a log it is one word against another. The **audit log** is a table that is only written to, never edited:\n\nwho (`actor`), what they did (`action`), to what (`entity` and its number), and the changes before and after in `JSONB`.\n\nTwo rules:\n\n- it is written in **the same transaction** as the edit. A log without an edit is a lie, and an edit without a log is a hole\n- store only what **changed**, and put no secrets in it"
+   },
+   "demo": {
+    "code": "import psycopg\nfrom psycopg.types.json import Jsonb\n\ndef diff(before: dict, after: dict) -> dict:\n    return {k: [before[k], after[k]] for k in after if before[k] != after[k]}\n\nprint(diff({\"title\": \"Flat\", \"price\": 350}, {\"title\": \"Flat\", \"price\": 400}))\n\nwith psycopg.connect(\"postgresql:///lab\") as conn:\n    conn.execute(\n        \"INSERT INTO audit (actor, action, entity, entity_id, changes) VALUES (%s, %s, %s, %s, %s)\",\n        (\"almadar\", \"update\", \"listing\", 1, Jsonb({\"price\": [350, 400]})),\n    )\n    row = conn.execute(\"SELECT actor, changes FROM audit\").fetchone()\n    print(row[0], row[1][\"price\"])",
+    "language": "python",
+    "seedSQL": "CREATE TABLE listings (id INT PRIMARY KEY, title TEXT NOT NULL, price INT NOT NULL CHECK (price > 0), status TEXT NOT NULL); INSERT INTO listings VALUES (1, '2-bedroom flat', 350, 'active'), (2, 'Full floor', 750, 'active'); CREATE TABLE audit (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, at TIMESTAMPTZ NOT NULL DEFAULT now(), actor TEXT NOT NULL, action TEXT NOT NULL, entity TEXT NOT NULL, entity_id BIGINT NOT NULL, changes JSONB NOT NULL);",
+    "steppable": true,
+    "preview": {
+     "type": "tables"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `update_listing(conn, actor, listing_id, **changes)`:\n- يعدّل `title` أو `price` أو `status` بس. أي عمود تاني `ValueError`\n- يكتب صف في `audit` بالقيم اللي اتغيرت فعلًا `{\"price\": [350, 400]}`، وفي نفس المعاملة\n- لو مفيش حاجة اتغيرت، متكتبش سجل\n- إعلان مش موجود: `LookupError`",
+     "en": "Write `update_listing(conn, actor, listing_id, **changes)`:\n- it edits only `title`, `price` or `status`. Any other column gives `ValueError`\n- it writes a row in `audit` with the values that really changed, `{\"price\": [350, 400]}`, in the same transaction\n- if nothing changed, write no log\n- a missing listing: `LookupError`"
+    },
+    "starter": "import psycopg\nfrom psycopg.rows import dict_row\nfrom psycopg.types.json import Jsonb\n\nALLOWED = {\"title\", \"price\", \"status\"}\n\ndef update_listing(conn, actor, listing_id, **changes):\n    conn.execute(\"UPDATE listings SET price = %s WHERE id = %s\", (changes[\"price\"], listing_id))\n\nconn = psycopg.connect(\"postgresql:///lab\", row_factory=dict_row)\nupdate_listing(conn, \"almadar\", 1, price=400)\nprint(conn.execute(\"SELECT * FROM audit\").fetchall())",
+    "seedSQL": "CREATE TABLE listings (id INT PRIMARY KEY, title TEXT NOT NULL, price INT NOT NULL CHECK (price > 0), status TEXT NOT NULL); INSERT INTO listings VALUES (1, '2-bedroom flat', 350, 'active'), (2, 'Full floor', 750, 'active'); CREATE TABLE audit (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, at TIMESTAMPTZ NOT NULL DEFAULT now(), actor TEXT NOT NULL, action TEXT NOT NULL, entity TEXT NOT NULL, entity_id BIGINT NOT NULL, changes JSONB NOT NULL);",
+    "checks": "logs = lambda i=1: conn.execute(\"SELECT * FROM audit WHERE entity_id = %s ORDER BY id\", (i,)).fetchall()\nget = lambda i: conn.execute(\"SELECT * FROM listings WHERE id = %s\", (i,)).fetchone()\nT(\"السعر اتغير\", lambda: get(1)[\"price\"] == 400)\nT(\"السجل فيه قبل وبعد\", lambda: logs()[0][\"changes\"] == {\"price\": [350, 400]} and logs()[0][\"actor\"] == \"almadar\")\ndef two(): update_listing(conn, \"root\", 2, title=\"Ground floor\", price=750, status=\"hidden\"); return logs(2)[0][\"changes\"]\nT(\"اللي اتغير بس\", lambda: two() == {\"title\": [\"Full floor\", \"Ground floor\"], \"status\": [\"active\", \"hidden\"]})\ndef same(): n = len(logs(2)); update_listing(conn, \"root\", 2, status=\"hidden\"); return len(logs(2)) - n\nT(\"مفيش تغيير = مفيش سجل\", lambda: same() == 0)\nT(\"عمود ممنوع\", lambda: raises(ValueError, lambda: update_listing(conn, \"x\", 1, id=9)))\nT(\"إعلان وهمي\", lambda: raises(LookupError, lambda: update_listing(conn, \"x\", 99, price=1)))\ndef fail():\n    n = len(logs())\n    try: update_listing(conn, \"x\", 1, price=-5)\n    except psycopg.Error: conn.rollback()\n    return len(logs()) - n, get(1)[\"price\"]\nT(\"لو التعديل فشل مفيش سجل كداب\", lambda: fail()[0] == 0)",
+    "checkLabels": {
+     "السعر اتغير": "The price changed",
+     "السجل فيه قبل وبعد": "The log has before and after",
+     "اللي اتغير بس": "Only what changed",
+     "مفيش تغيير = مفيش سجل": "No change = no log",
+     "عمود ممنوع": "A forbidden column",
+     "إعلان وهمي": "An unknown listing",
+     "لو التعديل فشل مفيش سجل كداب": "If the edit fails there is no false log"
+    },
+    "preview": {
+     "type": "tables"
+    },
+    "solution": "import psycopg\nfrom psycopg.rows import dict_row\nfrom psycopg.types.json import Jsonb\n\nALLOWED = {\"title\", \"price\", \"status\"}\n\ndef update_listing(conn, actor, listing_id, **changes):\n    if not set(changes) <= ALLOWED:\n        raise ValueError(\"Column not allowed\")\n    with conn.transaction():\n        before = conn.execute(\"SELECT * FROM listings WHERE id = %s FOR UPDATE\", (listing_id,)).fetchone()\n        if before is None:\n            raise LookupError(listing_id)\n        changed = {k: v for k, v in changes.items() if before[k] != v}\n        if not changed:\n            return\n        after = {**before, **changed}\n        conn.execute(\n            \"UPDATE listings SET title = %s, price = %s, status = %s WHERE id = %s\",\n            (after[\"title\"], after[\"price\"], after[\"status\"], listing_id),\n        )\n        conn.execute(\n            \"INSERT INTO audit (actor, action, entity, entity_id, changes) VALUES (%s, 'update', 'listing', %s, %s)\",\n            (actor, listing_id, Jsonb({k: [before[k], v] for k, v in changed.items()})),\n        )\n\nconn = psycopg.connect(\"postgresql:///lab\", row_factory=dict_row)\nupdate_listing(conn, \"almadar\", 1, price=400)\nprint(conn.execute(\"SELECT * FROM audit\").fetchall())",
+    "hints": [
+     {
+      "ar": "اقرا الصف الأول بـ `FOR UPDATE`، وبعدها `changed = {k: v for k, v in changes.items() if before[k] != v}`",
+      "en": "Read the row first with `FOR UPDATE`, then `changed = {k: v for k, v in changes.items() if before[k] != v}`"
+     },
+     {
+      "ar": "عدّل التلات أعمدة دايمًا من `after = {**before, **changed}`، فمتحتاجش تبني SQL من أسماء أعمدة.",
+      "en": "Always update the three columns from `after = {**before, **changed}`, so you never need to build SQL from column names."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "دفتر الأمن على باب العمارة: كل حركة سطر بالحبر، ومحدش بيمسح. يوم ما الخلاف يحصل، الدفتر هو اللي بيتكلم.",
+     "en": "The security ledger at the building's door: every movement is a line in ink, and nobody erases. The day there is a dispute, the ledger does the talking."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه السجل في نفس المعاملة؟",
+     "en": "Why is the log in the same transaction?"
+    },
+    "options": [
+     {
+      "ar": "أسرع",
+      "en": "Faster"
+     },
+     {
+      "ar": "عشان الاتنين يحصلوا أو ولا واحد",
+      "en": "So both happen or neither does"
+     },
+     {
+      "ar": "عشان الترتيب",
+      "en": "For the order"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "سجل بيقول \"اتغير\" والتعديل اتلغى = أسوأ من مفيش.",
+     "en": "A log that says \"changed\" while the edit was cancelled is worse than none."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "audit وdiff وJSONB في معاملة واحدة.",
+     "en": "audit, diff and JSONB in one transaction."
+    },
+    "inYourProject": {
+     "ar": "صفحة \"آخر الحركات\" في أدمن AqarFinder: مين غيّر أسعار مين.",
+     "en": "A \"latest activity\" page in AqarFinder's admin: who changed whose prices."
+    },
+    "next": {
+     "ar": "مشروع: زائر ومكتب وأدمن.",
+     "en": "Project: visitor, office and admin."
+    }
+   },
+   "packages": [
+    "psycopg[binary]"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-13-5",
+   "kind": "code",
+   "minutes": 18,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: 3 وشوش لنفس البيانات",
+    "en": "Project: 3 faces of the same data"
+   },
+   "goal": {
+    "ar": "الزائر والمكتب والأدمن، كل واحد شايف نصيبه.",
+    "en": "Visitor, office and admin, each sees their share."
+   },
+   "explain": {
+    "ar": "نفس جدول الإعلانات، تلات مداخل:\n\n- **عام** `/offices/{slug}`: النشط بس، من غير تليفون المالك\n- **مكتب** `/office/...`: كل إعلاناته حتى المخفي، وبالتليفون\n- **أدمن** `/admin/...`: كل المكاتب، وتوقيف مكتب\n\nكل مدخل ليه راوتر وليه نموذج خارج. لما مكتب يتوقف: صفحته العامة 404، وكتابته 403، وقرايته عادي.",
+    "en": "The same listings table, three entrances:\n\n- **public** `/offices/{slug}`: active only, without the owner's phone\n- **office** `/office/...`: all its listings, even hidden ones, with the phone\n- **admin** `/admin/...`: all offices, and suspending an office\n\nEach entrance has its own router and its own output model. When an office is suspended: its public page is 404, its writes are 403, and its reads are normal."
+   },
+   "demo": {
+    "code": "from pydantic import BaseModel, ConfigDict\nfrom app.models import Listing, db\n\nclass PublicAd(BaseModel):\n    model_config = ConfigDict(from_attributes=True)\n    id: int\n    title: str\n    price: int\n\nclass OfficeAd(PublicAd):\n    status: str\n    owner_phone: str\n\nad = db.get(Listing, 2)\nprint(PublicAd.model_validate(ad).model_dump())\nprint(OfficeAd.model_validate(ad).model_dump())",
+    "language": "python",
+    "files": {
+     "app/models.py": "# 2 offices, 4 users, 4 listings\nfrom sqlalchemy import ForeignKey, create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(unique=True)\n    name: Mapped[str]\n    suspended: Mapped[bool] = mapped_column(default=False)\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    username: Mapped[str] = mapped_column(unique=True)\n    role: Mapped[str]                      # admin, office or agent\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\"))\n    title: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    owner_phone: Mapped[str] = mapped_column(default=\"+96599990000\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\ndb = Session(engine)\ndb.add_all([Office(slug=\"almadar\", name=\"Almadar\"), Office(slug=\"sedra\", name=\"Sedra\")])\ndb.commit()\ndb.add_all([\n    User(username=\"root\", role=\"admin\"),\n    User(username=\"almadar\", role=\"office\", office_id=1),\n    User(username=\"almadar-agent\", role=\"agent\", office_id=1),\n    User(username=\"sedra\", role=\"office\", office_id=2),\n    Listing(office_id=1, title=\"2-bedroom flat\", price=350),\n    Listing(office_id=1, title=\"Full floor\", price=750, status=\"hidden\"),\n    Listing(office_id=2, title=\"Studio\", price=220),\n    Listing(office_id=2, title=\"Annex\", price=300, status=\"hidden\"),\n])\ndb.commit()\n",
+     "app/auth.py": "# lab only: the token here is just the username, so we can focus on permissions\nfrom typing import Annotated\nfrom fastapi import Depends, HTTPException\nfrom fastapi.security import HTTPAuthorizationCredentials, HTTPBearer\nfrom sqlalchemy import select\nfrom app.models import User, db\n\nbearer = HTTPBearer(auto_error=False)\n\ndef current_user(cred: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> User:\n    user = db.scalar(select(User).where(User.username == cred.credentials)) if cred else None\n    if user is None:\n        raise HTTPException(401, \"Log in first\")\n    return user\n\nCurrentUser = Annotated[User, Depends(current_user)]\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "- `GET /offices/{slug}/listings` عام: النشط بـ `PublicAd`. 404 لو المكتب مش موجود أو متوقف\n- `GET /office/listings` للمكتب والموظف: كل إعلاناته بـ `OfficeAd`\n- `PATCH /office/listings/{listing_id}` بجسم `{\"status\": \"active\" | \"hidden\"}`: بتاعه بس (404)، ومتوقف 403\n- `POST /admin/offices/{slug}/suspend` للأدمن: 204، أو 404",
+     "en": "- `GET /offices/{slug}/listings` public: active ones as `PublicAd`. 404 if the office does not exist or is suspended\n- `GET /office/listings` for the office and the agent: all its listings as `OfficeAd`\n- `PATCH /office/listings/{listing_id}` with the body `{\"status\": \"active\" | \"hidden\"}`: only its own (404), and 403 if suspended\n- `POST /admin/offices/{slug}/suspend` for the admin: 204, or 404"
+    },
+    "starter": "from typing import Annotated, Literal\nfrom fastapi import APIRouter, Depends, FastAPI, HTTPException\nfrom pydantic import BaseModel, ConfigDict\nfrom sqlalchemy import select\nfrom app.auth import CurrentUser\nfrom app.models import Listing, Office, User, db\n\nclass PublicAd(BaseModel):\n    model_config = ConfigDict(from_attributes=True)\n    id: int\n    title: str\n    price: int\n\nclass OfficeAd(PublicAd):\n    status: str\n    owner_phone: str\n\nclass StatusIn(BaseModel):\n    status: Literal[\"active\", \"hidden\"]\n\ndef require(*roles: str):\n    def check(user: CurrentUser) -> User:\n        if user.role not in roles:\n            raise HTTPException(403, \"Not allowed\")\n        return user\n    return check\n\nStaff = Annotated[User, Depends(require(\"office\", \"agent\"))]\napp = FastAPI()",
+    "files": {
+     "app/models.py": "# 2 offices, 4 users, 4 listings\nfrom sqlalchemy import ForeignKey, create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(unique=True)\n    name: Mapped[str]\n    suspended: Mapped[bool] = mapped_column(default=False)\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    username: Mapped[str] = mapped_column(unique=True)\n    role: Mapped[str]                      # admin, office or agent\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\"))\n    title: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    owner_phone: Mapped[str] = mapped_column(default=\"+96599990000\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\ndb = Session(engine)\ndb.add_all([Office(slug=\"almadar\", name=\"Almadar\"), Office(slug=\"sedra\", name=\"Sedra\")])\ndb.commit()\ndb.add_all([\n    User(username=\"root\", role=\"admin\"),\n    User(username=\"almadar\", role=\"office\", office_id=1),\n    User(username=\"almadar-agent\", role=\"agent\", office_id=1),\n    User(username=\"sedra\", role=\"office\", office_id=2),\n    Listing(office_id=1, title=\"2-bedroom flat\", price=350),\n    Listing(office_id=1, title=\"Full floor\", price=750, status=\"hidden\"),\n    Listing(office_id=2, title=\"Studio\", price=220),\n    Listing(office_id=2, title=\"Annex\", price=300, status=\"hidden\"),\n])\ndb.commit()\n",
+     "app/auth.py": "# lab only: the token here is just the username, so we can focus on permissions\nfrom typing import Annotated\nfrom fastapi import Depends, HTTPException\nfrom fastapi.security import HTTPAuthorizationCredentials, HTTPBearer\nfrom sqlalchemy import select\nfrom app.models import User, db\n\nbearer = HTTPBearer(auto_error=False)\n\ndef current_user(cred: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> User:\n    user = db.scalar(select(User).where(User.username == cred.credentials)) if cred else None\n    if user is None:\n        raise HTTPException(401, \"Log in first\")\n    return user\n\nCurrentUser = Annotated[User, Depends(current_user)]\n"
+    },
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app, raise_server_exceptions=False)\ndef go(m, u, who=None, **k): return c.request(m, u, headers={\"Authorization\": f\"Bearer {who}\"} if who else {}, **k)\nT(\"العام: النشط من غير تليفون\", lambda: go(\"GET\", \"/offices/almadar/listings\").json() == [{\"id\": 1, \"title\": \"2-bedroom flat\", \"price\": 350}])\nT(\"مكتب وهمي 404\", lambda: go(\"GET\", \"/offices/x/listings\").status_code == 404)\nT(\"المكتب شايف المخفي والتليفون\", lambda: [a[\"id\"] for a in go(\"GET\", \"/office/listings\", \"almadar\").json()] == [1, 2] and \"owner_phone\" in go(\"GET\", \"/office/listings\", \"almadar\").json()[0])\nT(\"الزائر 401 والأدمن 403 على لوحة المكتب\", lambda: [go(\"GET\", \"/office/listings\", w).status_code for w in (None, \"root\")] == [401, 403])\nT(\"نشر المخفي\", lambda: go(\"PATCH\", \"/office/listings/2\", \"almadar-agent\", json={\"status\": \"active\"}).json()[\"status\"] == \"active\")\nT(\"إعلان مكتب تاني 404\", lambda: go(\"PATCH\", \"/office/listings/3\", \"almadar\", json={\"status\": \"hidden\"}).status_code == 404)\nT(\"توقيف للأدمن بس\", lambda: go(\"POST\", \"/admin/offices/almadar/suspend\", \"sedra\").status_code == 403)\nT(\"توقيف 204\", lambda: go(\"POST\", \"/admin/offices/almadar/suspend\", \"root\").status_code == 204)\nT(\"صفحته العامة اختفت\", lambda: go(\"GET\", \"/offices/almadar/listings\").status_code == 404)\nT(\"قرايته شغالة وكتابته 403\", lambda: go(\"GET\", \"/office/listings\", \"almadar\").status_code == 200 and go(\"PATCH\", \"/office/listings/1\", \"almadar\", json={\"status\": \"hidden\"}).status_code == 403)\nT(\"سدرة مش متأثرة\", lambda: go(\"GET\", \"/offices/sedra/listings\").status_code == 200)\nT(\"توقيف وهمي 404\", lambda: go(\"POST\", \"/admin/offices/zzz/suspend\", \"root\").status_code == 404)",
+    "checkLabels": {
+     "العام: النشط من غير تليفون": "Public: active ones without the phone",
+     "مكتب وهمي 404": "An unknown office gives 404",
+     "المكتب شايف المخفي والتليفون": "The office sees hidden ones and the phone",
+     "الزائر 401 والأدمن 403 على لوحة المكتب": "On the office dashboard a visitor gets 401 and the admin 403",
+     "نشر المخفي": "Publishing a hidden one",
+     "إعلان مكتب تاني 404": "Another office's listing: 404",
+     "توقيف للأدمن بس": "Suspending is for the admin only",
+     "توقيف 204": "Suspending gives 204",
+     "صفحته العامة اختفت": "Its public page is gone",
+     "قرايته شغالة وكتابته 403": "Its reads work and its writes give 403",
+     "سدرة مش متأثرة": "Sedra is not affected",
+     "توقيف وهمي 404": "Suspending an unknown office gives 404"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/offices/almadar/listings"
+    },
+    "solution": "from typing import Annotated, Literal\nfrom fastapi import APIRouter, Depends, FastAPI, HTTPException\nfrom pydantic import BaseModel, ConfigDict\nfrom sqlalchemy import select\nfrom app.auth import CurrentUser\nfrom app.models import Listing, Office, User, db\n\nclass PublicAd(BaseModel):\n    model_config = ConfigDict(from_attributes=True)\n    id: int\n    title: str\n    price: int\n\nclass OfficeAd(PublicAd):\n    status: str\n    owner_phone: str\n\nclass StatusIn(BaseModel):\n    status: Literal[\"active\", \"hidden\"]\n\ndef require(*roles: str):\n    def check(user: CurrentUser) -> User:\n        if user.role not in roles:\n            raise HTTPException(403, \"Not allowed\")\n        return user\n    return check\n\nStaff = Annotated[User, Depends(require(\"office\", \"agent\"))]\napp = FastAPI()\n\ndef find_office(slug: str) -> Office:\n    office = db.scalar(select(Office).where(Office.slug == slug))\n    if office is None:\n        raise HTTPException(404, \"Office not found\")\n    return office\n\n@app.get(\"/offices/{slug}/listings\")\ndef public_page(slug: str) -> list[PublicAd]:\n    office = find_office(slug)\n    if office.suspended:\n        raise HTTPException(404, \"Office not found\")\n    query = select(Listing).where(Listing.office_id == office.id, Listing.status == \"active\")\n    return db.scalars(query.order_by(Listing.id)).all()\n\noffice_api = APIRouter(prefix=\"/office\")\n\n@office_api.get(\"/listings\")\ndef my_listings(user: Staff) -> list[OfficeAd]:\n    query = select(Listing).where(Listing.office_id == user.office_id).order_by(Listing.id)\n    return db.scalars(query).all()\n\n@office_api.patch(\"/listings/{listing_id}\")\ndef set_status(listing_id: int, data: StatusIn, user: Staff) -> OfficeAd:\n    ad = db.scalar(select(Listing).where(\n        Listing.id == listing_id, Listing.office_id == user.office_id))\n    if ad is None:\n        raise HTTPException(404, \"Listing not found\")\n    if db.get(Office, user.office_id).suspended:\n        raise HTTPException(403, \"Office is suspended. Contact support\")\n    ad.status = data.status\n    db.commit()\n    return ad\n\nadmin_api = APIRouter(prefix=\"/admin\", dependencies=[Depends(require(\"admin\"))])\n\n@admin_api.post(\"/offices/{slug}/suspend\", status_code=204)\ndef suspend(slug: str):\n    find_office(slug).suspended = True\n    db.commit()\n\napp.include_router(office_api)\napp.include_router(admin_api)",
+    "hints": [
+     {
+      "ar": "دالة `find_office(slug)` ترمي 404 وتستخدمها في العام والأدمن.",
+      "en": "A function `find_office(slug)` that raises 404, used in both public and admin."
+     },
+     {
+      "ar": "راوتر الأدمن: `APIRouter(prefix=\"/admin\", dependencies=[Depends(require(\"admin\"))])`",
+      "en": "The admin router: `APIRouter(prefix=\"/admin\", dependencies=[Depends(require(\"admin\"))])`"
+     },
+     {
+      "ar": "في التعديل: 404 لو مش بتاعه **قبل** 403 المتوقف.",
+      "en": "When editing: 404 for not theirs comes **before** 403 for suspended."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "نفس العمارة: الزائر يشوف الواجهة، والساكن يفتح شقته، والاتحاد معاه مفتاح السطح. تلات أبواب، ومبنى واحد. كل باب له نسخة من الخريطة عليها اللي يخصه.",
+     "en": "The same building: a visitor sees the front, a resident opens their flat, and the owners' committee holds the key to the roof. Three doors, one building. Each door has its own copy of the map, showing only what concerns it."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "زوّدت عمود `internal_note`. أنهي مدخل هيسرّبه؟",
+     "en": "You added a column `internal_note`. Which entrance will leak it?"
+    },
+    "options": [
+     {
+      "ar": "العام",
+      "en": "The public one"
+     },
+     {
+      "ar": "ولا واحد",
+      "en": "None at all"
+     },
+     {
+      "ar": "المكتب",
+      "en": "The office"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "لأن كل مدخل ليه نموذج خارج بأسماء محددة.",
+     "en": "Because each entrance has an output model with named fields."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "3 مداخل بصلاحيات ونماذج منفصلة وتوقيف مكتب.",
+     "en": "3 entrances with separate permissions and models, and suspending an office."
+    },
+    "inYourProject": {
+     "ar": "ده بالظبط تقسيم AqarFinder: صفحة عامة، وأدمن مكتب، وأدمن مشروع.",
+     "en": "This is exactly how AqarFinder is divided: a public page, an office admin and a project admin."
+    },
+    "next": {
+     "ar": "اختبار الأبواب.",
+     "en": "The doors test."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic",
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-13-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "ترقية نفسي",
+    "en": "Promoting myself"
+   },
+   "task": {
+    "ar": "مستخدم بعت `PATCH /me` بـ `{\"role\": \"admin\"}` وبقى أدمن. وكمان أي حد يقدر يقرا بيانات أي مستخدم من `/users/{id}`. المطلوب:\n- `PATCH /me` يغيّر `username` بس، ولو بعت حقل زيادة 422\n- `GET /users/{user_id}` لنفس المستخدم أو الأدمن، وغير كده 404",
+    "en": "A user sent `PATCH /me` with `{\"role\": \"admin\"}` and became an admin. Also, anyone can read any user's data from `/users/{id}`. What we want:\n- `PATCH /me` changes only `username`, and an extra field gives 422\n- `GET /users/{user_id}` works for the same user or an admin, and is 404 otherwise"
+   },
+   "starter": "from fastapi import FastAPI\nfrom app.auth import CurrentUser\nfrom app.models import User, db\n\napp = FastAPI()\n\n@app.patch(\"/me\")\ndef update_me(data: dict, user: CurrentUser):\n    for key, value in data.items():\n        setattr(user, key, value)\n    db.commit()\n    return {\"username\": user.username, \"role\": user.role}\n\n@app.get(\"/users/{user_id}\")\ndef read_user(user_id: int):\n    user = db.get(User, user_id)\n    return {\"id\": user.id, \"username\": user.username, \"role\": user.role}",
+   "files": {
+    "app/models.py": "# 2 offices, 4 users, 4 listings\nfrom sqlalchemy import ForeignKey, create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(unique=True)\n    name: Mapped[str]\n    suspended: Mapped[bool] = mapped_column(default=False)\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    username: Mapped[str] = mapped_column(unique=True)\n    role: Mapped[str]                      # admin, office or agent\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\"))\n    title: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    owner_phone: Mapped[str] = mapped_column(default=\"+96599990000\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\ndb = Session(engine)\ndb.add_all([Office(slug=\"almadar\", name=\"Almadar\"), Office(slug=\"sedra\", name=\"Sedra\")])\ndb.commit()\ndb.add_all([\n    User(username=\"root\", role=\"admin\"),\n    User(username=\"almadar\", role=\"office\", office_id=1),\n    User(username=\"almadar-agent\", role=\"agent\", office_id=1),\n    User(username=\"sedra\", role=\"office\", office_id=2),\n    Listing(office_id=1, title=\"2-bedroom flat\", price=350),\n    Listing(office_id=1, title=\"Full floor\", price=750, status=\"hidden\"),\n    Listing(office_id=2, title=\"Studio\", price=220),\n    Listing(office_id=2, title=\"Annex\", price=300, status=\"hidden\"),\n])\ndb.commit()\n",
+    "app/auth.py": "# lab only: the token here is just the username, so we can focus on permissions\nfrom typing import Annotated\nfrom fastapi import Depends, HTTPException\nfrom fastapi.security import HTTPAuthorizationCredentials, HTTPBearer\nfrom sqlalchemy import select\nfrom app.models import User, db\n\nbearer = HTTPBearer(auto_error=False)\n\ndef current_user(cred: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> User:\n    user = db.scalar(select(User).where(User.username == cred.credentials)) if cred else None\n    if user is None:\n        raise HTTPException(401, \"Log in first\")\n    return user\n\nCurrentUser = Annotated[User, Depends(current_user)]\n"
+   },
+   "checks": "from fastapi.testclient import TestClient\nc = TestClient(app, raise_server_exceptions=False)\nH = lambda w: {\"Authorization\": \"Bearer \" + w}\nT(\"الترقية مرفوضة 422\", lambda: c.patch(\"/me\", json={\"role\": \"admin\"}, headers=H(\"sedra\")).status_code == 422)\nT(\"لسه مكتب\", lambda: db.get(User, 4).role == \"office\")\nT(\"أشوف نفسي\", lambda: c.get(\"/users/4\", headers=H(\"sedra\")).json()[\"username\"] == \"sedra\")\nT(\"مش هشوف غيري 404\", lambda: c.get(\"/users/2\", headers=H(\"sedra\")).status_code == 404)\nT(\"الأدمن يشوف الكل\", lambda: c.get(\"/users/2\", headers=H(\"root\")).status_code == 200)\nT(\"رقم وهمي 404\", lambda: c.get(\"/users/99\", headers=H(\"root\")).status_code == 404)\nT(\"الزائر 401\", lambda: c.get(\"/users/2\").status_code == 401)\nT(\"تغيير الاسم شغال\", lambda: c.patch(\"/me\", json={\"username\": \"sedra-new\"}, headers=H(\"sedra\")).json() == {\"username\": \"sedra-new\", \"role\": \"office\"})",
+   "checkLabels": {
+    "الترقية مرفوضة 422": "The promotion is refused with 422",
+    "لسه مكتب": "Still an office",
+    "أشوف نفسي": "I can see myself",
+    "مش هشوف غيري 404": "I cannot see others: 404",
+    "الأدمن يشوف الكل": "The admin sees everyone",
+    "رقم وهمي 404": "An unknown number gives 404",
+    "الزائر 401": "A visitor gets 401",
+    "تغيير الاسم شغال": "Changing the name works"
+   },
+   "solution": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel, ConfigDict\nfrom app.auth import CurrentUser\nfrom app.models import User, db\n\napp = FastAPI()\n\nclass MePatch(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    username: str\n\n@app.patch(\"/me\")\ndef update_me(data: MePatch, user: CurrentUser):\n    user.username = data.username\n    db.commit()\n    return {\"username\": user.username, \"role\": user.role}\n\n@app.get(\"/users/{user_id}\")\ndef read_user(user_id: int, me: CurrentUser):\n    user = db.get(User, user_id)\n    if user is None or (me.role != \"admin\" and me.id != user.id):\n        raise HTTPException(404, \"User not found\")\n    return {\"id\": user.id, \"username\": user.username, \"role\": user.role}",
+   "packages": [
+    "fastapi[standard]",
+    "pydantic",
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-13-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "حدود الباقة",
+    "en": "Plan limits"
+   },
+   "task": {
+    "ar": "اكتب `check_quota(plan, active_count)` و`publish`:\n- الباقات: `free` 3 إعلانات نشطة، و`pro` 50، و`max` من غير حد\n- `POST /office/listings/{listing_id}/publish` للمكتب صاحب الإعلان: 404 لو مش بتاعه، و402 لو وصل للحد، و200 غير كده\n- لو الإعلان نشط أصلًا: 200 حتى لو وصل للحد\n\n`PLANS` بيقول باقة كل مكتب.",
+    "en": "Write `check_quota(plan, active_count)` and `publish`:\n- plans: `free` has 3 active listings, `pro` has 50, and `max` has no limit\n- `POST /office/listings/{listing_id}/publish` for the office that owns the listing: 404 if it is not theirs, 402 if the limit is reached, and 200 otherwise\n- if the listing is already active: 200 even at the limit\n\n`PLANS` tells you each office's plan."
+   },
+   "starter": "from fastapi import FastAPI, HTTPException\nfrom sqlalchemy import func, select\nfrom app.auth import CurrentUser\nfrom app.models import Listing, db\n\napp = FastAPI()\nLIMITS = {\"free\": 3, \"pro\": 50, \"max\": None}\nPLANS = {1: \"free\", 2: \"max\"}\ndb.add_all([Listing(office_id=1, title=f\"Extra {i}\", price=100, status=\"active\" if i < 2 else \"hidden\") for i in range(4)])\ndb.commit()\n\ndef check_quota(plan: str, active_count: int) -> bool:\n    return True\n\n@app.post(\"/office/listings/{listing_id}/publish\")\ndef publish(listing_id: int, user: CurrentUser):\n    return {}",
+   "files": {
+    "app/models.py": "# 2 offices, 4 users, 4 listings\nfrom sqlalchemy import ForeignKey, create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(unique=True)\n    name: Mapped[str]\n    suspended: Mapped[bool] = mapped_column(default=False)\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    username: Mapped[str] = mapped_column(unique=True)\n    role: Mapped[str]                      # admin, office or agent\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\"))\n    title: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    owner_phone: Mapped[str] = mapped_column(default=\"+96599990000\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\ndb = Session(engine)\ndb.add_all([Office(slug=\"almadar\", name=\"Almadar\"), Office(slug=\"sedra\", name=\"Sedra\")])\ndb.commit()\ndb.add_all([\n    User(username=\"root\", role=\"admin\"),\n    User(username=\"almadar\", role=\"office\", office_id=1),\n    User(username=\"almadar-agent\", role=\"agent\", office_id=1),\n    User(username=\"sedra\", role=\"office\", office_id=2),\n    Listing(office_id=1, title=\"2-bedroom flat\", price=350),\n    Listing(office_id=1, title=\"Full floor\", price=750, status=\"hidden\"),\n    Listing(office_id=2, title=\"Studio\", price=220),\n    Listing(office_id=2, title=\"Annex\", price=300, status=\"hidden\"),\n])\ndb.commit()\n",
+    "app/auth.py": "# lab only: the token here is just the username, so we can focus on permissions\nfrom typing import Annotated\nfrom fastapi import Depends, HTTPException\nfrom fastapi.security import HTTPAuthorizationCredentials, HTTPBearer\nfrom sqlalchemy import select\nfrom app.models import User, db\n\nbearer = HTTPBearer(auto_error=False)\n\ndef current_user(cred: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> User:\n    user = db.scalar(select(User).where(User.username == cred.credentials)) if cred else None\n    if user is None:\n        raise HTTPException(401, \"Log in first\")\n    return user\n\nCurrentUser = Annotated[User, Depends(current_user)]\n"
+   },
+   "checks": "from fastapi.testclient import TestClient\nc = TestClient(app, raise_server_exceptions=False)\npub = lambda i, w: c.post(f\"/office/listings/{i}/publish\", headers={\"Authorization\": \"Bearer \" + w}).status_code\nT(\"الحسبة\", lambda: [check_quota(\"free\", 2), check_quota(\"free\", 3), check_quota(\"pro\", 49), check_quota(\"max\", 9999)] == [True, False, True, True])\nT(\"المدار وصل للحد 402\", lambda: pub(2, \"almadar\") == 402)\nT(\"ما اتنشرش\", lambda: db.get(Listing, 2).status == \"hidden\")\nT(\"النشط أصلًا 200\", lambda: pub(1, \"almadar\") == 200)\nT(\"سدرة من غير حد\", lambda: pub(4, \"sedra\") == 200 and db.get(Listing, 4).status == \"active\")\nT(\"إعلان مكتب تاني 404\", lambda: pub(3, \"almadar\") == 404)\ndef room(): db.get(Listing, 1).status = \"hidden\"; db.commit(); return pub(2, \"almadar\")\nT(\"لو فضى مكان ينشر\", lambda: room() == 200)",
+   "checkLabels": {
+    "الحسبة": "The calculation",
+    "المدار وصل للحد 402": "Almadar reached its limit: 402",
+    "ما اتنشرش": "It was not published",
+    "النشط أصلًا 200": "Already active gives 200",
+    "سدرة من غير حد": "Sedra has no limit",
+    "إعلان مكتب تاني 404": "Another office's listing: 404",
+    "لو فضى مكان ينشر": "If a place frees up it can publish"
+   },
+   "solution": "from fastapi import FastAPI, HTTPException\nfrom sqlalchemy import func, select\nfrom app.auth import CurrentUser\nfrom app.models import Listing, db\n\napp = FastAPI()\nLIMITS = {\"free\": 3, \"pro\": 50, \"max\": None}\nPLANS = {1: \"free\", 2: \"max\"}\ndb.add_all([Listing(office_id=1, title=f\"Extra {i}\", price=100, status=\"active\" if i < 2 else \"hidden\") for i in range(4)])\ndb.commit()\n\ndef check_quota(plan: str, active_count: int) -> bool:\n    limit = LIMITS[plan]\n    return limit is None or active_count < limit\n\n@app.post(\"/office/listings/{listing_id}/publish\")\ndef publish(listing_id: int, user: CurrentUser):\n    ad = db.scalar(select(Listing).where(\n        Listing.id == listing_id, Listing.office_id == user.office_id))\n    if ad is None:\n        raise HTTPException(404, \"Listing not found\")\n    if ad.status != \"active\":\n        active = db.scalar(select(func.count()).select_from(Listing).where(\n            Listing.office_id == user.office_id, Listing.status == \"active\"))\n        if not check_quota(PLANS[user.office_id], active):\n            raise HTTPException(402, \"You reached your plan limit\")\n        ad.status = \"active\"\n        db.commit()\n    return {\"id\": ad.id, \"status\": ad.status}",
+   "packages": [
+    "fastapi[standard]",
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "جرّب تخترق مكتب بمكتب",
+   "en": "Try to break into one office from another"
+  },
+  "why": {
+   "ar": "على AqarFinder بتاعك إنت، بحسابين تجريبيين من عندك.",
+   "en": "On your own AqarFinder, with two test accounts of yours."
+  },
+  "steps": [
+   {
+    "ar": "اعمل مكتبين تجريبيين، وادخل بالأول.",
+    "en": "Create two test offices and sign in as the first."
+   },
+   {
+    "ar": "من أدوات المطور خد طلب \"تعديل إعلان\" وابعته تاني برقم إعلان المكتب التاني. كرّرها مع المسح، ومع قايمة العملاء، ومع الصور.",
+    "en": "From the developer tools take the \"edit listing\" request and send it again with a listing number from the other office. Repeat with delete, with the customer list and with the images."
+   },
+   {
+    "ar": "سجّل كل طلب عدّى. لو الحماية معتمدة على RLS في Supabase، راجع إن كل جدول عليه policy.",
+    "en": "Write down every request that got through. If the protection relies on RLS in Supabase, check that every table has a policy."
+   },
+   {
+    "ar": "اكتب جدول صلاحيات المشروع كله: صفوفه أكشن وعواميده أدوار، وحطه في `docs/permissions.md`.",
+    "en": "Write the permissions table for the whole project, with actions as rows and roles as columns, and put it in `docs/permissions.md`."
+   }
+  ],
+  "question": {
+   "ar": "كام طلب عدّى وماكانش المفروض يعدّي؟",
+   "en": "How many requests got through that should not have?"
+  },
+  "snippets": []
+ },
+ "references": [
+  {
+   "title": "OWASP API Security Top 10",
+   "url": "https://owasp.org/API-Security/editions/2023/en/0x11-t10/"
+  }
+ ]
+}

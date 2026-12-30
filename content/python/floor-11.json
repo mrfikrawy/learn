@@ -1,0 +1,709 @@
+{
+ "n": 11,
+ "title": {
+  "ar": "المكتشف",
+  "en": "The explorer"
+ },
+ "topics": {
+  "ar": "بحث وفلترة وترتيب وصفحات",
+  "en": "Search, filters, sorting and pages"
+ },
+ "ships": {
+  "ar": "شاشة بحث للموبايل",
+  "en": "A search screen for mobile"
+ },
+ "story": {
+  "ar": "الخزنة مليانة، بس العميل واقف قدامها ومش لاقي شقته. البحث هو الشاشة اللي الناس بتقضي فيها 80% من وقتها في أي تطبيق عقارات. الأسبوع ده البرج هيعرف يدوّر، بالعربي، وبسرعة.",
+  "en": "The vault is full, but the customer stands in front of it and cannot find their flat. Search is the screen where people spend 80% of their time in any property app. This week the tower learns to search, in Arabic, and fast."
+ },
+ "lessons": [
+  {
+   "id": "py-11-1",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "فلاتر على مزاج العميل",
+    "en": "Filters the customer's way"
+   },
+   "goal": {
+    "ar": "استعلام بيكبر حسب الفلاتر اللي اتبعتت بس.",
+    "en": "A query that grows only with the filters that were sent."
+   },
+   "explain": {
+    "ar": "كل فلتر اختياري، فالاستعلام لازم يتبني خطوة خطوة: ابدأ بـ `select(Listing)`، وكل فلتر موجود يضيف `.where(...)`. SQLAlchemy بيجمعهم بـ AND.\n\nالترتيب من **قاموس مسموح**: المستخدم يبعت `-price`، وإنت تترجمها لعمود. متاخدش اسم العمود من العميل وتحطه في الاستعلام: كده فتحت باب.\n\nودايمًا ضيف `id` في آخر الترتيب عشان النتيجة تبقى ثابتة لما سعرين يتساووا.",
+    "en": "Every filter is optional, so the query has to be built step by step: start with `select(Listing)`, and each filter that is present adds a `.where(...)`. SQLAlchemy joins them with AND.\n\nSorting comes from an **allowed dictionary**: the user sends `-price` and you translate it to a column. Never take a column name from the client and put it in the query: that opens a door.\n\nAnd always add `id` at the end of the sorting so the result stays stable when two prices are equal."
+   },
+   "compare": {
+    "swift": "var d = FetchDescriptor<Listing>()\nif let area { d.predicate = ... }",
+    "python": "query = select(Listing)\nif area:\n    query = query.where(Listing.area == area)"
+   },
+   "demo": {
+    "code": "from sqlalchemy import select\nfrom app.models import Listing, db\n\nSORTS = {\n    \"new\": Listing.created_at.desc(),\n    \"price\": Listing.price.asc(),\n    \"-price\": Listing.price.desc(),\n}\n\ndef search(area=None, max_price=None, sort=\"new\"):\n    query = select(Listing).where(Listing.status == \"active\")\n    if area:\n        query = query.where(Listing.area == area)\n    if max_price is not None:\n        query = query.where(Listing.price <= max_price)\n    return query.order_by(SORTS[sort], Listing.id).limit(4)\n\nfor args in [{}, {\"area\": \"Hawally\"}, {\"area\": \"Hawally\", \"max_price\": 500, \"sort\": \"price\"}]:\n    print(args)\n    for ad in db.scalars(search(**args)):\n        print(\"  \", ad.id, ad.title, ad.area, ad.price)",
+    "language": "python",
+    "files": {
+     "app/models.py": "from datetime import UTC, datetime, timedelta\nfrom sqlalchemy import create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    title: Mapped[str]\n    area: Mapped[str]\n    price: Mapped[int]\n    rooms: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime]\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\nAREAS = [\"Hawally\", \"Salmiya\", \"Bayan\", \"Jabriya\"]\nKINDS = [\"Flat\", \"Floor\", \"Studio\", \"Annex\", \"Shop\"]\nNOTES = [\"on the sea\", \"newly finished\", \"near services\"]\n\ndef seed(count):\n    start = datetime(2040, 1, 1, tzinfo=UTC)\n    with Session(engine) as s:\n        s.add_all([\n            Listing(title=f\"{KINDS[i % 5]} {NOTES[i % 3]}\", area=AREAS[i % 4], price=200 + (i * 70) % 800,\n                    rooms=(i * 3) % 5 + 1, status=\"rented\" if i % 6 == 0 else \"active\",\n                    created_at=start + timedelta(hours=i // 2))\n            for i in range(1, count + 1)\n        ])\n        s.commit()\n\nseed(24)\ndb = Session(engine)\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "ضيف للدالة:\n- `areas` لستة مناطق (أي واحدة فيهم)\n- `min_rooms` أقل عدد غرف\n- `sort` لو قيمة مش في القاموس ترمي `ValueError`",
+     "en": "Add to the function:\n- `areas` a list of areas (any one of them)\n- `min_rooms` the lowest number of rooms\n- `sort` raises `ValueError` if the value is not in the dictionary"
+    },
+    "starter": "from sqlalchemy import select\nfrom app.models import Listing, db\n\nSORTS = {\"new\": Listing.created_at.desc(), \"price\": Listing.price.asc(), \"-price\": Listing.price.desc()}\n\ndef search(areas=None, max_price=None, min_rooms=None, sort=\"new\"):\n    query = select(Listing).where(Listing.status == \"active\")\n    if max_price is not None:\n        query = query.where(Listing.price <= max_price)\n    return query.order_by(SORTS[sort], Listing.id)\n\nfor ad in db.scalars(search(areas=[\"Hawally\", \"Bayan\"], min_rooms=2, sort=\"price\")):\n    print(ad.id, ad.title, ad.area, ad.price)",
+    "files": {
+     "app/models.py": "from datetime import UTC, datetime, timedelta\nfrom sqlalchemy import create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    title: Mapped[str]\n    area: Mapped[str]\n    price: Mapped[int]\n    rooms: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime]\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\nAREAS = [\"Hawally\", \"Salmiya\", \"Bayan\", \"Jabriya\"]\nKINDS = [\"Flat\", \"Floor\", \"Studio\", \"Annex\", \"Shop\"]\nNOTES = [\"on the sea\", \"newly finished\", \"near services\"]\n\ndef seed(count):\n    start = datetime(2040, 1, 1, tzinfo=UTC)\n    with Session(engine) as s:\n        s.add_all([\n            Listing(title=f\"{KINDS[i % 5]} {NOTES[i % 3]}\", area=AREAS[i % 4], price=200 + (i * 70) % 800,\n                    rooms=(i * 3) % 5 + 1, status=\"rented\" if i % 6 == 0 else \"active\",\n                    created_at=start + timedelta(hours=i // 2))\n            for i in range(1, count + 1)\n        ])\n        s.commit()\n\nseed(24)\ndb = Session(engine)\n"
+    },
+    "checks": "got = lambda **k: db.scalars(search(**k)).all()\nT(\"من غير فلاتر: كل النشط\", lambda: len(got()) == 20)\nT(\"منطقتين\", lambda: {a.area for a in got(areas=[\"Hawally\", \"Bayan\"])} == {\"Hawally\", \"Bayan\"}, \"Listing.area.in_(areas)\")\nT(\"لستة فاضية = من غير فلتر\", lambda: len(got(areas=[])) == 20, \"if areas:\")\nT(\"أقل عدد غرف\", lambda: min(a.rooms for a in got(min_rooms=3)) == 3)\nT(\"الفلاتر مع بعض\", lambda: all(a.area == \"Hawally\" and a.price <= 500 for a in got(areas=[\"Hawally\"], max_price=500)))\nT(\"الترتيب بالسعر\", lambda: [a.price for a in got(sort=\"price\")] == sorted(a.price for a in got()))\nT(\"ترتيب غريب مرفوض\", lambda: raises(ValueError, lambda: search(sort=\"password\")))",
+    "checkLabels": {
+     "من غير فلاتر: كل النشط": "No filters: everything active",
+     "منطقتين": "Two areas",
+     "لستة فاضية = من غير فلتر": "An empty list = no filter",
+     "أقل عدد غرف": "Lowest number of rooms",
+     "الفلاتر مع بعض": "Filters together",
+     "الترتيب بالسعر": "Sorting by price",
+     "ترتيب غريب مرفوض": "An odd sort is refused"
+    },
+    "preview": {
+     "type": "phoneList",
+     "expression": "[{\"id\": a.id, \"title\": a.title, \"area\": a.area, \"price\": a.price} for a in db.scalars(search(areas=[\"Hawally\", \"Bayan\"], min_rooms=2, sort=\"price\"))]"
+    },
+    "solution": "from sqlalchemy import select\nfrom app.models import Listing, db\n\nSORTS = {\"new\": Listing.created_at.desc(), \"price\": Listing.price.asc(), \"-price\": Listing.price.desc()}\n\ndef search(areas=None, max_price=None, min_rooms=None, sort=\"new\"):\n    if sort not in SORTS:\n        raise ValueError(f\"unknown sort: {sort}\")\n    query = select(Listing).where(Listing.status == \"active\")\n    if areas:\n        query = query.where(Listing.area.in_(areas))\n    if max_price is not None:\n        query = query.where(Listing.price <= max_price)\n    if min_rooms is not None:\n        query = query.where(Listing.rooms >= min_rooms)\n    return query.order_by(SORTS[sort], Listing.id)\n\nfor ad in db.scalars(search(areas=[\"Hawally\", \"Bayan\"], min_rooms=2, sort=\"price\")):\n    print(ad.id, ad.title, ad.area, ad.price)",
+    "hints": [
+     {
+      "ar": "لستة قيم: `Listing.area.in_(areas)`",
+      "en": "A list of values: `Listing.area.in_(areas)`"
+     },
+     {
+      "ar": "`if sort not in SORTS: raise ValueError(...)` في أول الدالة.",
+      "en": "`if sort not in SORTS: raise ValueError(...)` at the top of the function."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "بتعمل ساندوتش عند واحد: عيش (select)، \"زوّد جبنة\" (where)، \"وخس\" (where). اللي ما طلبتوش ما بيتحطش. وقايمة الإضافات مكتوبة على الحيطة، مش أي حاجة تخطر على بالك.",
+     "en": "You are ordering a sandwich: bread (select), \"add cheese\" (where), \"and lettuce\" (where). What you did not ask for does not go in. And the list of extras is written on the wall, it is not whatever comes to mind."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه بنضيف `Listing.id` بعد `price` في الترتيب؟",
+     "en": "Why do we add `Listing.id` after `price` in the sorting?"
+    },
+    "options": [
+     {
+      "ar": "عشان السرعة",
+      "en": "For speed"
+     },
+     {
+      "ar": "لما السعر يتساوى، الترتيب يفضل ثابت بين الصفحات",
+      "en": "So when prices are equal the order stays the same between pages"
+     },
+     {
+      "ar": "لازم في SQL",
+      "en": "SQL requires it"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "من غيره ممكن إعلان يظهر في صفحتين.",
+     "en": "Without it, a listing can show up on two pages."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "استعلام ديناميكي وقاموس ترتيب مسموح.",
+     "en": "A dynamic query and an allowed sorting dictionary."
+    },
+    "inYourProject": {
+     "ar": "فلاتر AqarFinder: مناطق وسعر وغرف ونوع، كلهم اختياري.",
+     "en": "AqarFinder's filters: areas, price, rooms and type, all optional."
+    },
+    "next": {
+     "ar": "آلاف النتايج: الصفحات.",
+     "en": "Thousands of results: pages."
+    }
+   },
+   "packages": [
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-11-2",
+   "kind": "code",
+   "minutes": 12,
+   "title": {
+    "ar": "الصفحات: offset ولا cursor",
+    "en": "Pages: offset or cursor"
+   },
+   "goal": {
+    "ar": "سكرول لا نهائي من غير إعلان متكرر ولا ناقص.",
+    "en": "Endless scrolling with no repeated or missing listing."
+   },
+   "explain": {
+    "ar": "**OFFSET**: \"تخطّى 20 وهات 20\". سهل، وفيه عيبين: لو إعلان جديد نزل وإنت بتسكرول، كل حاجة بتزحّ وتشوف إعلان مرتين. وصفحة 500 معناها الداتابيز تقرا 10,000 صف وترميهم.\n\n**Cursor**: \"هات 20 **بعد** آخر واحد شفته\". الموبايل بيبعت علامة آخر عنصر، وإنت تكمّل من عندها. ثابت وسريع مهما وصلت.\n\nالعلامة هي قيم الترتيب (`created_at` و`id`) متشفّرة base64 عشان العميل يعاملها كقطعة واحدة ومايلعبش فيها.",
+    "en": "**OFFSET**: \"skip 20 and give me 20\". Easy, with two flaws: if a new listing appears while you scroll, everything shifts and you see a listing twice. And page 500 means the database reads 10,000 rows and throws them away.\n\n**Cursor**: \"give me 20 **after** the last one I saw\". The phone sends the mark of the last item and you continue from there. Stable and fast however far you go.\n\nThe mark is the sorting values (`created_at` and `id`) encoded in base64, so the client treats it as one piece and does not play with it."
+   },
+   "compare": {
+    "swift": "// List + onAppear on the last row\nif ad.id == ads.last?.id {\n  await loadMore(cursor: next)\n}",
+    "python": "WHERE (created_at, id) < (:c, :i)\nORDER BY created_at DESC, id DESC\nLIMIT 21"
+   },
+   "demo": {
+    "code": "from datetime import UTC, datetime\nfrom sqlalchemy import and_, or_, select\nfrom app.models import Listing, db\ndef by_offset(page, size=4):\n    query = select(Listing.id).order_by(Listing.created_at.desc(), Listing.id.desc())\n    return db.scalars(query.offset((page - 1) * size).limit(size)).all()\n\nfirst = by_offset(1)\nprint(\"page 1:\", first)\n\ndb.add(Listing(title=\"Just added\", area=\"Bayan\", price=400, rooms=2,\n               created_at=datetime(2040, 2, 1, tzinfo=UTC)))\ndb.commit()\n\nsecond = by_offset(2)\nprint(\"page 2:\", second)\nprint(\"repeated:\", set(first) & set(second))\n\nlast = db.get(Listing, first[-1])\nafter = or_(\n    Listing.created_at < last.created_at,\n    and_(Listing.created_at == last.created_at, Listing.id < last.id),\n)\nquery = select(Listing.id).where(after).order_by(Listing.created_at.desc(), Listing.id.desc()).limit(4)\nprint(\"with a cursor:\", db.scalars(query).all())",
+    "language": "python",
+    "files": {
+     "app/models.py": "from datetime import UTC, datetime, timedelta\nfrom sqlalchemy import create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    title: Mapped[str]\n    area: Mapped[str]\n    price: Mapped[int]\n    rooms: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime]\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\nAREAS = [\"Hawally\", \"Salmiya\", \"Bayan\", \"Jabriya\"]\nKINDS = [\"Flat\", \"Floor\", \"Studio\", \"Annex\", \"Shop\"]\nNOTES = [\"on the sea\", \"newly finished\", \"near services\"]\n\ndef seed(count):\n    start = datetime(2040, 1, 1, tzinfo=UTC)\n    with Session(engine) as s:\n        s.add_all([\n            Listing(title=f\"{KINDS[i % 5]} {NOTES[i % 3]}\", area=AREAS[i % 4], price=200 + (i * 70) % 800,\n                    rooms=(i * 3) % 5 + 1, status=\"rented\" if i % 6 == 0 else \"active\",\n                    created_at=start + timedelta(hours=i // 2))\n            for i in range(1, count + 1)\n        ])\n        s.commit()\n\nseed(24)\ndb = Session(engine)\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `page(cursor=None, size=5)` ترجّع `{\"items\": [ids], \"next\": cursor or None}`:\n- الأحدث الأول (`created_at` ثم `id`)\n- `next` تبقى None في آخر صفحة. الحيلة: اطلب `size + 1`\n- `encode` و`decode` جاهزين",
+     "en": "Write `page(cursor=None, size=5)` that returns `{\"items\": [ids], \"next\": cursor or None}`:\n- newest first (`created_at`, then `id`)\n- `next` is None on the last page. The trick: ask for `size + 1`\n- `encode` and `decode` are ready"
+    },
+    "starter": "import base64, json\nfrom datetime import UTC, datetime\nfrom sqlalchemy import and_, or_, select\nfrom app.models import Listing, db\n\ndef encode(ad) -> str:\n    raw = json.dumps([ad.created_at.isoformat(), ad.id])\n    return base64.urlsafe_b64encode(raw.encode()).decode()\n\ndef decode(cursor: str) -> tuple[datetime, int]:\n    created, listing_id = json.loads(base64.urlsafe_b64decode(cursor))\n    return datetime.fromisoformat(created), listing_id\n\ndef page(cursor=None, size=5):\n    query = select(Listing).order_by(Listing.created_at.desc(), Listing.id.desc())\n    rows = db.scalars(query.limit(size)).all()\n    return {\"items\": [r.id for r in rows], \"next\": None}\n\nprint(page())",
+    "files": {
+     "app/models.py": "from datetime import UTC, datetime, timedelta\nfrom sqlalchemy import create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    title: Mapped[str]\n    area: Mapped[str]\n    price: Mapped[int]\n    rooms: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime]\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\nAREAS = [\"Hawally\", \"Salmiya\", \"Bayan\", \"Jabriya\"]\nKINDS = [\"Flat\", \"Floor\", \"Studio\", \"Annex\", \"Shop\"]\nNOTES = [\"on the sea\", \"newly finished\", \"near services\"]\n\ndef seed(count):\n    start = datetime(2040, 1, 1, tzinfo=UTC)\n    with Session(engine) as s:\n        s.add_all([\n            Listing(title=f\"{KINDS[i % 5]} {NOTES[i % 3]}\", area=AREAS[i % 4], price=200 + (i * 70) % 800,\n                    rooms=(i * 3) % 5 + 1, status=\"rented\" if i % 6 == 0 else \"active\",\n                    created_at=start + timedelta(hours=i // 2))\n            for i in range(1, count + 1)\n        ])\n        s.commit()\n\nseed(24)\ndb = Session(engine)\n"
+    },
+    "checks": "from datetime import UTC, datetime\ndef walk(size):\n    seen, cur, n = [], None, 0\n    while n < 30:\n        p = page(cur, size); seen += p[\"items\"]; cur = p[\"next\"]; n += 1\n        if cur is None: break\n    return seen, n\neverything = db.scalars(select(Listing.id).order_by(Listing.created_at.desc(), Listing.id.desc())).all()\nT(\"أول صفحة\", lambda: page()[\"items\"] == everything[:5])\nT(\"فيه next\", lambda: page()[\"next\"] is not None)\nT(\"كل الإعلانات مرة واحدة\", lambda: walk(5)[0] == everything, \"الشرط على created_at وid مع بعض\")\nT(\"آخر صفحة next = None\", lambda: walk(6)[1] == 4, \"اطلب size + 1، ولو رجع أكتر من size يبقى فيه كمان\")\ndef stable():\n    p = page(None, 5)\n    db.add(Listing(title=\"New\", area=\"Bayan\", price=1, rooms=1, created_at=datetime(2041, 1, 1, tzinfo=UTC))); db.commit()\n    return page(p[\"next\"], 5)[\"items\"]\nT(\"إعلان جديد ما يزحّش الصفحة التانية\", lambda: stable() == everything[5:10])",
+    "checkLabels": {
+     "أول صفحة": "The first page",
+     "فيه next": "It has a next",
+     "كل الإعلانات مرة واحدة": "Every listing exactly once",
+     "الشرط على created_at وid مع بعض": "The condition is on created_at and id together",
+     "آخر صفحة next = None": "On the last page next = None",
+     "اطلب size + 1، ولو رجع أكتر من size يبقى فيه كمان": "Ask for size + 1. If more than size came back, there is more",
+     "إعلان جديد ما يزحّش الصفحة التانية": "A new listing does not shift the second page"
+    },
+    "solution": "import base64, json\nfrom datetime import UTC, datetime\nfrom sqlalchemy import and_, or_, select\nfrom app.models import Listing, db\n\ndef encode(ad) -> str:\n    raw = json.dumps([ad.created_at.isoformat(), ad.id])\n    return base64.urlsafe_b64encode(raw.encode()).decode()\n\ndef decode(cursor: str) -> tuple[datetime, int]:\n    created, listing_id = json.loads(base64.urlsafe_b64decode(cursor))\n    return datetime.fromisoformat(created), listing_id\n\ndef page(cursor=None, size=5):\n    query = select(Listing).order_by(Listing.created_at.desc(), Listing.id.desc())\n    if cursor:\n        created, listing_id = decode(cursor)\n        query = query.where(or_(\n            Listing.created_at < created,\n            and_(Listing.created_at == created, Listing.id < listing_id),\n        ))\n    rows = db.scalars(query.limit(size + 1)).all()\n    items = rows[:size]\n    more = len(rows) > size\n    return {\"items\": [r.id for r in items], \"next\": encode(items[-1]) if more else None}\n\nprint(page())",
+    "hints": [
+     {
+      "ar": "لو فيه cursor: `created, listing_id = decode(cursor)` وضيف `where(or_(...))` زي المثال.",
+      "en": "If there is a cursor: `created, listing_id = decode(cursor)`, then add `where(or_(...))` as in the example."
+     },
+     {
+      "ar": "`rows = ...limit(size + 1)`، والصفحة `rows[:size]`، وفيه كمان لو `len(rows) > size`.",
+      "en": "`rows = ...limit(size + 1)`, the page is `rows[:size]`, and there is more if `len(rows) > size`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "بتقرا كتاب: \"كمّل من صفحة 40\" (offset) كارثة لو حد زوّد فصل في الأول. \"كمّل من الجملة اللي تحتها خط\" (cursor) شغالة مهما الكتاب اتغير. حط خط، متعدّش صفحات.",
+     "en": "You are reading a book. \"Continue from page 40\" (offset) is a disaster if someone added a chapter at the start. \"Continue from the underlined sentence\" (cursor) works however much the book changes. Underline, do not count pages."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "لوحة أدمن محتاجة \"روح لصفحة 7\". أنهي أنسب؟",
+     "en": "An admin panel needs \"go to page 7\". Which one fits?"
+    },
+    "options": [
+     {
+      "ar": "cursor",
+      "en": "cursor"
+     },
+     {
+      "ar": "offset",
+      "en": "offset"
+     },
+     {
+      "ar": "ولا واحد",
+      "en": "None at all"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الـ cursor مالوش أرقام صفحات. الأدمن offset، والموبايل cursor.",
+     "en": "A cursor has no page numbers. Admin uses offset, mobile uses a cursor."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "مشكلة offset، وبناء cursor، وحيلة size + 1.",
+     "en": "The problem with offset, building a cursor, and the size + 1 trick."
+    },
+    "inYourProject": {
+     "ar": "سكرول الإعلانات في تطبيق الموبايل بـ cursor، ولوحة الأدمن بصفحات.",
+     "en": "Scrolling listings in the mobile app uses a cursor, and the admin panel uses pages."
+    },
+    "next": {
+     "ar": "العميل كتب \"السالميه\" بالهاء. يلاقيها؟",
+     "en": "A customer typed \"السالميه\" with a different last letter. Will they find it?"
+    }
+   },
+   "packages": [
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-11-3",
+   "kind": "code",
+   "minutes": 12,
+   "title": {
+    "ar": "بحث بيفهم عربي",
+    "en": "Search that understands Arabic"
+   },
+   "goal": {
+    "ar": "\"شقه السالميه\" تلاقي \"شقة السالمية\".",
+    "en": "\"شقه السالميه\" finds \"شقة السالمية\"."
+   },
+   "explain": {
+    "ar": "الناس بتكتب `شقه` و`السالميه` و`احمدي`. الداتابيز شايفاهم كلمات مختلفة. الحل **توحيد**: دالة واحدة تنضّف النص المخزون ونص البحث بنفس الطريقة:\n\n- شيل التشكيل والتطويل\n- أ إ آ تبقى ا، وى تبقى ي، وة تبقى ه\n\nوبعده الغلطات الإملائية: إضافة `pg_trgm` في PostgreSQL بتقطع الكلمة لقطع من 3 حروف وتقيس **التشابه**. \"السالمبه\" شبه \"السالمية\" بنسبة كويسة.\n\nخزّن النص الموحد في عمود لوحده `search_text` وعليه فهرس GIN، بدل ما توحّد كل صف مع كل بحث.",
+    "en": "People type `شقه`, `السالميه` and `احمدي`. The database sees them as different words. The answer is **normalizing**: one function that cleans both the stored text and the search text in the same way:\n\n- remove the vowel marks and the stretching line\n- أ إ آ become ا, ى becomes ي, and ة becomes ه\n\nThen come spelling mistakes: the `pg_trgm` extension in PostgreSQL cuts a word into pieces of 3 letters and measures **similarity**. \"السالمبه\" is close enough to \"السالمية\".\n\nStore the normalized text in its own column `search_text` with a GIN index, instead of normalizing every row on every search."
+   },
+   "compare": {
+    "swift": "text.folding(options:\n  .diacriticInsensitive, locale: ar)",
+    "python": "CREATE EXTENSION pg_trgm;\nCREATE INDEX ... USING gin\n  (search_text gin_trgm_ops);"
+   },
+   "demo": {
+    "code": "import re\nimport psycopg\n\nMARKS = re.compile(r\"[\\u064B-\\u0652\\u0670\\u0640]\")\nLETTERS = str.maketrans({\"أ\": \"ا\", \"إ\": \"ا\", \"آ\": \"ا\", \"ى\": \"ي\", \"ة\": \"ه\"})\n\ndef normalize(text: str) -> str:\n    text = MARKS.sub(\"\", text).translate(LETTERS)\n    return \" \".join(text.lower().split())\n\nfor word in [\"السالميّة\", \"شُقَّة\", \"الأحمدى\", \"شقـــــة   كبيرة\"]:\n    print(word, \"->\", normalize(word))\n\nwith psycopg.connect(\"postgresql:///lab\") as conn:\n    for typo in [\"السالميه\", \"السالمبه\", \"حولى\"]:\n        rows = conn.execute(\n            \"SELECT DISTINCT area, round(similarity(area, %s)::numeric, 2) AS s FROM listings ORDER BY s DESC LIMIT 2\",\n            (typo,),\n        ).fetchall()\n        print(typo, \"->\", rows)",
+    "language": "python",
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\n",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `normalize` بنفس القواعد باستخدام `MARKS` و`LETTERS` الجاهزين (مش محتاج تكتب حرف عربي)، وبعدها `search(ads, text)`: ترجّع عناوين الإعلانات اللي فيها **كل** كلمات البحث (في العنوان أو المنطقة) بأي ترتيب، بعد توحيد الطرفين. بحث فاضي يرجّع الكل.",
+     "en": "Write `normalize` with the same rules using the ready `MARKS` and `LETTERS` (you do not need to type any Arabic letter), then `search(ads, text)`: it returns the titles of listings that contain **all** the search words (in the title or the area) in any order, after normalizing both sides. An empty search returns everything."
+    },
+    "starter": "import re\n\nADS = [\n    {\"title\": \"شقة غرفتين وصالة\", \"area\": \"السالمية\"},\n    {\"title\": \"دور أرضي\", \"area\": \"الأحمدي\"},\n    {\"title\": \"شقّة مفروشة\", \"area\": \"حولي\"},\n    {\"title\": \"محل تجاري\", \"area\": \"السالمية\"},\n]\n\n# ready for you: Arabic marks and letter forms\nMARKS = re.compile(r\"[\\u064B-\\u0652\\u0670\\u0640]\")\nLETTERS = str.maketrans({\"أ\": \"ا\", \"إ\": \"ا\", \"آ\": \"ا\", \"ى\": \"ي\", \"ة\": \"ه\"})\n\ndef normalize(text: str) -> str:\n    return text\n\ndef search(ads, text):\n    return [ad[\"title\"] for ad in ads if text in ad[\"title\"]]\n\nprint(search(ADS, \"شقه السالميه\"))",
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\n",
+    "checks": "T(\"الهاء والتاء المربوطة\", lambda: normalize(\"شقة\") == normalize(\"شقه\"))\nT(\"الهمزات\", lambda: normalize(\"الأحمدي\") == normalize(\"الاحمدى\"))\nT(\"التشكيل والتطويل\", lambda: normalize(\"شُقّـــة\") == normalize(\"شقة\"))\nT(\"المسافات\", lambda: normalize(\"  شقة   كبيرة \") == normalize(\"شقة كبيرة\"))\nT(\"كلمتين من العنوان والمنطقة\", lambda: search(ADS, \"شقه السالميه\") == [\"شقة غرفتين وصالة\"])\nT(\"بأي ترتيب\", lambda: search(ADS, \"السالميه محل\") == [\"محل تجاري\"])\nT(\"كل الشقق\", lambda: search(ADS, \"شقه\") == [\"شقة غرفتين وصالة\", \"شقّة مفروشة\"])\nT(\"بحث فاضي يرجّع الكل\", lambda: len(search(ADS, \"  \")) == 4)\nT(\"مفيش نتيجة\", lambda: search(ADS, \"فيلا\") == [])",
+    "checkLabels": {
+     "الهاء والتاء المربوطة": "The two forms of the last letter",
+     "شقة": "شقة",
+     "شقه": "شقه",
+     "الهمزات": "The hamza forms",
+     "الأحمدي": "الأحمدي",
+     "الاحمدى": "الاحمدى",
+     "التشكيل والتطويل": "Vowel marks and stretching",
+     "شُقّـــة": "شُقّـــة",
+     "المسافات": "Spaces",
+     "  شقة   كبيرة ": "  شقة   كبيرة ",
+     "شقة كبيرة": "شقة كبيرة",
+     "كلمتين من العنوان والمنطقة": "Two words, one from the title and one from the area",
+     "شقه السالميه": "شقه السالميه",
+     "شقة غرفتين وصالة": "شقة غرفتين وصالة",
+     "بأي ترتيب": "In any order",
+     "السالميه محل": "السالميه محل",
+     "محل تجاري": "محل تجاري",
+     "كل الشقق": "All the flats",
+     "شقّة مفروشة": "شقّة مفروشة",
+     "بحث فاضي يرجّع الكل": "An empty search returns everything",
+     "مفيش نتيجة": "No result",
+     "فيلا": "فيلا"
+    },
+    "solution": "import re\n\nADS = [\n    {\"title\": \"شقة غرفتين وصالة\", \"area\": \"السالمية\"},\n    {\"title\": \"دور أرضي\", \"area\": \"الأحمدي\"},\n    {\"title\": \"شقّة مفروشة\", \"area\": \"حولي\"},\n    {\"title\": \"محل تجاري\", \"area\": \"السالمية\"},\n]\n\n# ready for you: Arabic marks and letter forms\nMARKS = re.compile(r\"[\\u064B-\\u0652\\u0670\\u0640]\")\nLETTERS = str.maketrans({\"أ\": \"ا\", \"إ\": \"ا\", \"آ\": \"ا\", \"ى\": \"ي\", \"ة\": \"ه\"})\n\ndef normalize(text: str) -> str:\n    text = MARKS.sub(\"\", text).translate(LETTERS)\n    return \" \".join(text.lower().split())\n\ndef search(ads, text):\n    words = normalize(text).split()\n    result = []\n    for ad in ads:\n        haystack = normalize(ad[\"title\"] + \" \" + ad[\"area\"])\n        if all(word in haystack for word in words):\n            result.append(ad[\"title\"])\n    return result\n\nprint(search(ADS, \"شقه السالميه\"))",
+    "hints": [
+     {
+      "ar": "الترتيب: `MARKS.sub(\"\", text)` بعدها `.translate(LETTERS)` بعدها `.lower().split()`",
+      "en": "The order: `MARKS.sub(\"\", text)`, then `.translate(LETTERS)`, then `.lower().split()`"
+     },
+     {
+      "ar": "`all(word in haystack for word in words)`، ولو `words` فاضية `all` بترجّع True.",
+      "en": "`all(word in haystack for word in words)`, and if `words` is empty `all` returns True."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "اتنين بيدوّروا على بعض في الزحمة، كل واحد لابس طاقية مختلفة. لو الاتنين قلعوا الطاقية (التوحيد)، هيعرفوا بعض. المهم **الاتنين** يقلعوها: النص المخزون ونص البحث.",
+     "en": "Two people look for each other in a crowd, each wearing a different hat. If both take the hat off (normalizing) they recognise each other. What matters is that **both** take it off: the stored text and the search text."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه بنخزّن `search_text` في عمود بدل ما نوحّد وقت البحث؟",
+     "en": "Why do we store `search_text` in a column instead of normalizing at search time?"
+    },
+    "options": [
+     {
+      "ar": "عشان الفهرس يشتغل عليه",
+      "en": "So an index can work on it"
+     },
+     {
+      "ar": "عشان المساحة",
+      "en": "To save space"
+     },
+     {
+      "ar": "التوحيد ممنوع في SQL",
+      "en": "Normalizing is forbidden in SQL"
+     }
+    ],
+    "answer": 0,
+    "why": {
+     "ar": "فهرس على النص الموحد يخلي البحث قفزة مش قراية كاملة.",
+     "en": "An index on the normalized text makes a search one jump and not a full read."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "normalize للعربي وpg_trgm للأخطاء الإملائية.",
+     "en": "normalize for Arabic, and pg_trgm for spelling mistakes."
+    },
+    "inYourProject": {
+     "ar": "عمود `search_text` للإعلانات في AqarFinder بيتحدّث مع كل حفظ.",
+     "en": "A `search_text` column for AqarFinder's listings, updated on every save."
+    },
+    "next": {
+     "ar": "أرقام جنب الفلاتر: حولي (12).",
+     "en": "Numbers next to the filters: Hawally (12)."
+    }
+   },
+   "packages": [
+    "psycopg[binary]"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-11-4",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "عدّادات الفلاتر",
+    "en": "Filter counters"
+   },
+   "goal": {
+    "ar": "العميل يشوف \"السالمية (5)\" قبل ما يدوس.",
+    "en": "The customer sees \"Salmiya (5)\" before tapping."
+   },
+   "explain": {
+    "ar": "العدّادات اسمها **facets**. القاعدة اللي بتميّز التطبيق المحترم: عدّاد المناطق بيحترم كل الفلاتر **ما عدا المنطقة نفسها**. يعني لو مختار \"حولي\"، لازم تفضل شايف \"السالمية (5)\" عشان تعرف تغيّر.\n\nفيه حيلتين:\n\n- `count(*) OVER ()` بيرجّع العدد الكلي مع كل صف، فتوفّر استعلام\n- دالة `filters(skip=\"area\")` بترجّع لستة شروط، وتستخدمها في النتايج وفي كل عدّاد",
+    "en": "These counters are called **facets**. The rule that sets a good app apart: the area counter respects every filter **except the area itself**. If \"Hawally\" is selected, you should still see \"Salmiya (5)\" so you know you can switch.\n\nTwo tricks:\n\n- `count(*) OVER ()` returns the total with every row, which saves a query\n- a function `filters(skip=\"area\")` returns the list of conditions, and you use it for the results and for every counter"
+   },
+   "demo": {
+    "code": "from sqlalchemy import func, select\nfrom app.models import Listing, db\n\ndef filters(area=None, max_price=None, skip=None):\n    rules = [Listing.status == \"active\"]\n    if area and skip != \"area\":\n        rules.append(Listing.area == area)\n    if max_price is not None and skip != \"price\":\n        rules.append(Listing.price <= max_price)\n    return rules\n\nchosen = {\"area\": \"Hawally\", \"max_price\": 600}\n\ntotal = db.scalar(select(func.count()).select_from(Listing).where(*filters(**chosen)))\nprint(\"results:\", total)\n\nfacet = (\n    select(Listing.area, func.count())\n    .where(*filters(**chosen, skip=\"area\"))\n    .group_by(Listing.area)\n    .order_by(func.count().desc(), Listing.area)\n)\ncounts = db.execute(facet).all()\nfor area, n in counts:\n    print(area, n)",
+    "language": "python",
+    "files": {
+     "app/models.py": "from datetime import UTC, datetime, timedelta\nfrom sqlalchemy import create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    title: Mapped[str]\n    area: Mapped[str]\n    price: Mapped[int]\n    rooms: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime]\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\nAREAS = [\"Hawally\", \"Salmiya\", \"Bayan\", \"Jabriya\"]\nKINDS = [\"Flat\", \"Floor\", \"Studio\", \"Annex\", \"Shop\"]\nNOTES = [\"on the sea\", \"newly finished\", \"near services\"]\n\ndef seed(count):\n    start = datetime(2040, 1, 1, tzinfo=UTC)\n    with Session(engine) as s:\n        s.add_all([\n            Listing(title=f\"{KINDS[i % 5]} {NOTES[i % 3]}\", area=AREAS[i % 4], price=200 + (i * 70) % 800,\n                    rooms=(i * 3) % 5 + 1, status=\"rented\" if i % 6 == 0 else \"active\",\n                    created_at=start + timedelta(hours=i // 2))\n            for i in range(1, count + 1)\n        ])\n        s.commit()\n\nseed(24)\ndb = Session(engine)\n"
+    },
+    "steppable": true,
+    "preview": {
+     "type": "bars",
+     "expression": "[(a, n, \"إعلان\") for a, n in counts]"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `facets(area=None, rooms=None)` ترجّع `{\"total\": n, \"areas\": {...}, \"rooms\": {...}}`. كل قاموس بيتجاهل فلتره هو بس، وعلى النشط بس.",
+     "en": "Write `facets(area=None, rooms=None)` that returns `{\"total\": n, \"areas\": {...}, \"rooms\": {...}}`. Each dictionary ignores only its own filter, and only active listings count."
+    },
+    "starter": "from sqlalchemy import func, select\nfrom app.models import Listing, db\n\ndef filters(area=None, rooms=None, skip=None):\n    rules = [Listing.status == \"active\"]\n    return rules\n\ndef facets(area=None, rooms=None):\n    return {\"total\": 0, \"areas\": {}, \"rooms\": {}}\n\nprint(facets(area=\"Hawally\", rooms=1))",
+    "files": {
+     "app/models.py": "from datetime import UTC, datetime, timedelta\nfrom sqlalchemy import create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    title: Mapped[str]\n    area: Mapped[str]\n    price: Mapped[int]\n    rooms: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime]\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\nAREAS = [\"Hawally\", \"Salmiya\", \"Bayan\", \"Jabriya\"]\nKINDS = [\"Flat\", \"Floor\", \"Studio\", \"Annex\", \"Shop\"]\nNOTES = [\"on the sea\", \"newly finished\", \"near services\"]\n\ndef seed(count):\n    start = datetime(2040, 1, 1, tzinfo=UTC)\n    with Session(engine) as s:\n        s.add_all([\n            Listing(title=f\"{KINDS[i % 5]} {NOTES[i % 3]}\", area=AREAS[i % 4], price=200 + (i * 70) % 800,\n                    rooms=(i * 3) % 5 + 1, status=\"rented\" if i % 6 == 0 else \"active\",\n                    created_at=start + timedelta(hours=i // 2))\n            for i in range(1, count + 1)\n        ])\n        s.commit()\n\nseed(24)\ndb = Session(engine)\n"
+    },
+    "checks": "from collections import Counter\nALL = db.scalars(select(Listing).where(Listing.status == \"active\")).all()\ndef truth(area, rooms):\n    ok = lambda a, s: (area is None or s == \"area\" or a.area == area) and (rooms is None or s == \"rooms\" or a.rooms == rooms)\n    return {\"total\": sum(ok(a, None) for a in ALL), \"areas\": dict(Counter(a.area for a in ALL if ok(a, \"area\"))), \"rooms\": dict(Counter(a.rooms for a in ALL if ok(a, \"rooms\")))}\nT(\"من غير فلاتر\", lambda: facets() == truth(None, None))\nT(\"بالمنطقة\", lambda: facets(area=\"Salmiya\")[\"total\"] == truth(\"Salmiya\", None)[\"total\"])\nT(\"عدّاد المناطق بيتجاهل المنطقة\", lambda: facets(area=\"Salmiya\")[\"areas\"] == truth(\"Salmiya\", None)[\"areas\"], \"filters(..., skip=\\\"area\\\")\")\nT(\"عدّاد الغرف بيحترم المنطقة\", lambda: facets(area=\"Salmiya\")[\"rooms\"] == truth(\"Salmiya\", None)[\"rooms\"])\nT(\"الفلترين مع بعض\", lambda: facets(area=\"Hawally\", rooms=1) == truth(\"Hawally\", 1))",
+    "checkLabels": {
+     "من غير فلاتر": "No filters",
+     "بالمنطقة": "By area",
+     "عدّاد المناطق بيتجاهل المنطقة": "The area counter ignores the area",
+     "عدّاد الغرف بيحترم المنطقة": "The rooms counter respects the area",
+     "الفلترين مع بعض": "Both filters together"
+    },
+    "solution": "from sqlalchemy import func, select\nfrom app.models import Listing, db\n\ndef filters(area=None, rooms=None, skip=None):\n    rules = [Listing.status == \"active\"]\n    if area is not None and skip != \"area\":\n        rules.append(Listing.area == area)\n    if rooms is not None and skip != \"rooms\":\n        rules.append(Listing.rooms == rooms)\n    return rules\n\ndef facets(area=None, rooms=None):\n    chosen = {\"area\": area, \"rooms\": rooms}\n\n    def count_by(column, name):\n        query = select(column, func.count()).where(*filters(**chosen, skip=name)).group_by(column)\n        return {value: n for value, n in db.execute(query)}\n\n    total = db.scalar(select(func.count()).select_from(Listing).where(*filters(**chosen)))\n    return {\n        \"total\": total,\n        \"areas\": count_by(Listing.area, \"area\"),\n        \"rooms\": count_by(Listing.rooms, \"rooms\"),\n    }\n\nprint(facets(area=\"Hawally\", rooms=1))",
+    "hints": [
+     {
+      "ar": "دالة صغيرة `count_by(column, name)` بتتنادى مرتين.",
+      "en": "A small function `count_by(column, name)` called twice."
+     },
+     {
+      "ar": "`select(column, func.count()).where(*filters(..., skip=name)).group_by(column)`",
+      "en": "`select(column, func.count()).where(*filters(..., skip=name)).group_by(column)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "منيو مطعم بيقولك \"فاضل 3 من الكبسة و7 من المجبوس\" وإنت لسه بتختار. لو اخترت كبسة ومحاهالك المجبوس من المنيو، مش هتعرف تغيّر رأيك.",
+     "en": "A restaurant menu tells you \"3 left of the kabsa and 7 of the majboos\" while you are still choosing. If you pick kabsa and it wipes the majboos off the menu, you cannot change your mind."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "مختار حولي، والعدّاد بتاع المناطق احترم فلتر المنطقة. العميل هيشوف إيه؟",
+     "en": "Hawally is selected and the area counter respected the area filter. What does the customer see?"
+    },
+    "options": [
+     {
+      "ar": "كل المناطق",
+      "en": "All the areas"
+     },
+     {
+      "ar": "حولي بس",
+      "en": "Hawally only"
+     },
+     {
+      "ar": "ولا حاجة",
+      "en": "Nothing"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "وكأن مفيش مناطق تانية أصلًا.",
+     "en": "As if there were no other areas at all."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "facets وقاعدة \"تجاهل نفسك\".",
+     "en": "Facets, and the rule \"ignore yourself\"."
+    },
+    "inYourProject": {
+     "ar": "شاشة فلاتر AqarFinder بأرقام حقيقية قدام كل منطقة.",
+     "en": "AqarFinder's filter screen, with real numbers next to every area."
+    },
+    "next": {
+     "ar": "نجمعها كلها في شاشة بحث.",
+     "en": "Next we put it all together in a search screen."
+    }
+   },
+   "packages": [
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-11-5",
+   "kind": "code",
+   "minutes": 19,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: شاشة البحث",
+    "en": "Project: the search screen"
+   },
+   "goal": {
+    "ar": "مسار واحد يخدم شاشة بحث الموبايل كاملة.",
+    "en": "One route that serves the whole mobile search screen."
+   },
+   "explain": {
+    "ar": "`GET /search` واحد بيرجّع: `items` و`next` و`total` و`areas`. الموبايل يفتح الشاشة بطلب واحد.\n\nملحوظة أداء: `total` و`areas` يتحسبوا في **أول صفحة بس**. لما العميل يسكرول، الأرقام هي هي، فمتحسبهاش تاني. رجّعهم `null`.",
+    "en": "One `GET /search` returns `items`, `next`, `total` and `areas`. The phone opens the screen with a single request.\n\nA note on speed: `total` and `areas` are calculated on the **first page only**. When the customer scrolls the numbers are the same, so do not calculate them again. Return them as `null`."
+   },
+   "demo": {
+    "code": "import base64, json\nfrom app.models import Listing, db\n\ndef encode(ad):\n    raw = json.dumps([ad.created_at.isoformat(), ad.id])\n    return base64.urlsafe_b64encode(raw.encode()).decode()\n\nad = db.get(Listing, 3)\ncursor = encode(ad)\nprint(cursor)\nprint(json.loads(base64.urlsafe_b64decode(cursor)))",
+    "language": "python",
+    "files": {
+     "app/models.py": "from datetime import UTC, datetime, timedelta\nfrom sqlalchemy import create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    title: Mapped[str]\n    area: Mapped[str]\n    price: Mapped[int]\n    rooms: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime]\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\nAREAS = [\"Hawally\", \"Salmiya\", \"Bayan\", \"Jabriya\"]\nKINDS = [\"Flat\", \"Floor\", \"Studio\", \"Annex\", \"Shop\"]\nNOTES = [\"on the sea\", \"newly finished\", \"near services\"]\n\ndef seed(count):\n    start = datetime(2040, 1, 1, tzinfo=UTC)\n    with Session(engine) as s:\n        s.add_all([\n            Listing(title=f\"{KINDS[i % 5]} {NOTES[i % 3]}\", area=AREAS[i % 4], price=200 + (i * 70) % 800,\n                    rooms=(i * 3) % 5 + 1, status=\"rented\" if i % 6 == 0 else \"active\",\n                    created_at=start + timedelta(hours=i // 2))\n            for i in range(1, count + 1)\n        ])\n        s.commit()\n\nseed(24)\ndb = Session(engine)\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "`GET /search`:\n- فلاتر: `q` (كل الكلمات في العنوان أو المنطقة، بـ `normalize` الجاهزة)، و`area`، و`max_price` موجب\n- `limit` من 1 لـ 20 افتراضيه 6، و`cursor`\n- الرد: `items` (id وtitle وarea وprice)، و`next`، و`total`، و`areas`\n- `total` و`areas` بـ `null` لو فيه cursor\n- cursor مخرّب: 400",
+     "en": "`GET /search`:\n- filters: `q` (all the words, in the title or the area, using the ready `normalize`), `area`, and a positive `max_price`\n- `limit` from 1 to 20 (default 6), and `cursor`\n- the response: `items` (id, title, area and price), `next`, `total` and `areas`\n- `total` and `areas` are `null` when there is a cursor\n- a broken cursor: 400"
+    },
+    "starter": "import base64, json, re\nfrom datetime import datetime\nfrom typing import Annotated\nfrom fastapi import FastAPI, HTTPException, Query\nfrom sqlalchemy import and_, func, or_, select\nfrom app.models import Listing, db\n\napp = FastAPI()\nLETTERS = str.maketrans({\"أ\": \"ا\", \"إ\": \"ا\", \"آ\": \"ا\", \"ى\": \"ي\", \"ة\": \"ه\"})\n\ndef normalize(text):\n    return \" \".join(re.sub(r\"[\\u064B-\\u0652\\u0640]\", \"\", text).translate(LETTERS).lower().split())\n\ndef searchable(column):\n    return func.lower(func.translate(column, \"أإآىة\", \"ااايه\"))\n\ndef encode(ad):\n    return base64.urlsafe_b64encode(json.dumps([ad.created_at.isoformat(), ad.id]).encode()).decode()\n\ndef decode(cursor):\n    try:\n        created, listing_id = json.loads(base64.urlsafe_b64decode(cursor))\n        return datetime.fromisoformat(created), int(listing_id)\n    except (ValueError, TypeError):\n        raise HTTPException(400, \"Invalid cursor\")\n\n@app.get(\"/search\")\ndef search(q: str = \"\"):\n    rules = [Listing.status == \"active\"]\n    for word in normalize(q).split():\n        rules.append(or_(searchable(Listing.title).contains(word), searchable(Listing.area).contains(word)))\n    return {\"items\": [], \"next\": None, \"total\": 0, \"areas\": {}}",
+    "files": {
+     "app/models.py": "from datetime import UTC, datetime, timedelta\nfrom sqlalchemy import create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    title: Mapped[str]\n    area: Mapped[str]\n    price: Mapped[int]\n    rooms: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime]\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\nAREAS = [\"Hawally\", \"Salmiya\", \"Bayan\", \"Jabriya\"]\nKINDS = [\"Flat\", \"Floor\", \"Studio\", \"Annex\", \"Shop\"]\nNOTES = [\"on the sea\", \"newly finished\", \"near services\"]\n\ndef seed(count):\n    start = datetime(2040, 1, 1, tzinfo=UTC)\n    with Session(engine) as s:\n        s.add_all([\n            Listing(title=f\"{KINDS[i % 5]} {NOTES[i % 3]}\", area=AREAS[i % 4], price=200 + (i * 70) % 800,\n                    rooms=(i * 3) % 5 + 1, status=\"rented\" if i % 6 == 0 else \"active\",\n                    created_at=start + timedelta(hours=i // 2))\n            for i in range(1, count + 1)\n        ])\n        s.commit()\n\nseed(24)\ndb = Session(engine)\n"
+    },
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app)\ngo = lambda s=\"\": c.get(\"/search\" + s)\nA = db.scalars(select(Listing).where(Listing.status == \"active\").order_by(Listing.created_at.desc(), Listing.id.desc())).all()\nT(\"أول صفحة 6\", lambda: [i[\"id\"] for i in go().json()[\"items\"]] == [a.id for a in A[:6]])\nT(\"الحقول\", lambda: set(go().json()[\"items\"][0]) == {\"id\", \"title\", \"area\", \"price\"})\nT(\"total وareas\", lambda: go().json()[\"total\"] == 20 and sum(go().json()[\"areas\"].values()) == 20)\nT(\"بحث بأي حالة حروف\", lambda: go(\"?q=FLAT salmiya\").json()[\"total\"] == sum(\"Flat\" in a.title and a.area == \"Salmiya\" for a in A))\nT(\"عدّاد المناطق بيتجاهل المنطقة\", lambda: len(go(\"?area=Hawally\").json()[\"areas\"]) == len({a.area for a in A}))\ndef walk():\n    ids, cur = [], \"\"\n    for _ in range(9):\n        p = go(\"?limit=7\" + (f\"&cursor={cur}\" if cur else \"\")).json(); ids += [i[\"id\"] for i in p[\"items\"]]; cur = p[\"next\"]\n        if not cur: break\n    return ids\nT(\"السكرول بيجيب الكل مرة واحدة\", lambda: walk() == [a.id for a in A])\nT(\"الصفحة التانية من غير عدّادات\", lambda: go(\"?cursor=\" + go().json()[\"next\"]).json()[\"total\"] is None)\nT(\"cursor مخرّب 400\", lambda: go(\"?cursor=abc\").status_code == 400)\nT(\"limit=21 مرفوض\", lambda: go(\"?limit=21\").status_code == 422)",
+    "checkLabels": {
+     "أول صفحة 6": "The first page has 6",
+     "الحقول": "The fields",
+     "total وareas": "total and areas",
+     "بحث بأي حالة حروف": "Search works in any letter case",
+     "عدّاد المناطق بيتجاهل المنطقة": "The area counter ignores the area",
+     "السكرول بيجيب الكل مرة واحدة": "Scrolling brings everything exactly once",
+     "الصفحة التانية من غير عدّادات": "The second page has no counters",
+     "cursor مخرّب 400": "A broken cursor gives 400",
+     "limit=21 مرفوض": "limit=21 is refused"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/search?q=flat&max_price=900"
+    },
+    "solution": "import base64, json, re\nfrom datetime import datetime\nfrom typing import Annotated\nfrom fastapi import FastAPI, HTTPException, Query\nfrom sqlalchemy import and_, func, or_, select\nfrom app.models import Listing, db\n\napp = FastAPI()\nLETTERS = str.maketrans({\"أ\": \"ا\", \"إ\": \"ا\", \"آ\": \"ا\", \"ى\": \"ي\", \"ة\": \"ه\"})\n\ndef normalize(text):\n    return \" \".join(re.sub(r\"[\\u064B-\\u0652\\u0640]\", \"\", text).translate(LETTERS).lower().split())\n\ndef searchable(column):\n    return func.lower(func.translate(column, \"أإآىة\", \"ااايه\"))\n\ndef encode(ad):\n    return base64.urlsafe_b64encode(json.dumps([ad.created_at.isoformat(), ad.id]).encode()).decode()\n\ndef decode(cursor):\n    try:\n        created, listing_id = json.loads(base64.urlsafe_b64decode(cursor))\n        return datetime.fromisoformat(created), int(listing_id)\n    except (ValueError, TypeError):\n        raise HTTPException(400, \"Invalid cursor\")\n\n@app.get(\"/search\")\ndef search(\n    q: str = \"\",\n    area: str | None = None,\n    max_price: Annotated[int | None, Query(gt=0)] = None,\n    limit: Annotated[int, Query(ge=1, le=20)] = 6,\n    cursor: str | None = None,\n):\n    rules = [Listing.status == \"active\"]\n    for word in normalize(q).split():\n        rules.append(or_(searchable(Listing.title).contains(word), searchable(Listing.area).contains(word)))\n    if max_price is not None:\n        rules.append(Listing.price <= max_price)\n    area_rule = [Listing.area == area] if area else []\n\n    query = select(Listing).where(*rules, *area_rule)\n    if cursor:\n        created, listing_id = decode(cursor)\n        query = query.where(or_(\n            Listing.created_at < created,\n            and_(Listing.created_at == created, Listing.id < listing_id),\n        ))\n    rows = db.scalars(query.order_by(Listing.created_at.desc(), Listing.id.desc()).limit(limit + 1)).all()\n    items = rows[:limit]\n\n    total = areas = None\n    if not cursor:\n        total = db.scalar(select(func.count()).select_from(Listing).where(*rules, *area_rule))\n        areas = {a: n for a, n in db.execute(\n            select(Listing.area, func.count()).where(*rules).group_by(Listing.area))}\n    return {\n        \"items\": [{\"id\": a.id, \"title\": a.title, \"area\": a.area, \"price\": a.price} for a in items],\n        \"next\": encode(items[-1]) if len(rows) > limit else None,\n        \"total\": total,\n        \"areas\": areas,\n    }",
+    "hints": [
+     {
+      "ar": "قسّم الشروط: `rules` لكل الفلاتر، و`area_rule` لوحده عشان العدّاد يتجاهله.",
+      "en": "Split the conditions: `rules` for all the filters, and `area_rule` on its own so the counter can ignore it."
+     },
+     {
+      "ar": "نفس حيلة `limit + 1` من درس الصفحات.",
+      "en": "The same `limit + 1` trick from the pages lesson."
+     },
+     {
+      "ar": "`if not cursor:` احسب total وareas، غير كده سيبهم None.",
+      "en": "`if not cursor:` work out total and areas, otherwise leave them None."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "إنت بتجمّع 4 قطع ليجو عملتهم الأسبوع ده: فلاتر، وعربي، وcursor، وعدّادات. مفيش قطعة جديدة. لو اتلخبطت، شغّل كل قطعة لوحدها وبعدين ركّب.",
+     "en": "You are joining 4 Lego pieces you made this week: filters, Arabic, cursor and counters. There is no new piece. If you get lost, run each piece on its own and then join them."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه `total` مش بيتحسب مع كل سكرول؟",
+     "en": "Why is `total` not calculated on every scroll?"
+    },
+    "options": [
+     {
+      "ar": "الرقم نفسه، والحساب بيكلّف",
+      "en": "The number is the same and calculating it costs"
+     },
+     {
+      "ar": "ممنوع",
+      "en": "It is forbidden"
+     },
+     {
+      "ar": "الموبايل ما بيقراهوش",
+      "en": "The phone does not read it"
+     }
+    ],
+    "answer": 0,
+    "why": {
+     "ar": "العدّ على جدول كبير ممكن يبقى أغلى من الصفحة نفسها.",
+     "en": "Counting a large table can cost more than the page itself."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "شاشة بحث كاملة بمسار واحد.",
+     "en": "A full search screen with one route."
+    },
+    "inYourProject": {
+     "ar": "ده الـ endpoint اللي هيفتح بيه تطبيق عقار على الموبايل.",
+     "en": "This is the endpoint the property app on the phone will open with."
+    },
+    "next": {
+     "ar": "اختبار المكتشف، وبعده الأبواب.",
+     "en": "The explorer test, then the doors."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-11-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "أقرب سعر",
+    "en": "The closest price"
+   },
+   "task": {
+    "ar": "لما البحث يرجع فاضي، نقترح. اكتب `suggest(area, budget, n=3)`: إعلانات نشطة في المنطقة دي مرتبة بالأقرب لميزانية العميل (الفرق المطلق)، ولو اتساووا الأرخص الأول. ترجّع لستة `(id, price)`، والترتيب يحصل **في الداتابيز** مش في بايثون.",
+    "en": "When a search comes back empty, we suggest. Write `suggest(area, budget, n=3)`: active listings in that area, sorted by how close they are to the customer's budget (absolute difference), and on a tie the cheaper one first. It returns a list of `(id, price)`, and the sorting happens **in the database**, not in Python."
+   },
+   "starter": "from sqlalchemy import func, select\nfrom app.models import Listing, db\n\ndef suggest(area, budget, n=3):\n    return []\n\nprint(suggest(\"Hawally\", 500))",
+   "files": {
+    "app/models.py": "from datetime import UTC, datetime, timedelta\nfrom sqlalchemy import create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    title: Mapped[str]\n    area: Mapped[str]\n    price: Mapped[int]\n    rooms: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime]\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\nAREAS = [\"Hawally\", \"Salmiya\", \"Bayan\", \"Jabriya\"]\nKINDS = [\"Flat\", \"Floor\", \"Studio\", \"Annex\", \"Shop\"]\nNOTES = [\"on the sea\", \"newly finished\", \"near services\"]\n\ndef seed(count):\n    start = datetime(2040, 1, 1, tzinfo=UTC)\n    with Session(engine) as s:\n        s.add_all([\n            Listing(title=f\"{KINDS[i % 5]} {NOTES[i % 3]}\", area=AREAS[i % 4], price=200 + (i * 70) % 800,\n                    rooms=(i * 3) % 5 + 1, status=\"rented\" if i % 6 == 0 else \"active\",\n                    created_at=start + timedelta(hours=i // 2))\n            for i in range(1, count + 1)\n        ])\n        s.commit()\n\nseed(24)\ndb = Session(engine)\n"
+   },
+   "checks": "A = db.scalars(select(Listing).where(Listing.status == \"active\")).all()\ntruth = lambda ar, b, n=3: [(a.id, a.price) for a in sorted((a for a in A if a.area == ar), key=lambda a: (abs(a.price - b), a.price, a.id))][:n]\nnorm = lambda r: [tuple(x) for x in r]\nT(\"حولي 500\", lambda: norm(suggest(\"Hawally\", 500)) == truth(\"Hawally\", 500))\nT(\"بيان 900 و5 نتايج\", lambda: norm(suggest(\"Bayan\", 900, 5)) == truth(\"Bayan\", 900, 5))\nT(\"منطقة مش موجودة\", lambda: suggest(\"Mishref\", 500) == [])\nT(\"الترتيب في الداتابيز\", lambda: \"sorted(\" not in src.split(\"def suggest\")[1] and \".sort(\" not in src.split(\"def suggest\")[1] and \"order_by\" in src.split(\"def suggest\")[1])",
+   "checkLabels": {
+    "حولي 500": "Hawally 500",
+    "بيان 900 و5 نتايج": "Bayan 900 with 5 results",
+    "منطقة مش موجودة": "An unknown area",
+    "الترتيب في الداتابيز": "Sorted in the database"
+   },
+   "solution": "from sqlalchemy import func, select\nfrom app.models import Listing, db\n\ndef suggest(area, budget, n=3):\n    query = (\n        select(Listing.id, Listing.price)\n        .where(Listing.status == \"active\", Listing.area == area)\n        .order_by(func.abs(Listing.price - budget), Listing.price, Listing.id)\n        .limit(n)\n    )\n    return [tuple(row) for row in db.execute(query)]\n\nprint(suggest(\"Hawally\", 500))",
+   "packages": [
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-11-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "صفحات بالسعر",
+    "en": "Pages by price"
+   },
+   "task": {
+    "ar": "اكتب `cheap(after=None, size=4)`: إعلانات نشطة، الأرخص الأول (وبعده `id`)، و`after` هي `(price, id)` لآخر عنصر شفته. ترجّع `(items, next)` حيث `items` لستة `(price, id)` و`next` هي `after` الجاية أو None.",
+    "en": "Write `cheap(after=None, size=4)`: active listings, cheapest first (then `id`), where `after` is the `(price, id)` of the last item you saw. It returns `(items, next)`, where `items` is a list of `(price, id)` and `next` is the coming `after`, or None."
+   },
+   "starter": "from sqlalchemy import and_, or_, select\nfrom app.models import Listing, db\n\ndef cheap(after=None, size=4):\n    return [], None\n\nprint(cheap())",
+   "files": {
+    "app/models.py": "from datetime import UTC, datetime, timedelta\nfrom sqlalchemy import create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    title: Mapped[str]\n    area: Mapped[str]\n    price: Mapped[int]\n    rooms: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime]\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\nAREAS = [\"Hawally\", \"Salmiya\", \"Bayan\", \"Jabriya\"]\nKINDS = [\"Flat\", \"Floor\", \"Studio\", \"Annex\", \"Shop\"]\nNOTES = [\"on the sea\", \"newly finished\", \"near services\"]\n\ndef seed(count):\n    start = datetime(2040, 1, 1, tzinfo=UTC)\n    with Session(engine) as s:\n        s.add_all([\n            Listing(title=f\"{KINDS[i % 5]} {NOTES[i % 3]}\", area=AREAS[i % 4], price=200 + (i * 70) % 800,\n                    rooms=(i * 3) % 5 + 1, status=\"rented\" if i % 6 == 0 else \"active\",\n                    created_at=start + timedelta(hours=i // 2))\n            for i in range(1, count + 1)\n        ])\n        s.commit()\n\nseed(24)\ndb = Session(engine)\n"
+   },
+   "checks": "A = sorted((a.price, a.id) for a in db.scalars(select(Listing).where(Listing.status == \"active\")).all())\ndef walk(size):\n    out, cur = [], None\n    for _ in range(40):\n        items, cur = cheap(cur, size); out += [tuple(i) for i in items]\n        if cur is None: break\n    return out\nT(\"أول صفحة\", lambda: [tuple(i) for i in cheap()[0]] == A[:4])\nT(\"next هي آخر عنصر\", lambda: tuple(cheap()[1]) == A[3])\nT(\"كل الصفحات من غير تكرار\", lambda: walk(4) == A)\nT(\"حجم بيقسم بالظبط\", lambda: walk(5) == A and cheap(A[14], 5)[1] is None)",
+   "checkLabels": {
+    "أول صفحة": "The first page",
+    "next هي آخر عنصر": "next is the last item",
+    "كل الصفحات من غير تكرار": "All the pages with no repeats",
+    "حجم بيقسم بالظبط": "A size that divides evenly"
+   },
+   "solution": "from sqlalchemy import and_, or_, select\nfrom app.models import Listing, db\n\ndef cheap(after=None, size=4):\n    query = select(Listing.price, Listing.id).where(Listing.status == \"active\")\n    if after:\n        price, listing_id = after\n        query = query.where(or_(\n            Listing.price > price,\n            and_(Listing.price == price, Listing.id > listing_id),\n        ))\n    rows = [tuple(r) for r in db.execute(query.order_by(Listing.price, Listing.id).limit(size + 1))]\n    items = rows[:size]\n    return items, (items[-1] if len(rows) > size else None)\n\nprint(cheap())",
+   "packages": [
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "بحث AqarFinder يفهم عربي",
+   "en": "AqarFinder search understands Arabic"
+  },
+  "why": {
+   "ar": "أول ميزة من الكورس ممكن تفرق مع زوار حقيقيين.",
+   "en": "The first feature from the course that can make a difference to real visitors."
+  },
+  "steps": [
+   {
+    "ar": "جرّب في بحث AqarFinder الحالي: \"شقه\"، \"السالميه\"، \"حولى\"، وكلمة فيها غلطة. اكتب كام نتيجة طلعت لكل واحدة.",
+    "en": "In AqarFinder's current search try \"شقه\", \"السالميه\", \"حولى\" and a word with a typo. Write down how many results each one gave."
+   },
+   {
+    "ar": "على فرع Neon: ضيف `search_text` بالتلات خطوات الآمنة، وفعّل `pg_trgm`، واعمل فهرس GIN.",
+    "en": "On the Neon branch: add `search_text` in the three safe steps, enable `pg_trgm`, and create a GIN index."
+   },
+   {
+    "ar": "ركّب `/search` في aqar-api على البيانات الحقيقية.",
+    "en": "Put `/search` in aqar-api on the real data."
+   },
+   {
+    "ar": "في SwiftUI: قايمة بتحمّل المزيد لما تظهر آخر خلية، بالـ `next`.",
+    "en": "In SwiftUI: a list that loads more when the last cell appears, using `next`."
+   }
+  ],
+  "question": {
+   "ar": "أنهي كلمة بحث كانت بترجّع صفر وبقت ترجّع نتايج؟",
+   "en": "Which search word used to return zero and now returns results?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "SQL على فرع learn",
+     "en": "SQL on the learn branch"
+    },
+    "code": "CREATE EXTENSION IF NOT EXISTS pg_trgm;\nALTER TABLE listings ADD COLUMN search_text TEXT;\n-- fill it from Python with normalize(title + area), in batches\nCREATE INDEX CONCURRENTLY ix_listings_search\n  ON listings USING gin (search_text gin_trgm_ops);",
+    "language": "sql"
+   },
+   {
+    "title": {
+     "ar": "SearchView.swift",
+     "en": "SearchView.swift"
+    },
+    "code": "@Observable final class SearchModel {\n    var items: [Listing] = []\n    private var next: String?\n    private var loading = false\n\n    func load(reset: Bool = false) async {\n        guard !loading, reset || next != nil || items.isEmpty else { return }\n        loading = true\n        defer { loading = false }\n        var c = URLComponents(string: \"http://127.0.0.1:8000/search\")!\n        c.queryItems = reset ? [] : next.map { [.init(name: \"cursor\", value: $0)] } ?? []\n        guard let (data, _) = try? await URLSession.shared.data(from: c.url!),\n              let page = try? JSONDecoder().decode(Page.self, from: data) else { return }\n        items = reset ? page.items : items + page.items\n        next = page.next\n    }\n}\n\nstruct Page: Decodable { let items: [Listing]; let next: String? }",
+    "language": "swift"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "PostgreSQL: pg_trgm",
+   "url": "https://www.postgresql.org/docs/current/pgtrgm.html"
+  }
+ ]
+}

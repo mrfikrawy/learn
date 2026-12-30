@@ -1,0 +1,761 @@
+{
+ "schema": 1,
+ "id": "python",
+ "language": "python",
+ "title": {
+  "ar": "برج بايثون",
+  "en": "Python Tower"
+ },
+ "subtitle": {
+  "ar": "باك إند من الصفر لحد السيرفر",
+  "en": "Backend from zero to a live server"
+ },
+ "phases": [
+  {
+   "title": {
+    "ar": "الأساسات",
+    "en": "Foundations"
+   },
+   "subtitle": {
+    "ar": "بايثون من الصفر",
+    "en": "Python from zero"
+   },
+   "floors": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "title": {
+    "ar": "الورشة",
+    "en": "The workshop"
+   },
+   "subtitle": {
+    "ar": "Git وHTTP وبيئة الشغل",
+    "en": "Git, HTTP and your tools"
+   },
+   "floors": [
+    5,
+    6
+   ]
+  },
+  {
+   "title": {
+    "ar": "الهيكل",
+    "en": "The frame"
+   },
+   "subtitle": {
+    "ar": "FastAPI والتحقق من البيانات",
+    "en": "FastAPI and checking data"
+   },
+   "floors": [
+    7,
+    8
+   ]
+  },
+  {
+   "title": {
+    "ar": "الخزنة",
+    "en": "The vault"
+   },
+   "subtitle": {
+    "ar": "PostgreSQL وORM والبحث",
+    "en": "PostgreSQL, ORM and search"
+   },
+   "floors": [
+    9,
+    10,
+    11
+   ]
+  },
+  {
+   "title": {
+    "ar": "الأبواب",
+    "en": "The doors"
+   },
+   "subtitle": {
+    "ar": "الدخول والصلاحيات والصور",
+    "en": "Login, permissions and images"
+   },
+   "floors": [
+    12,
+    13,
+    14
+   ]
+  },
+  {
+   "title": {
+    "ar": "المصاعد",
+    "en": "The lifts"
+   },
+   "subtitle": {
+    "ar": "السرعة ومهام الخلفية",
+    "en": "Speed and background jobs"
+   },
+   "floors": [
+    15,
+    16
+   ]
+  },
+  {
+   "title": {
+    "ar": "الحصن",
+    "en": "The fortress"
+   },
+   "subtitle": {
+    "ar": "الاختبارات والأمان",
+    "en": "Tests and security"
+   },
+   "floors": [
+    17,
+    18
+   ]
+  },
+  {
+   "title": {
+    "ar": "التسليم",
+    "en": "Delivery"
+   },
+   "subtitle": {
+    "ar": "Docker والسيرفر والمراقبة",
+    "en": "Docker, the server and monitoring"
+   },
+   "floors": [
+    19,
+    20,
+    21,
+    22
+   ]
+  },
+  {
+   "title": {
+    "ar": "الافتتاح",
+    "en": "The opening"
+   },
+   "subtitle": {
+    "ar": "الموبايل والمشروع النهائي",
+    "en": "Mobile and the final project"
+   },
+   "floors": [
+    23,
+    24,
+    25,
+    26
+   ]
+  }
+ ],
+ "levels": [
+  {
+   "from": 0,
+   "title": {
+    "ar": "زائر الموقع",
+    "en": "Site visitor"
+   }
+  },
+  {
+   "from": 150,
+   "title": {
+    "ar": "متدرب",
+    "en": "Trainee"
+   }
+  },
+  {
+   "from": 600,
+   "title": {
+    "ar": "بنّاء",
+    "en": "Builder"
+   }
+  },
+  {
+   "from": 1500,
+   "title": {
+    "ar": "فني مسارات",
+    "en": "Route technician"
+   }
+  },
+  {
+   "from": 2800,
+   "title": {
+    "ar": "مهندس بيانات",
+    "en": "Data engineer"
+   }
+  },
+  {
+   "from": 4500,
+   "title": {
+    "ar": "حارس البوابات",
+    "en": "Gatekeeper"
+   }
+  },
+  {
+   "from": 6500,
+   "title": {
+    "ar": "مهندس أنظمة",
+    "en": "Systems engineer"
+   }
+  },
+  {
+   "from": 9000,
+   "title": {
+    "ar": "مهندس نشر",
+    "en": "Release engineer"
+   }
+  },
+  {
+   "from": 11500,
+   "title": {
+    "ar": "معماري",
+    "en": "Architect"
+   }
+  },
+  {
+   "from": 13500,
+   "title": {
+    "ar": "معماري 2040",
+    "en": "Architect 2040"
+   }
+  }
+ ],
+ "about": {
+  "text": "Every text is {ar, en}. Arabic is Egyptian. Inline code is in backticks, bold is **double stars**, lists are \"- \" or \"1. \".",
+  "kinds": {
+   "code": "Python with checks (tools/check_runner.py runs them). With runWith: pytest the file is a test file: Run and Test both use pytest.",
+   "sql": "SQL with checks. Helpers: rows, cols, tag, q(sql) -> list of tuples, err(sql) -> error code or None. Needs PostgreSQL; seedSQL runs first.",
+   "terminal": "A guided terminal. Each step has say, command, accept (regex for what he may type), output, hint, prompt. It is a simulation: nothing runs on the Mac.",
+   "file": "Edit a config file. rules are regexes; mustNotMatch means the pattern has to be absent.",
+   "order": "Put lines in the right order. correctOrder is the answer, orderReasons explains each line.",
+   "quiz": "Questions with options, the index of the right answer, and why."
+  },
+  "lesson": {
+   "explain": "The lesson page.",
+   "compare": "Swift beside Python.",
+   "demo": "A running example. steppable means it works well in the step-by-step view.",
+   "exercise": "task, starter, files (read-only project files), checks, checkLabels (Arabic label -> English), hints, solution.",
+   "angle": "A second explanation, for \"explain it another way\".",
+   "quiz": "One question at the end.",
+   "wrap": "learned, inYourProject, next.",
+   "preview": "How to show the result in the canvas. See canvas below.",
+   "floorProject": "true on the last lesson of a floor."
+  },
+  "verifiedOn": {
+   "cpython": "Solution passes and starter fails on real CPython 3.13 with tools/verify_lessons.py.",
+   "web-engine": "Checked only in the web course engine, which imitates the libraries. Verify it on the real ones."
+  },
+  "lab": {
+   "note": "usesLab: true means the code imports from a helper module named lab. Write lab.py for the app.",
+   "advance(seconds, minutes, hours, days)": "Moves the lesson clock forward, for tokens, caches and limits that expire. It has to move time.time, time.monotonic and datetime.now together.",
+   "seconds(function, *args)": "How long the call took on the lesson clock.",
+   "queries()": "The list of SQL statements sent so far, to show the N+1 problem.",
+   "run_worker(app)": "Runs everything waiting in the Celery queue now, retries included, and returns.",
+   "run_beat(app, hours=24)": "Plays the beat schedule for that many hours and queues what is due."
+  },
+  "canvas": {
+   "phoneList": "Evaluate expression in the finished program (a list of dicts) and draw it as a listings screen on a phone.",
+   "phoneRequest": "Send this request to the finished FastAPI app and draw the answer as a phone screen: a list, one item, or a readable error with its status code.",
+   "bars": "Evaluate expression: a list of (label, value, unit). Draw a bar chart. The words are Arabic; chartWords has the English.",
+   "tables": "Show every table with its rows after the run.",
+   "app": "Whenever the program defines a FastAPI app called app, offer an API client built from app.openapi().",
+   "visual git": "In terminal lessons: a commit graph, redrawn by the effect of each step: [\"commit\", message], [\"branch\", name], [\"switch\", name], [\"merge\", name].",
+   "visual stack": "In terminal lessons: labelled boxes that light up with [\"on\", \"db,api\"] and go out with [\"off\", \"db\"]."
+  },
+  "chartWords": {
+   "إعلان": "listings",
+   "طلبات": "requests",
+   "طلب": "requests",
+   "من غير تحضير": "no loading",
+   "استعلام": "queries",
+   "الأصل": "original",
+   "ميجابكسل": "megapixels",
+   "نسخة": "copy",
+   "أول مرة": "first time",
+   "تاني مرة": "second time",
+   "بعد الصلاحية": "after expiry",
+   "من غير قفل": "no lock",
+   "بقفل": "with a lock",
+   "بايت": "bytes",
+   "زيارة": "visit",
+   "المسموح": "allowed",
+   "اللي عدّى في ثانيتين": "got through in 2 seconds",
+   "الترتيب الغلط": "wrong order",
+   "الترتيب الصح": "right order",
+   "ثانية": "seconds",
+   "المتوسط": "average",
+   "زوار": "visitors",
+   "زائر": "visitors"
+  },
+  "web wording": "These lessons come from a web course. \"Week\" means floor.",
+  "webProgress": "Progress exported from the web course is {done:{\"w3l2\":{t,tr,h,sol,xp}}, rev:{\"w3l2\":{b,d}}, tests:{\"3\":{ok}}, mis:{\"3\":{ok}}}. w3l2 is py-03-2; t is a time in ms, tr tries, h hints, sol 1 if he saw the solution."
+ },
+ "floors": [
+  {
+   "n": 1,
+   "file": "floor-01.json",
+   "title": {
+    "ar": "أول حجر",
+    "en": "First stone"
+   },
+   "topics": {
+    "ar": "المتغيرات والشروط واللستات والقواميس",
+    "en": "Variables, conditions, lists and dictionaries"
+   },
+   "ships": {
+    "ar": "كارت إعلان واتساب بيتولد من بيانات",
+    "en": "A WhatsApp listing card built from data"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 2,
+   "file": "floor-02.json",
+   "title": {
+    "ar": "ماكينة البيانات",
+    "en": "The data machine"
+   },
+   "topics": {
+    "ar": "الدوال والفلترة والترتيب والنصوص",
+    "en": "Functions, filtering, sorting and text"
+   },
+   "ships": {
+    "ar": "محرك بحث إعلانات في الذاكرة",
+    "en": "An in-memory search engine for listings"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 3,
+   "file": "floor-03.json",
+   "title": {
+    "ar": "كود ما بيقعش",
+    "en": "Code that stays up"
+   },
+   "topics": {
+    "ar": "الأخطاء والملفات والوحدات",
+    "en": "Errors, files and modules"
+   },
+   "ships": {
+    "ar": "مستورد إعلانات من CSV بتقرير أخطاء",
+    "en": "A CSV listing importer with an error report"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 4,
+   "file": "floor-04.json",
+   "title": {
+    "ar": "الرسم الهندسي",
+    "en": "The blueprint"
+   },
+   "topics": {
+    "ar": "الكلاسات والأنواع والديكوريتور وasync",
+    "en": "Classes, types, decorators and async"
+   },
+   "ships": {
+    "ar": "نموذج مكتب عقارات كامل",
+    "en": "A complete model of a real estate office"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 5,
+   "file": "floor-05.json",
+   "title": {
+    "ar": "عدة الشغل",
+    "en": "The toolbox"
+   },
+   "topics": {
+    "ar": "uv وGit وGitHub والأسرار",
+    "en": "uv, Git, GitHub and secrets"
+   },
+   "ships": {
+    "ar": "مستودع aqar-api جاهز للشغل",
+    "en": "An aqar-api repository ready for work"
+   },
+   "lessons": 6,
+   "tests": 2
+  },
+  {
+   "n": 6,
+   "file": "floor-06.json",
+   "title": {
+    "ar": "لغة السيرفرات",
+    "en": "The language of servers"
+   },
+   "topics": {
+    "ar": "HTTP وREST وJSON",
+    "en": "HTTP, REST and JSON"
+   },
+   "ships": {
+    "ar": "فريمورك صغير بإيدك",
+    "en": "A tiny framework built by hand"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 7,
+   "file": "floor-07.json",
+   "title": {
+    "ar": "أول API",
+    "en": "First API"
+   },
+   "topics": {
+    "ar": "FastAPI: مسارات ونماذج وCRUD",
+    "en": "FastAPI: routes, models and CRUD"
+   },
+   "ships": {
+    "ar": "API إعلانات والموبايل بيعرضها",
+    "en": "A listings API shown on a phone"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 8,
+   "file": "floor-08.json",
+   "title": {
+    "ar": "بوابة التفتيش",
+    "en": "The checkpoint"
+   },
+   "topics": {
+    "ar": "Validation ومعالجة الأخطاء وDepends",
+    "en": "Validation, error handling and Depends"
+   },
+   "ships": {
+    "ar": "فورم طلب عميل محكم",
+    "en": "A solid customer request form"
+   },
+   "lessons": 6,
+   "tests": 2
+  },
+  {
+   "n": 9,
+   "file": "floor-09.json",
+   "title": {
+    "ar": "الخزنة",
+    "en": "The vault"
+   },
+   "topics": {
+    "ar": "SQL وPostgreSQL من الجداول للفهارس",
+    "en": "SQL and PostgreSQL from tables to indexes"
+   },
+   "ships": {
+    "ar": "داشبورد مكاتب بـ SQL",
+    "en": "An office dashboard in SQL"
+   },
+   "lessons": 7,
+   "tests": 2
+  },
+  {
+   "n": 10,
+   "file": "floor-10.json",
+   "title": {
+    "ar": "المترجم",
+    "en": "The translator"
+   },
+   "topics": {
+    "ar": "SQLAlchemy وAlembic",
+    "en": "SQLAlchemy and Alembic"
+   },
+   "ships": {
+    "ar": "الـ API انتقل للداتابيز",
+    "en": "The API moves to the database"
+   },
+   "lessons": 6,
+   "tests": 2
+  },
+  {
+   "n": 11,
+   "file": "floor-11.json",
+   "title": {
+    "ar": "المكتشف",
+    "en": "The explorer"
+   },
+   "topics": {
+    "ar": "بحث وفلترة وترتيب وصفحات",
+    "en": "Search, filters, sorting and pages"
+   },
+   "ships": {
+    "ar": "شاشة بحث للموبايل",
+    "en": "A search screen for mobile"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 12,
+   "file": "floor-12.json",
+   "title": {
+    "ar": "بطاقة الدخول",
+    "en": "The entry card"
+   },
+   "topics": {
+    "ar": "كلمات المرور وJWT",
+    "en": "Passwords and JWT"
+   },
+   "ships": {
+    "ar": "تسجيل دخول المكاتب",
+    "en": "Office login"
+   },
+   "lessons": 6,
+   "tests": 2
+  },
+  {
+   "n": 13,
+   "file": "floor-13.json",
+   "title": {
+    "ar": "مين يفتح إيه",
+    "en": "Who opens what"
+   },
+   "topics": {
+    "ar": "الصلاحيات وعزل المكاتب",
+    "en": "Permissions and keeping offices apart"
+   },
+   "ships": {
+    "ar": "زائر ومكتب وأدمن",
+    "en": "Visitor, office and admin"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 14,
+   "file": "floor-14.json",
+   "title": {
+    "ar": "معرض الصور",
+    "en": "The gallery"
+   },
+   "topics": {
+    "ar": "رفع الملفات وتأمينها",
+    "en": "Uploading files safely"
+   },
+   "ships": {
+    "ar": "صور إعلان على R2",
+    "en": "Listing photos on R2"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 15,
+   "file": "floor-15.json",
+   "title": {
+    "ar": "المصعد السريع",
+    "en": "The express lift"
+   },
+   "topics": {
+    "ar": "Caching وRedis وETag",
+    "en": "Caching, Redis and ETag"
+   },
+   "ships": {
+    "ar": "صفحة مكتب أسرع عشر مرات",
+    "en": "An office page ten times faster"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 16,
+   "file": "floor-16.json",
+   "title": {
+    "ar": "فريق الليل",
+    "en": "The night crew"
+   },
+   "topics": {
+    "ar": "Celery والمهام المجدولة",
+    "en": "Celery and scheduled jobs"
+   },
+   "ships": {
+    "ar": "إشعارات وتنضيف أوتوماتيك",
+    "en": "Automatic notifications and cleanup"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 17,
+   "file": "floor-17.json",
+   "title": {
+    "ar": "شبكة الأمان",
+    "en": "The safety net"
+   },
+   "topics": {
+    "ar": "pytest من الصفر للـ API",
+    "en": "pytest for the API from zero"
+   },
+   "ships": {
+    "ar": "اختبارات بتمسك 4 أعطال",
+    "en": "Tests that catch 4 bugs"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 18,
+   "file": "floor-18.json",
+   "title": {
+    "ar": "الاختراق الودي",
+    "en": "The friendly break-in"
+   },
+   "topics": {
+    "ar": "SQLi وXSS وCSRF وRate limiting",
+    "en": "SQLi, XSS, CSRF and rate limiting"
+   },
+   "ships": {
+    "ar": "سد 5 ثغرات بإيدك",
+    "en": "Close 5 holes by hand"
+   },
+   "lessons": 6,
+   "tests": 2
+  },
+  {
+   "n": 19,
+   "file": "floor-19.json",
+   "title": {
+    "ar": "صندوق الشحن",
+    "en": "The shipping container"
+   },
+   "topics": {
+    "ar": "Docker وCompose",
+    "en": "Docker and Compose"
+   },
+   "ships": {
+    "ar": "النظام كله بأمر واحد",
+    "en": "The whole system with one command"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 20,
+   "file": "floor-20.json",
+   "title": {
+    "ar": "الأرض الحقيقية",
+    "en": "Real ground"
+   },
+   "topics": {
+    "ar": "سيرفر ودومين وSSL",
+    "en": "Server, domain and SSL"
+   },
+   "ships": {
+    "ar": "api شغال على الدومين",
+    "en": "The API live on your domain"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 21,
+   "file": "floor-21.json",
+   "title": {
+    "ar": "خط الإنتاج",
+    "en": "The production line"
+   },
+   "topics": {
+    "ar": "CI/CD من push للسيرفر",
+    "en": "CI/CD from push to server"
+   },
+   "ships": {
+    "ar": "نشر أوتوماتيك بيرجع لو فشل",
+    "en": "Automatic deploys that roll back on failure"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 22,
+   "file": "floor-22.json",
+   "title": {
+    "ar": "غرفة التحكم",
+    "en": "The control room"
+   },
+   "topics": {
+    "ar": "Logs ومراقبة وأعطال",
+    "en": "Logs, monitoring and incidents"
+   },
+   "ships": {
+    "ar": "تحقيق في عطل حقيقي",
+    "en": "Investigating a real outage"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 23,
+   "file": "floor-23.json",
+   "title": {
+    "ar": "بوابة الموبايل",
+    "en": "The mobile gate"
+   },
+   "topics": {
+    "ar": "توثيق وإصدارات وعميل Swift",
+    "en": "Docs, versions and a Swift client"
+   },
+   "ships": {
+    "ar": "API واحد للويب والآيفون",
+    "en": "One API for web and iPhone"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 24,
+   "file": "floor-24.json",
+   "title": {
+    "ar": "المشروع: المخطط",
+    "en": "The project: the plan"
+   },
+   "topics": {
+    "ar": "منصة عقارات من الصفر: التصميم والأساس",
+    "en": "A property platform from scratch: design and foundation"
+   },
+   "ships": {
+    "ar": "سكيمة وعقد API كاملين",
+    "en": "A full schema and API contract"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 25,
+   "file": "floor-25.json",
+   "title": {
+    "ar": "المشروع: البناء",
+    "en": "The project: the build"
+   },
+   "topics": {
+    "ar": "مكاتب وإعلانات وبحث وعملاء وأدمن",
+    "en": "Offices, listings, search, customers and admin"
+   },
+   "ships": {
+    "ar": "المنصة شغالة",
+    "en": "The platform running"
+   },
+   "lessons": 5,
+   "tests": 2
+  },
+  {
+   "n": 26,
+   "file": "floor-26.json",
+   "title": {
+    "ar": "المشروع: الافتتاح",
+    "en": "The project: opening"
+   },
+   "topics": {
+    "ar": "أمان واختبارات ونشر",
+    "en": "Security, tests and deployment"
+   },
+   "ships": {
+    "ar": "المنصة على الإنترنت",
+    "en": "The platform on the internet"
+   },
+   "lessons": 5,
+   "tests": 2
+  }
+ ]
+}

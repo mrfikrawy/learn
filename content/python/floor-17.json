@@ -1,0 +1,690 @@
+{
+ "n": 17,
+ "title": {
+  "ar": "شبكة الأمان",
+  "en": "The safety net"
+ },
+ "topics": {
+  "ar": "pytest من الصفر للـ API",
+  "en": "pytest for the API from zero"
+ },
+ "ships": {
+  "ar": "اختبارات بتمسك 4 أعطال",
+  "en": "Tests that catch 4 bugs"
+ },
+ "story": {
+  "ar": "البرج كبر، وكل ما تلمس مسمار تخاف دور تاني يقع. المهندس الشاطر مش بيتمنى، بيعلّق شبكة: كل ما حد يلمس حاجة، الشبكة تصوّت لو فيه حاجة وقعت. الأسبوع ده إنت اللي بتكتب الاختبارات، وأنا هزرع أعطال وأشوف شبكتك هتمسكها ولا لأ.",
+  "en": "The tower has grown, and every time you touch a nail you fear another floor will fall. A good engineer does not hope, he hangs a net: whenever someone touches something, the net shouts if anything fell. This week you write the tests, and I plant bugs to see whether your net catches them."
+ },
+ "lessons": [
+  {
+   "id": "py-17-1",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "أول اختبار",
+    "en": "First test"
+   },
+   "goal": {
+    "ar": "دالة صغيرة بتقولك \"اتكسرت\" قبل ما العميل يقولها.",
+    "en": "A small function that tells you \"it broke\" before the customer does."
+   },
+   "explain": {
+    "ar": "الاختبار دالة اسمها بيبدأ بـ `test_` وجواها `assert`: \"أنا متأكد إن كذا\". `pytest` بيلاقيهم لوحده ويشغلهم بأمر واحد: `uv run pytest`.\n\n3 سطور في الدماغ: **جهّز**، **نفّذ**، **اتأكد**.\n\nأهم الحالات عمرها ما بتكون العادية. دوّر على **الحدود**: صفر، والفاضي، والقيمة اللي على الخط بالظبط، والمدخل الغلط.\n\nوقاعدة ذهبية: اختبار عمرك ما شفته بيفشل، مش عارف هو بيختبر حاجة ولا لأ. اكسر الكود عمدًا مرة وشوفه أحمر.",
+    "en": "A test is a function whose name starts with `test_` and has an `assert` inside: \"I am sure this is so\". `pytest` finds them by itself and runs them with one command: `uv run pytest`.\n\n3 lines to remember: **prepare**, **act**, **check**.\n\nThe most important cases are never the normal ones. Look for the **edges**: zero, empty, the value exactly on the line, and wrong input.\n\nAnd a golden rule: if you have never seen a test fail, you do not know whether it tests anything. Break the code on purpose once and see it go red."
+   },
+   "compare": {
+    "swift": "@Test func minimumFee() {\n  #expect(commission(80) == 50)\n}",
+    "python": "def test_minimum_fee():\n    assert commission(80) == 50"
+   },
+   "demo": {
+    "code": "def commission(price: int, rate: float = 0.5) -> float:\n    if price < 100:\n        return 50\n    return price * rate\n\ndef test_normal_price():\n    assert commission(400) == 200\n\ndef test_minimum():\n    assert commission(80) == 50\n\ndef test_exact_limit():\n    assert commission(100, rate=1) == 101     # wrong on purpose\n",
+    "language": "python",
+    "steppable": true,
+    "runWith": "pytest",
+    "fileName": "test_lesson.py"
+   },
+   "exercise": {
+    "task": {
+     "ar": "`normalize_phone` شغالة صح. اكتب **4 اختبارات أو أكتر** تحميها. أنا هزرع 4 أعطال، واختباراتك لازم تمسكهم كلهم:\n- نسي يشيل `00` من الأول\n- بيرجّع الأرقام القصيرة بدل `None`\n- بيشيل `965` حتى من رقم طوله 8\n- بيسيب المسافات والشرط",
+     "en": "`normalize_phone` works correctly. Write **4 tests or more** that protect it. I will plant 4 bugs, and your tests must catch them all:\n- it forgot to remove `00` from the start\n- it returns short numbers instead of `None`\n- it removes `965` even from a number that is 8 digits long\n- it leaves spaces and dashes in"
+    },
+    "starter": "def normalize_phone(raw: str) -> str | None:\n    digits = \"\".join(ch for ch in raw if ch.isdigit())\n    if len(digits) > 8:\n        digits = digits.removeprefix(\"00\").removeprefix(\"965\")\n    return digits if len(digits) == 8 else None\n\ndef test_plain_number():\n    assert normalize_phone(\"55512345\") == \"55512345\"\n",
+    "checks": "T(\"4 اختبارات أو أكتر\", lambda: tests().count >= 4)\nT(\"كلهم خضر على الكود السليم\", lambda: tests().passed)\nonly = lambda raw: \"\".join(c for c in raw if c.isdigit())\ndef a(raw): d = only(raw); d = d.removeprefix(\"965\") if len(d) > 8 else d; return d if len(d) == 8 else None\ndef b(raw): d = only(raw); return d.removeprefix(\"00\").removeprefix(\"965\") if len(d) > 8 else d\ndef c(raw): d = only(raw).removeprefix(\"00\").removeprefix(\"965\"); return d if len(d) == 8 else None\ndef e(raw): d = raw.replace(\"+\", \"\"); d = d.removeprefix(\"00\").removeprefix(\"965\") if len(d) > 8 else d; return d if len(d) == 8 else None\nT(\"مسكت عطل 00\", lambda: not tests(normalize_phone=a).passed, \"00965-55512345\")\nT(\"مسكت عطل الرقم القصير\", lambda: not tests(normalize_phone=b).passed, \"assert normalize_phone(\\\"123\\\") is None\")\nT(\"مسكت عطل رقم بيبدأ بـ 965 وطوله 8\", lambda: not tests(normalize_phone=c).passed, \"96512345\")\nT(\"مسكت عطل المسافات والشرط\", lambda: not tests(normalize_phone=e).passed, \"+965 5551-2345\")",
+    "checkLabels": {
+     "4 اختبارات أو أكتر": "4 tests or more",
+     "كلهم خضر على الكود السليم": "All green on the healthy code",
+     "مسكت عطل 00": "Caught the 00 bug",
+     "مسكت عطل الرقم القصير": "Caught the short number bug",
+     "مسكت عطل رقم بيبدأ بـ 965 وطوله 8": "Caught the bug with an 8-digit number starting with 965",
+     "مسكت عطل المسافات والشرط": "Caught the spaces and dashes bug"
+    },
+    "solution": "def normalize_phone(raw: str) -> str | None:\n    digits = \"\".join(ch for ch in raw if ch.isdigit())\n    if len(digits) > 8:\n        digits = digits.removeprefix(\"00\").removeprefix(\"965\")\n    return digits if len(digits) == 8 else None\n\ndef test_plain_number():\n    assert normalize_phone(\"55512345\") == \"55512345\"\n\ndef test_double_zero_code():\n    assert normalize_phone(\"0096555512345\") == \"55512345\"\n\ndef test_short_number():\n    assert normalize_phone(\"123\") is None\n\ndef test_number_starting_with_965():\n    assert normalize_phone(\"96512345\") == \"96512345\"\n\ndef test_spaces_and_dashes():\n    assert normalize_phone(\"+965 5551-2345\") == \"55512345\"\n",
+    "hints": [
+     {
+      "ar": "كل عطل فوق محتاج اختبار باسم واضح.",
+      "en": "Every bug above needs a test with a clear name."
+     },
+     {
+      "ar": "الشكل: `assert normalize_phone(\"00965...\") == \"...\"`، وللقصير `is None`.",
+      "en": "The shape: `assert normalize_phone(\"00965...\") == \"...\"`, and for a short one `is None`."
+     }
+    ],
+    "runWith": "pytest",
+    "fileName": "test_lesson.py"
+   },
+   "angle": {
+    "text": {
+     "ar": "حساس دخان: مش بيطفي الحريق، بس بيصوّت بدري. ولما تركّبه بتدوس زرار التجربة عشان تتأكد إنه بيصوّت أصلًا. اختبار ما شفتوش بيفشل = حساس من غير بطارية.",
+     "en": "A smoke detector: it does not put out the fire, but it shouts early. And when you install it you press the test button to be sure it shouts at all. A test you never saw fail is a detector with no battery."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "كتبت اختبار وطلع أخضر من أول مرة. تعمل إيه؟",
+     "en": "You wrote a test and it was green the first time. What do you do?"
+    },
+    "options": [
+     {
+      "ar": "أكمّل",
+      "en": "Move on"
+     },
+     {
+      "ar": "أكسر الكود عمدًا وأتأكد إنه بيحمرّ",
+      "en": "Break the code on purpose and make sure it goes red"
+     },
+     {
+      "ar": "أمسحه",
+      "en": "Delete it"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "كده بتتأكد إنه بيختبر اللي في دماغك.",
+     "en": "That way you know it tests what you have in mind."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "assert وpytest واختبار الحدود.",
+     "en": "assert, pytest and testing the edges."
+    },
+    "inYourProject": {
+     "ar": "دوال التليفون والسعر والـ slug في aqar-api أول مرشحين: صغيرة وأخطاءها غالية.",
+     "en": "The phone, price and slug functions in aqar-api are the first candidates: small, with expensive mistakes."
+    },
+    "next": {
+     "ar": "اختبار واحد لعشر حالات.",
+     "en": "One test for ten cases."
+    }
+   },
+   "packages": [
+    "pytest"
+   ],
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-17-2",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "parametrize وfixtures",
+    "en": "parametrize and fixtures"
+   },
+   "goal": {
+    "ar": "6 حالات في اختبار واحد، وتجهيز مش بيتكرر.",
+    "en": "6 cases in one test, and setup that does not repeat."
+   },
+   "explain": {
+    "ar": "لو كتبت نفس الاختبار 6 مرات برقم مختلف، استخدم `@pytest.mark.parametrize`: جدول مدخلات ونواتج، وكل سطر بيتحسب اختبار لوحده.\n\nالـ **fixture** تجهيز متكرر: دالة عليها `@pytest.fixture`، وأي اختبار يكتب اسمها كمدخل ياخد ناتجها. كل اختبار بياخد **نسخة جديدة**، فمحدش يوسّخ على التاني. واللي بعد `yield` تنضيف.\n\nوالأخطاء المتوقعة: `with pytest.raises(ValueError):`",
+    "en": "If you would write the same test 6 times with a different number, use `@pytest.mark.parametrize`: a table of inputs and results, where each row counts as a test of its own.\n\nA **fixture** is repeated setup: a function with `@pytest.fixture` on it, and any test that writes its name as a parameter gets its result. Each test gets a **fresh copy**, so nobody makes a mess for the next one. What comes after `yield` is cleanup.\n\nAnd for expected errors: `with pytest.raises(ValueError):`"
+   },
+   "compare": {
+    "swift": "@Test(arguments: [(3, 0), (20, 10)])\nfunc fee(ads: Int, expected: Int) { }",
+    "python": "@pytest.mark.parametrize(\"ads, fee\", [\n    (3, 0),\n    (20, 10),\n])\ndef test_fee(ads, fee): ..."
+   },
+   "demo": {
+    "code": "import pytest\n\ndef badge(price, days_old):\n    if days_old <= 3:\n        return \"new\"\n    return \"hot\" if price < 300 else None\n\n@pytest.mark.parametrize(\"price, days, expected\", [\n    (500, 1, \"new\"),\n    (250, 10, \"hot\"),\n    (300, 10, None),\n])\ndef test_badge(price, days, expected):\n    assert badge(price, days) == expected\n\n@pytest.fixture\ndef office():\n    print(\"  setup\")\n    yield {\"name\": \"Almadar\", \"ads\": []}\n    print(\"  cleanup\")\n\ndef test_add(office):\n    office[\"ads\"].append(\"Flat\")\n    assert len(office[\"ads\"]) == 1\n\ndef test_starts_empty(office):\n    assert office[\"ads\"] == []\n",
+    "language": "python",
+    "steppable": true,
+    "runWith": "pytest",
+    "fileName": "test_lesson.py"
+   },
+   "exercise": {
+    "task": {
+     "ar": "`monthly_fee` بتحسب اشتراك المكتب. اكتب:\n- اختبار **واحد** بـ `parametrize` فيه 5 حالات أو أكتر، منها الحدود (3 إعلانات، و20، و21)\n- اختبار بـ `pytest.raises` لباقة مش معروفة، وواحد لباقة `free` بـ 4 إعلانات\n\nوالأعطال المزروعة المرة دي في الحدود.",
+     "en": "`monthly_fee` works out an office's subscription. Write:\n- **one** test with `parametrize` and 5 cases or more, including the edges (3 listings, 20 and 21)\n- a test with `pytest.raises` for an unknown plan, and one for the `free` plan with 4 listings\n\nThe planted bugs are at the edges this time."
+    },
+    "starter": "def monthly_fee(plan: str, ads: int) -> float:\n    if plan == \"free\":\n        if ads > 3:\n            raise ValueError(\"free plan allows 3 listings\")\n        return 0\n    if plan == \"pro\":\n        return 10 + max(0, ads - 20) * 0.5\n    raise ValueError(f\"unknown plan: {plan}\")\n\ndef test_pro():\n    assert monthly_fee(\"pro\", 5) == 10\n",
+    "checks": "T(\"7 حالات أو أكتر\", lambda: tests().count >= 7)\nT(\"parametrize وraises\", lambda: \"parametrize\" in src and \"pytest.raises\" in src)\nT(\"كلهم خضر\", lambda: tests().passed)\ndef fee(limit=3, base=10, start=20, per=0.5, strict=True):\n    def f(plan, ads):\n        if plan == \"free\":\n            if ads > limit and strict: raise ValueError(\"limit\")\n            return 0\n        if plan == \"pro\": return base + max(0, ads - start) * per\n        if strict: raise ValueError(\"plan\")\n        return 0\n    return f\nT(\"عطل: free بيرفض 3\", lambda: not tests(monthly_fee=fee(limit=2)).passed, \"(\\\"free\\\", 3, 0)\")\nT(\"عطل: الزيادة بتبدأ متأخر\", lambda: not tests(monthly_fee=fee(start=21)).passed, \"(\\\"pro\\\", 21, 10.5)\")\nT(\"عطل: الزيادة بتبدأ بدري\", lambda: not tests(monthly_fee=fee(start=19)).passed, \"(\\\"pro\\\", 20, 10)\")\nT(\"عطل: مابيرميش أخطاء\", lambda: not tests(monthly_fee=fee(strict=False)).passed)",
+    "checkLabels": {
+     "7 حالات أو أكتر": "7 cases or more",
+     "parametrize وraises": "parametrize and raises",
+     "كلهم خضر": "All green",
+     "عطل: free بيرفض 3": "Bug: free refuses 3",
+     "عطل: الزيادة بتبدأ متأخر": "Bug: the extra charge starts late",
+     "عطل: الزيادة بتبدأ بدري": "Bug: the extra charge starts early",
+     "عطل: مابيرميش أخطاء": "Bug: it raises no errors"
+    },
+    "solution": "import pytest\n\ndef monthly_fee(plan: str, ads: int) -> float:\n    if plan == \"free\":\n        if ads > 3:\n            raise ValueError(\"free plan allows 3 listings\")\n        return 0\n    if plan == \"pro\":\n        return 10 + max(0, ads - 20) * 0.5\n    raise ValueError(f\"unknown plan: {plan}\")\n\n@pytest.mark.parametrize(\"plan, ads, expected\", [\n    (\"free\", 0, 0),\n    (\"free\", 3, 0),\n    (\"pro\", 5, 10),\n    (\"pro\", 20, 10),\n    (\"pro\", 21, 10.5),\n    (\"pro\", 30, 15),\n])\ndef test_fee(plan, ads, expected):\n    assert monthly_fee(plan, ads) == expected\n\ndef test_free_limit():\n    with pytest.raises(ValueError):\n        monthly_fee(\"free\", 4)\n\ndef test_unknown_plan():\n    with pytest.raises(ValueError):\n        monthly_fee(\"gold\", 1)\n",
+    "hints": [
+     {
+      "ar": "الجدول: `@pytest.mark.parametrize(\"plan, ads, expected\", [(\"free\", 3, 0), ...])`",
+      "en": "The table: `@pytest.mark.parametrize(\"plan, ads, expected\", [(\"free\", 3, 0), ...])`"
+     },
+     {
+      "ar": "`with pytest.raises(ValueError):` وتحتها النداء.",
+      "en": "`with pytest.raises(ValueError):` with the call under it."
+     }
+    ],
+    "runWith": "pytest",
+    "fileName": "test_lesson.py"
+   },
+   "angle": {
+    "text": {
+     "ar": "جدول مراجعة في مصنع: نفس الماكينة ونفس الخطوات، وكل سطر قطعة مختلفة. لو القطعة 4 بايظة بتعرف رقمها، مش \"حاجة في المصنع بايظة\".",
+     "en": "An inspection sheet in a factory: the same machine and the same steps, and each row is a different part. If part 4 is faulty you know its number, instead of \"something in the factory is faulty\"."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "اختبارين بيستخدموا نفس الـ fixture، والأول غيّر فيها. التاني يشوف التغيير؟",
+     "en": "Two tests use the same fixture and the first one changed it. Does the second see the change?"
+    },
+    "options": [
+     {
+      "ar": "آه",
+      "en": "Yes"
+     },
+     {
+      "ar": "لأ، كل اختبار بياخد نسخة جديدة",
+      "en": "No, each test gets a fresh copy"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الافتراضي scope=\"function\".",
+     "en": "The default is scope=\"function\"."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "parametrize وfixture وraises.",
+     "en": "parametrize, fixture and raises."
+    },
+    "inYourProject": {
+     "ar": "قواعد الباقات والصلاحيات في AqarFinder جداول جاهزة للـ parametrize.",
+     "en": "Plan and permission rules in AqarFinder are tables ready for parametrize."
+    },
+    "next": {
+     "ar": "نختبر الـ API نفسه.",
+     "en": "Next: testing the API itself."
+    }
+   },
+   "packages": [
+    "pytest"
+   ],
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-17-3",
+   "kind": "code",
+   "minutes": 12,
+   "title": {
+    "ar": "اختبار الـ API",
+    "en": "Testing the API"
+   },
+   "goal": {
+    "ar": "تختبر المسار كامل من غير ما تلمس الداتابيز الحقيقية.",
+    "en": "Test a whole route without touching the real database."
+   },
+   "explain": {
+    "ar": "`TestClient` بيبعت طلبات للتطبيق من غير سيرفر ولا شبكة. بس فيه حاجتين عايز تبدّلهم في الاختبار: الداتابيز، والدخول.\n\nهنا بيبان جمال `Depends`: `app.dependency_overrides[get_store] = lambda: fresh` بيبدّل القطعة من بره، والكود الأصلي ما اتلمسش.\n\nحط ده في fixture اسمها `client` وامسحه بعد `yield`، وإلا اختبار بكرة هيشتغل على بديل امبارح.\n\nمع PostgreSQL حقيقي: نفس الفكرة، والـ fixture تفتح معاملة وتعمل `rollback` في الآخر.",
+    "en": "`TestClient` sends requests to the app with no server and no network. But there are two things you want to replace in a test: the database, and login.\n\nHere the beauty of `Depends` shows: `app.dependency_overrides[get_store] = lambda: fresh` swaps the part from outside, and the original code is untouched.\n\nPut this in a fixture called `client` and clear it after `yield`, or tomorrow's test will run on yesterday's replacement.\n\nWith a real PostgreSQL it is the same idea: the fixture opens a transaction and does a `rollback` at the end."
+   },
+   "demo": {
+    "code": "import pytest\nfrom fastapi.testclient import TestClient\nfrom app.main import Store, app, get_store\n\nSARA = {\"name\": \"Sara\", \"phone\": \"+96555512345\"}\n\n@pytest.fixture\ndef client():\n    fresh = Store()\n    app.dependency_overrides[get_store] = lambda: fresh\n    yield TestClient(app)\n    app.dependency_overrides.clear()\n\ndef test_create(client):\n    r = client.post(\"/leads\", json=SARA)\n    assert r.status_code == 201\n    assert r.json() == {\"id\": 1}\n\ndef test_every_test_starts_clean(client):\n    assert client.post(\"/leads\", json=SARA).json() == {\"id\": 1}\n",
+    "language": "python",
+    "files": {
+     "app/main.py": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom pydantic import BaseModel, Field\n\napp = FastAPI()\n\nclass Store:                      # PostgreSQL in production\n    def __init__(self):\n        self.leads: list[dict] = []\n\nstore = Store()\n\ndef get_store() -> Store:\n    return store\n\ndef current_user() -> str:        # the real login lives here\n    raise HTTPException(401, \"Log in first\")\n\nDB = Annotated[Store, Depends(get_store)]\n\nclass LeadIn(BaseModel):\n    name: str = Field(min_length=2)\n    phone: str = Field(pattern=r\"^\\+965\\d{8}$\")\n\n@app.post(\"/leads\", status_code=201)\ndef create_lead(data: LeadIn, db: DB):\n    if any(lead[\"phone\"] == data.phone for lead in db.leads):\n        raise HTTPException(409, \"Already registered\")\n    db.leads.append(data.model_dump())\n    return {\"id\": len(db.leads)}\n\n@app.get(\"/leads\")\ndef list_leads(db: DB, user: Annotated[str, Depends(current_user)]):\n    return db.leads\n"
+    },
+    "steppable": true,
+    "runWith": "pytest",
+    "fileName": "test_lesson.py"
+   },
+   "exercise": {
+    "task": {
+     "ar": "الـ fixture جاهزة. اكتب 4 اختبارات أو أكتر تمسك الأعطال دي في `app/main.py`:\n- نفس التليفون اتقبل مرتين (المفروض 409)\n- تليفون غلط اتقبل (المفروض 422)\n- أي حد بيقرا `GET /leads` من غير دخول (المفروض 401)\n- المستخدم اللي داخل مش شايف الطلبات. ادخل بـ `app.dependency_overrides[current_user] = lambda: \"almadar\"`",
+     "en": "The fixture is ready. Write 4 tests or more that catch these bugs in `app/main.py`:\n- the same phone was accepted twice (should be 409)\n- a bad phone was accepted (should be 422)\n- anyone can read `GET /leads` without signing in (should be 401)\n- the signed-in user does not see the requests. Sign in with `app.dependency_overrides[current_user] = lambda: \"almadar\"`"
+    },
+    "starter": "import pytest\nfrom fastapi.testclient import TestClient\nfrom app.main import Store, app, current_user, get_store\n\nSARA = {\"name\": \"Sara\", \"phone\": \"+96555512345\"}\n\n@pytest.fixture\ndef client():\n    fresh = Store()\n    app.dependency_overrides[get_store] = lambda: fresh\n    yield TestClient(app)\n    app.dependency_overrides.clear()\n\ndef test_create(client):\n    assert client.post(\"/leads\", json=SARA).status_code == 201\n",
+    "files": {
+     "app/main.py": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom pydantic import BaseModel, Field\n\napp = FastAPI()\n\nclass Store:                      # PostgreSQL in production\n    def __init__(self):\n        self.leads: list[dict] = []\n\nstore = Store()\n\ndef get_store() -> Store:\n    return store\n\ndef current_user() -> str:        # the real login lives here\n    raise HTTPException(401, \"Log in first\")\n\nDB = Annotated[Store, Depends(get_store)]\n\nclass LeadIn(BaseModel):\n    name: str = Field(min_length=2)\n    phone: str = Field(pattern=r\"^\\+965\\d{8}$\")\n\n@app.post(\"/leads\", status_code=201)\ndef create_lead(data: LeadIn, db: DB):\n    if any(lead[\"phone\"] == data.phone for lead in db.leads):\n        raise HTTPException(409, \"Already registered\")\n    db.leads.append(data.model_dump())\n    return {\"id\": len(db.leads)}\n\n@app.get(\"/leads\")\ndef list_leads(db: DB, user: Annotated[str, Depends(current_user)]):\n    return db.leads\n"
+    },
+    "checks": "F = \"app/main.py\"\nT(\"5 اختبارات أو أكتر\", lambda: tests().count >= 5)\nT(\"كلهم خضر\", lambda: tests().passed)\nT(\"عطل: التكرار مسموح\", lambda: mutant(F, 'raise HTTPException(409, \"Already registered\")', \"pass\") == 1)\nT(\"عطل: التليفون من غير فحص\", lambda: mutant(F, 'phone: str = Field(pattern=r\"^\\\\+965\\\\d{8}$\")', \"phone: str\") == 1)\nT(\"عطل: القايمة من غير دخول\", lambda: mutant(F, 'raise HTTPException(401, \"Log in first\")', 'return \"guest\"') == 1, \"client.get(\\\"/leads\\\").status_code == 401\")\nT(\"عطل: القايمة فاضية دايمًا\", lambda: mutant(F, \"    return db.leads\", \"    return []\") == 1, \"ابعت طلب، وادخل بالـ override، واتأكد إنه رجع\")",
+    "checkLabels": {
+     "5 اختبارات أو أكتر": "5 tests or more",
+     "كلهم خضر": "All green",
+     "عطل: التكرار مسموح": "Bug: repeats are allowed",
+     "عطل: التليفون من غير فحص": "Bug: the phone is not checked",
+     "عطل: القايمة من غير دخول": "Bug: the list needs no login",
+     "عطل: القايمة فاضية دايمًا": "Bug: the list is always empty",
+     "ابعت طلب، وادخل بالـ override، واتأكد إنه رجع": "Send a request, sign in with the override, and check that it came back"
+    },
+    "solution": "import pytest\nfrom fastapi.testclient import TestClient\nfrom app.main import Store, app, current_user, get_store\n\nSARA = {\"name\": \"Sara\", \"phone\": \"+96555512345\"}\n\n@pytest.fixture\ndef client():\n    fresh = Store()\n    app.dependency_overrides[get_store] = lambda: fresh\n    yield TestClient(app)\n    app.dependency_overrides.clear()\n\ndef test_create(client):\n    assert client.post(\"/leads\", json=SARA).status_code == 201\n\ndef test_duplicate_phone(client):\n    client.post(\"/leads\", json=SARA)\n    assert client.post(\"/leads\", json=SARA).status_code == 409\n\ndef test_bad_phone(client):\n    r = client.post(\"/leads\", json={\"name\": \"Sara\", \"phone\": \"123\"})\n    assert r.status_code == 422\n\ndef test_list_needs_login(client):\n    assert client.get(\"/leads\").status_code == 401\n\ndef test_list_after_login(client):\n    client.post(\"/leads\", json=SARA)\n    app.dependency_overrides[current_user] = lambda: \"almadar\"\n    assert client.get(\"/leads\").json() == [SARA]\n",
+    "hints": [
+     {
+      "ar": "كل اختبار بياخد `client` كمدخل، ومايعتمدش على اللي قبله.",
+      "en": "Every test takes `client` as a parameter and does not depend on the one before it."
+     },
+     {
+      "ar": "التكرار: ابعت نفس الطلب مرتين جوه **نفس** الاختبار.",
+      "en": "The repeat: send the same request twice inside **the same** test."
+     }
+    ],
+    "runWith": "pytest",
+    "fileName": "test_lesson.py"
+   },
+   "angle": {
+    "text": {
+     "ar": "بروفة مسرح: نفس الممثلين ونفس النص، بس الفلوس فلوس مزيفة والباب ديكور. `dependency_overrides` هو عامل الديكور: يبدّل الخزنة الحقيقية بواحدة كرتون، والممثل ما ياخدش باله.",
+     "en": "A theatre rehearsal: the same actors and the same script, but the money is fake and the door is scenery. `dependency_overrides` is the stage hand: he swaps the real safe for a cardboard one, and the actor does not notice."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "نسيت `dependency_overrides.clear()`. إيه اللي ممكن يحصل؟",
+     "en": "You forgot `dependency_overrides.clear()`. What can happen?"
+    },
+    "options": [
+     {
+      "ar": "ولا حاجة",
+      "en": "Nothing"
+     },
+     {
+      "ar": "اختبار تاني يشتغل بمستخدم أو داتابيز مش بتاعته",
+      "en": "Another test runs with a user or a database that is not its own"
+     },
+     {
+      "ar": "pytest يرفض",
+      "en": "pytest refuses"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "عشان كده بتتحط بعد yield.",
+     "en": "That is why it goes after yield."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "TestClient وoverrides وfixture للعزل.",
+     "en": "TestClient, overrides, and a fixture for isolation."
+    },
+    "inYourProject": {
+     "ar": "كل endpoint في aqar-api ياخد 3 اختبارات على الأقل: تمام، ومدخل غلط، ومش مسموح.",
+     "en": "Every endpoint in aqar-api gets at least 3 tests: fine, wrong input, and not allowed."
+    },
+    "next": {
+     "ar": "الحاجات اللي بره: واتساب والوقت.",
+     "en": "Things outside: WhatsApp and time."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic",
+    "pytest"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-17-4",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "Mock والوقت",
+    "en": "Mock and time"
+   },
+   "goal": {
+    "ar": "تختبر إرسال واتساب من غير ما تبعت ولا تستنى.",
+    "en": "Test sending a WhatsApp without sending anything or waiting."
+   },
+   "explain": {
+    "ar": "اختبار بيبعت واتساب حقيقي أو بيستنى 7 ثواني محدش هيشغّله. الحل **بديل** بيسجّل اللي حصله:\n\n- `Mock()` أي نداء عليه بينجح ويتسجل\n- `Mock(side_effect=[ConnectionError, None])` أول مرة يقع، والتانية ينجح\n- `send.assert_called_once_with(...)` و`send.call_count`\n- `patch(\"app.notify.time.sleep\")` بيبدّل النوم جوه الوحدة دي\n\nبدّل اللي على **الحدود** بس: الشبكة والوقت والفلوس. لو بدّلت كل حاجة، هتختبر البدايل مش الكود.",
+    "en": "Nobody will run a test that sends a real WhatsApp or waits 7 seconds. The answer is a **stand-in** that records what happened to it:\n\n- `Mock()`: any call on it succeeds and is recorded\n- `Mock(side_effect=[ConnectionError, None])`: it fails the first time and succeeds the second\n- `send.assert_called_once_with(...)` and `send.call_count`\n- `patch(\"app.notify.time.sleep\")` replaces sleep inside that module\n\nReplace only what is at the **edges**: network, time and money. If you replace everything, you are testing the stand-ins and not the code."
+   },
+   "compare": {
+    "swift": "struct FakeSender: Sender {\n  var sent: [String] = []\n}",
+    "python": "send = Mock(side_effect=[ConnectionError, None])\nassert notify_office(lead, send)"
+   },
+   "demo": {
+    "code": "from unittest.mock import Mock, patch\nfrom app.notify import notify_office\n\nLEAD = {\"name\": \"Sara\", \"office_phone\": \"+96511\", \"phone\": \"+96555512345\"}\n\ndef test_retry_then_success():\n    send = Mock(side_effect=[ConnectionError, None])\n    with patch(\"app.notify.time.sleep\") as nap:\n        assert notify_office(LEAD, send) is True\n    assert send.call_count == 2\n    nap.assert_called_once_with(1)\n",
+    "language": "python",
+    "files": {
+     "app/notify.py": "import time\n\ndef notify_office(lead, send, attempts=3):\n    for n in range(attempts):\n        try:\n            send(lead[\"office_phone\"], f\"New lead from {lead['name']}\")\n            return True\n        except ConnectionError:\n            time.sleep(2 ** n)\n    return False\n"
+    },
+    "steppable": true,
+    "runWith": "pytest",
+    "fileName": "test_lesson.py"
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب اختبارات لـ `notify_office` تمسك الأعطال دي:\n- الرسالة راحت لتليفون **العميل** بدل المكتب\n- بيحاول مرتين بس بدل 3\n- لما كله يفشل بيرجّع `True`\n- الاستراحة ثابتة بدل 1 ثم 2 ثم 4\n\nومتستناش بجد: `patch` النوم.",
+     "en": "Write tests for `notify_office` that catch these bugs:\n- the message went to the **customer's** phone instead of the office's\n- it tries only twice instead of 3 times\n- when everything fails it returns `True`\n- the rest is fixed instead of 1, then 2, then 4\n\nAnd do not really wait: `patch` the sleep."
+    },
+    "starter": "from unittest.mock import Mock, patch\nfrom app.notify import notify_office\n\nLEAD = {\"name\": \"Sara\", \"office_phone\": \"+96511\", \"phone\": \"+96555512345\"}\n\ndef test_success():\n    send = Mock()\n    assert notify_office(LEAD, send) is True\n",
+    "files": {
+     "app/notify.py": "import time\n\ndef notify_office(lead, send, attempts=3):\n    for n in range(attempts):\n        try:\n            send(lead[\"office_phone\"], f\"New lead from {lead['name']}\")\n            return True\n        except ConnectionError:\n            time.sleep(2 ** n)\n    return False\n"
+    },
+    "checks": "import time\ndef waited(): start = time.monotonic(); tests(); return time.monotonic() - start\nF = \"app/notify.py\"\nT(\"كلهم خضر\", lambda: tests().passed)\nT(\"من غير نوم حقيقي\", lambda: waited() < 0.5, \"with patch(\\\"app.notify.time.sleep\\\")\")\nT(\"عطل: تليفون العميل\", lambda: mutant(F, 'lead[\"office_phone\"]', 'lead[\"phone\"]') == 1, \"send.assert_called_once_with(\\\"+96511\\\", \\\"New lead from Sara\\\")\")\nT(\"عطل: محاولتين بس\", lambda: mutant(F, \"attempts=3\", \"attempts=2\") == 1, \"send.call_count == 3\")\nT(\"عطل: بيكدب ويقول نجحت\", lambda: mutant(F, \"return False\", \"return True\") == 1)\nT(\"عطل: استراحة ثابتة\", lambda: mutant(F, \"2 ** n\", \"1\") == 1, \"[c.args[0] for c in nap.call_args_list] == [1, 2, 4]\")",
+    "checkLabels": {
+     "كلهم خضر": "All green",
+     "من غير نوم حقيقي": "No real sleeping",
+     "عطل: تليفون العميل": "Bug: the customer's phone",
+     "عطل: محاولتين بس": "Bug: only two tries",
+     "عطل: بيكدب ويقول نجحت": "Bug: it lies and says it worked",
+     "عطل: استراحة ثابتة": "Bug: a fixed rest"
+    },
+    "solution": "from unittest.mock import Mock, patch\nfrom app.notify import notify_office\n\nLEAD = {\"name\": \"Sara\", \"office_phone\": \"+96511\", \"phone\": \"+96555512345\"}\n\ndef test_success():\n    send = Mock()\n    assert notify_office(LEAD, send) is True\n    send.assert_called_once_with(\"+96511\", \"New lead from Sara\")\n\ndef test_gives_up_after_three():\n    send = Mock(side_effect=ConnectionError)\n    with patch(\"app.notify.time.sleep\") as nap:\n        assert notify_office(LEAD, send) is False\n    assert send.call_count == 3\n    assert [c.args[0] for c in nap.call_args_list] == [1, 2, 4]\n",
+    "hints": [
+     {
+      "ar": "دايمًا يفشل: `Mock(side_effect=ConnectionError)`",
+      "en": "Always failing: `Mock(side_effect=ConnectionError)`"
+     },
+     {
+      "ar": "أوقات النوم: `[c.args[0] for c in nap.call_args_list]`",
+      "en": "The sleep times: `[c.args[0] for c in nap.call_args_list]`"
+     }
+    ],
+    "runWith": "pytest",
+    "fileName": "test_lesson.py"
+   },
+   "angle": {
+    "text": {
+     "ar": "دوبلير في فيلم أكشن: البطل ما بيقفزش من العمارة بجد. الدوبلير بياخد مكانه في اللقطة الخطيرة بس، وباقي الفيلم البطل نفسه. لو كل المشاهد دوبلير، إنت مش بتصوّر البطل.",
+     "en": "A stunt double in an action film: the hero does not really jump off the building. The double takes his place in the dangerous shot only, and the rest of the film is the hero himself. If every scene is the double, you are not filming the hero."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "بدّلت دالة `commission` نفسها بـ Mock في اختبار `commission`. النتيجة؟",
+     "en": "You replaced the function `commission` itself with a Mock in the test of `commission`. The result?"
+    },
+    "options": [
+     {
+      "ar": "اختبار أسرع",
+      "en": "A faster test"
+     },
+     {
+      "ar": "اختبار مش بيختبر حاجة",
+      "en": "A test that tests nothing"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "بتتأكد إن البديل بيرجّع اللي إنت قلتله يرجّعه.",
+     "en": "You are checking that the stand-in returns what you told it to return."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "Mock وside_effect وpatch.",
+     "en": "Mock, side_effect and patch."
+    },
+    "inYourProject": {
+     "ar": "إرسال واتساب والدفع في AqarFinder يتختبروا من غير ما قرش أو رسالة تخرج.",
+     "en": "Sending WhatsApps and taking payments in AqarFinder can be tested without a fils or a message leaving."
+    },
+    "next": {
+     "ar": "مشروع: صياد الأعطال.",
+     "en": "Project: the bug hunter."
+    }
+   },
+   "packages": [
+    "pytest"
+   ],
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-17-5",
+   "kind": "code",
+   "minutes": 18,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: صياد الأعطال",
+    "en": "Project: the bug hunter"
+   },
+   "goal": {
+    "ar": "طقم اختبارات بيمسك 6 أعطال مزروعة.",
+    "en": "A test suite that catches 6 planted bugs."
+   },
+   "explain": {
+    "ar": "ده أقرب شكل للشغل الحقيقي: خدمة شغالة، وإنت مسؤول عن شبكتها. اقرا `app/main.py` كويس، واسأل عند كل سطر: \"لو السطر ده اتغير، أنهي اختبار هيصوّت؟\".\n\nالفكرة دي اسمها **mutation testing**. نسبة التغطية (coverage) بتقولك السطر **اتنفّذ**، ومش بتقولك حد **اتأكد** من ناتجه. الأعطال المزروعة بتقولك الحقيقة.",
+    "en": "This is the closest thing to real work: a running service, and you are responsible for its net. Read `app/main.py` carefully and ask at every line: \"if this line changed, which test would shout?\".\n\nThis idea is called **mutation testing**. The coverage percentage tells you a line was **run**, but not that anyone **checked** its result. Planted bugs tell you the truth."
+   },
+   "demo": {
+    "code": "import pytest\nfrom fastapi.testclient import TestClient\nfrom app.main import app, fresh_ads, get_ads\n\n@pytest.fixture\ndef client():\n    ads = fresh_ads()\n    app.dependency_overrides[get_ads] = lambda: ads\n    yield TestClient(app)\n    app.dependency_overrides.clear()\n\ndef test_search_hides_hidden(client):\n    ids = [a[\"id\"] for a in client.get(\"/listings\").json()]\n    assert ids == [1, 2, 3]\n",
+    "language": "python",
+    "files": {
+     "app/main.py": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, Header, HTTPException, Query\n\napp = FastAPI()\n\ndef fresh_ads():\n    return {\n        1: {\"id\": 1, \"office\": 1, \"title\": \"Flat\", \"price\": 350, \"status\": \"active\"},\n        2: {\"id\": 2, \"office\": 1, \"title\": \"Shop\", \"price\": 900, \"status\": \"active\"},\n        3: {\"id\": 3, \"office\": 2, \"title\": \"Studio\", \"price\": 220, \"status\": \"active\"},\n        4: {\"id\": 4, \"office\": 2, \"title\": \"Villa\", \"price\": 1500, \"status\": \"hidden\"},\n    }\n\nADS = fresh_ads()\n\ndef get_ads() -> dict:\n    return ADS\n\nAds = Annotated[dict, Depends(get_ads)]\nOffice = Annotated[int, Header(alias=\"X-Office\")]\n\n@app.get(\"/listings\")\ndef search(ads: Ads, max_price: int | None = None, limit: Annotated[int, Query(ge=1, le=50)] = 20):\n    found = [a for a in ads.values() if a[\"status\"] == \"active\"]\n    if max_price is not None:\n        found = [a for a in found if a[\"price\"] <= max_price]\n    return found[:limit]\n\n@app.post(\"/listings/{listing_id}/rent\")\ndef rent(listing_id: int, ads: Ads, office: Office):\n    ad = ads.get(listing_id)\n    if ad is None or ad[\"office\"] != office:\n        raise HTTPException(404, \"Listing not found\")\n    if ad[\"status\"] == \"rented\":\n        raise HTTPException(409, \"Already rented\")\n    ad[\"status\"] = \"rented\"\n    return ad\n"
+    },
+    "steppable": true,
+    "runWith": "pytest",
+    "fileName": "test_lesson.py"
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب 6 اختبارات أو أكتر على `app/main.py`، وكلهم خضر على النسخة السليمة. هزرع 6 أعطال من غير ما أقولك فين بالظبط:\n- 3 في البحث (الحالة، والسعر، والعدد)\n- 3 في التأجير (المكتب، والتكرار، والحفظ)",
+     "en": "Write 6 tests or more for `app/main.py`, all green on the healthy version. I will plant 6 bugs without telling you exactly where:\n- 3 in the search (status, price and count)\n- 3 in renting (the office, repeating, and saving)"
+    },
+    "starter": "import pytest\nfrom fastapi.testclient import TestClient\nfrom app.main import app, fresh_ads, get_ads\n\n@pytest.fixture\ndef client():\n    ads = fresh_ads()\n    app.dependency_overrides[get_ads] = lambda: ads\n    yield TestClient(app)\n    app.dependency_overrides.clear()\n\ndef test_search(client):\n    assert client.get(\"/listings\").status_code == 200\n",
+    "files": {
+     "app/main.py": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, Header, HTTPException, Query\n\napp = FastAPI()\n\ndef fresh_ads():\n    return {\n        1: {\"id\": 1, \"office\": 1, \"title\": \"Flat\", \"price\": 350, \"status\": \"active\"},\n        2: {\"id\": 2, \"office\": 1, \"title\": \"Shop\", \"price\": 900, \"status\": \"active\"},\n        3: {\"id\": 3, \"office\": 2, \"title\": \"Studio\", \"price\": 220, \"status\": \"active\"},\n        4: {\"id\": 4, \"office\": 2, \"title\": \"Villa\", \"price\": 1500, \"status\": \"hidden\"},\n    }\n\nADS = fresh_ads()\n\ndef get_ads() -> dict:\n    return ADS\n\nAds = Annotated[dict, Depends(get_ads)]\nOffice = Annotated[int, Header(alias=\"X-Office\")]\n\n@app.get(\"/listings\")\ndef search(ads: Ads, max_price: int | None = None, limit: Annotated[int, Query(ge=1, le=50)] = 20):\n    found = [a for a in ads.values() if a[\"status\"] == \"active\"]\n    if max_price is not None:\n        found = [a for a in found if a[\"price\"] <= max_price]\n    return found[:limit]\n\n@app.post(\"/listings/{listing_id}/rent\")\ndef rent(listing_id: int, ads: Ads, office: Office):\n    ad = ads.get(listing_id)\n    if ad is None or ad[\"office\"] != office:\n        raise HTTPException(404, \"Listing not found\")\n    if ad[\"status\"] == \"rented\":\n        raise HTTPException(409, \"Already rented\")\n    ad[\"status\"] = \"rented\"\n    return ad\n"
+    },
+    "checks": "F = \"app/main.py\"\nT(\"6 اختبارات أو أكتر\", lambda: tests().count >= 6)\nT(\"كلهم خضر\", lambda: tests().passed)\nT(\"بحث 1: المخفي ظهر\", lambda: mutant(F, 'if a[\"status\"] == \"active\"]', \"]\") == 1)\nT(\"بحث 2: السعر المساوي للحد اختفى\", lambda: mutant(F, '<= max_price', \"< max_price\") == 1, \"max_price=350 لازم يرجّع إعلان 350\")\nT(\"بحث 3: limit مالوش لازمة\", lambda: mutant(F, \"found[:limit]\", \"found\") == 1)\nT(\"تأجير 1: مكتب بيأجّر إعلان غيره\", lambda: mutant(F, 'ad is None or ad[\"office\"] != office', \"ad is None\") == 1)\nT(\"تأجير 2: نفس الإعلان مرتين\", lambda: mutant(F, 'raise HTTPException(409, \"Already rented\")', \"pass\") == 1)\nT(\"تأجير 3: الحالة ما اتحفظتش\", lambda: mutant(F, '    ad[\"status\"] = \"rented\"\\n    return ad', '    return {**ad, \"status\": \"rented\"}') == 1, \"بعد التأجير شوف البحث: لسه ظاهر؟\")",
+    "checkLabels": {
+     "6 اختبارات أو أكتر": "6 tests or more",
+     "كلهم خضر": "All green",
+     "بحث 1: المخفي ظهر": "Search 1: a hidden one showed up",
+     "بحث 2: السعر المساوي للحد اختفى": "Search 2: the price equal to the limit disappeared",
+     "max_price=350 لازم يرجّع إعلان 350": "max_price=350 must return the 350 listing",
+     "بحث 3: limit مالوش لازمة": "Search 3: limit has no effect",
+     "تأجير 1: مكتب بيأجّر إعلان غيره": "Renting 1: an office rents out someone else's listing",
+     "تأجير 2: نفس الإعلان مرتين": "Renting 2: the same listing twice",
+     "تأجير 3: الحالة ما اتحفظتش": "Renting 3: the status was not saved",
+     "بعد التأجير شوف البحث: لسه ظاهر؟": "After renting, look at the search: does it still show?"
+    },
+    "solution": "import pytest\nfrom fastapi.testclient import TestClient\nfrom app.main import app, fresh_ads, get_ads\n\n@pytest.fixture\ndef client():\n    ads = fresh_ads()\n    app.dependency_overrides[get_ads] = lambda: ads\n    yield TestClient(app)\n    app.dependency_overrides.clear()\n\ndef ids(response):\n    return [a[\"id\"] for a in response.json()]\n\ndef test_search_shows_active_only(client):\n    assert ids(client.get(\"/listings\")) == [1, 2, 3]\n\ndef test_max_price_includes_the_limit(client):\n    assert ids(client.get(\"/listings?max_price=350\")) == [1, 3]\n\ndef test_limit(client):\n    assert len(client.get(\"/listings?limit=2\").json()) == 2\n\ndef test_rent(client):\n    r = client.post(\"/listings/1/rent\", headers={\"X-Office\": \"1\"})\n    assert r.status_code == 200\n    assert ids(client.get(\"/listings\")) == [2, 3]\n\ndef test_rent_twice(client):\n    client.post(\"/listings/1/rent\", headers={\"X-Office\": \"1\"})\n    r = client.post(\"/listings/1/rent\", headers={\"X-Office\": \"1\"})\n    assert r.status_code == 409\n\ndef test_rent_other_office(client):\n    r = client.post(\"/listings/3/rent\", headers={\"X-Office\": \"1\"})\n    assert r.status_code == 404\n",
+    "hints": [
+     {
+      "ar": "اختبر **الأثر** مش الرد بس: أجّر، وبعدين ابحث واتأكد إنه اختفى.",
+      "en": "Test the **effect** and not only the response: rent it, then search and check that it is gone."
+     },
+     {
+      "ar": "على الحدود: `max_price=350` وعندك إعلان بـ 350.",
+      "en": "At the edge: `max_price=350` when you have a listing at 350."
+     }
+    ],
+    "runWith": "pytest",
+    "fileName": "test_lesson.py"
+   },
+   "angle": {
+    "text": {
+     "ar": "لعبة \"دوّر على الفرق\": أنا هغيّر حاجة صغيرة في الصورة وإنت مغمض. لو كنت حافظ كل ركن فيها (اختبار لكل قاعدة)، هتلاقيها في ثانية.",
+     "en": "A \"spot the difference\" game: I change something small in the picture while your eyes are closed. If you know every corner of it (a test for each rule), you find it in a second."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "التغطية 100% والاختبارات مفيهاش assert. القيمة؟",
+     "en": "Coverage is 100% and the tests have no assert. What is it worth?"
+    },
+    "options": [
+     {
+      "ar": "ممتازة",
+      "en": "Excellent"
+     },
+     {
+      "ar": "بتقول بس إن الكود ما وقعش",
+      "en": "It only says that the code did not crash"
+     },
+     {
+      "ar": "كافية للنشر",
+      "en": "Enough to ship"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "اتنفذ مش معناها اتأكدنا منه.",
+     "en": "Run does not mean checked."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "اختبار الأثر، والأعطال المزروعة، وحدود الـ coverage.",
+     "en": "Testing the effect, planted bugs, and the limits of coverage."
+    },
+    "inYourProject": {
+     "ar": "قبل أي تعديل كبير في AqarFinder، اكتب اختبارات للي شغال دلوقتي الأول.",
+     "en": "Before any big change in AqarFinder, first write tests for what works now."
+    },
+    "next": {
+     "ar": "اختبار الشبكة.",
+     "en": "The net test."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pytest"
+   ],
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-17-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "اختبارات بتكدب",
+    "en": "Tests that lie"
+   },
+   "task": {
+    "ar": "الاختبارات دي خضرا على طول حتى لو الكود اتكسر. صلّحها بحيث تفضل خضرا على السليم وتمسك 3 أعطال. متلمسش `app/main.py`، وسيب نفس أسماء الدوال التلاتة.",
+    "en": "These tests stay green even when the code is broken. Fix them so they stay green on the healthy code and catch 3 bugs. Do not touch `app/main.py`, and keep the same three function names."
+   },
+   "starter": "import pytest\nfrom fastapi.testclient import TestClient\nfrom app.main import app, fresh_ads, get_ads\n\n@pytest.fixture\ndef client():\n    ads = fresh_ads()\n    app.dependency_overrides[get_ads] = lambda: ads\n    yield TestClient(app)\n    app.dependency_overrides.clear()\n\ndef test_hidden_not_listed(client):\n    assert client.get(\"/listings\")\n\ndef test_other_office(client):\n    r = client.post(\"/listings/3/rent\", headers={\"X-Office\": \"1\"})\n    assert r.status_code == 200 or 404\n\ndef test_rent_twice(client):\n    try:\n        client.post(\"/listings/1/rent\", headers={\"X-Office\": \"1\"})\n        r = client.post(\"/listings/1/rent\", headers={\"X-Office\": \"1\"})\n        assert r.status_code == 409\n    except Exception:\n        pass\n",
+   "files": {
+    "app/main.py": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, Header, HTTPException, Query\n\napp = FastAPI()\n\ndef fresh_ads():\n    return {\n        1: {\"id\": 1, \"office\": 1, \"title\": \"Flat\", \"price\": 350, \"status\": \"active\"},\n        2: {\"id\": 2, \"office\": 1, \"title\": \"Shop\", \"price\": 900, \"status\": \"active\"},\n        3: {\"id\": 3, \"office\": 2, \"title\": \"Studio\", \"price\": 220, \"status\": \"active\"},\n        4: {\"id\": 4, \"office\": 2, \"title\": \"Villa\", \"price\": 1500, \"status\": \"hidden\"},\n    }\n\nADS = fresh_ads()\n\ndef get_ads() -> dict:\n    return ADS\n\nAds = Annotated[dict, Depends(get_ads)]\nOffice = Annotated[int, Header(alias=\"X-Office\")]\n\n@app.get(\"/listings\")\ndef search(ads: Ads, max_price: int | None = None, limit: Annotated[int, Query(ge=1, le=50)] = 20):\n    found = [a for a in ads.values() if a[\"status\"] == \"active\"]\n    if max_price is not None:\n        found = [a for a in found if a[\"price\"] <= max_price]\n    return found[:limit]\n\n@app.post(\"/listings/{listing_id}/rent\")\ndef rent(listing_id: int, ads: Ads, office: Office):\n    ad = ads.get(listing_id)\n    if ad is None or ad[\"office\"] != office:\n        raise HTTPException(404, \"Listing not found\")\n    if ad[\"status\"] == \"rented\":\n        raise HTTPException(409, \"Already rented\")\n    ad[\"status\"] = \"rented\"\n    return ad\n"
+   },
+   "checks": "F = \"app/main.py\"\nT(\"التلات أسماء موجودين\", lambda: {\"test_hidden_not_listed\", \"test_other_office\", \"test_rent_twice\"} <= tests().names)\nT(\"خضر على السليم\", lambda: tests().passed)\nT(\"عطل المخفي\", lambda: mutant(F, 'if a[\"status\"] == \"active\"]', \"]\") == 1)\nT(\"عطل المكتب التاني\", lambda: mutant(F, 'ad is None or ad[\"office\"] != office', \"ad is None\") == 1)\nT(\"عطل التأجير مرتين\", lambda: mutant(F, 'raise HTTPException(409, \"Already rented\")', \"pass\") == 1)",
+   "checkLabels": {
+    "التلات أسماء موجودين": "The three names are there",
+    "خضر على السليم": "Green on the healthy code",
+    "عطل المخفي": "The hidden listing bug",
+    "عطل المكتب التاني": "The other office bug",
+    "عطل التأجير مرتين": "The renting twice bug"
+   },
+   "solution": "import pytest\nfrom fastapi.testclient import TestClient\nfrom app.main import app, fresh_ads, get_ads\n\n@pytest.fixture\ndef client():\n    ads = fresh_ads()\n    app.dependency_overrides[get_ads] = lambda: ads\n    yield TestClient(app)\n    app.dependency_overrides.clear()\n\ndef test_hidden_not_listed(client):\n    assert 4 not in [a[\"id\"] for a in client.get(\"/listings\").json()]\n\ndef test_other_office(client):\n    r = client.post(\"/listings/3/rent\", headers={\"X-Office\": \"1\"})\n    assert r.status_code == 404\n\ndef test_rent_twice(client):\n    client.post(\"/listings/1/rent\", headers={\"X-Office\": \"1\"})\n    r = client.post(\"/listings/1/rent\", headers={\"X-Office\": \"1\"})\n    assert r.status_code == 409\n",
+   "runWith": "pytest",
+   "fileName": "test_lesson.py",
+   "packages": [
+    "fastapi[standard]",
+    "pytest"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-17-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "اختبر الصفحات",
+    "en": "Test the pages"
+   },
+   "task": {
+    "ar": "`next_page(ids, after, size)` بترجّع `(items, next)`. اكتب اختبارات تمسك 4 أعطال: صفحة ناقصة، عنصر متكرر بين صفحتين، `next` موجودة في آخر صفحة، ولستة فاضية بتقع.",
+    "en": "`next_page(ids, after, size)` returns `(items, next)`. Write tests that catch 4 bugs: an incomplete page, an item repeated across two pages, a `next` on the last page, and an empty list that crashes."
+   },
+   "starter": "from app.paging import next_page\n\nIDS = [1, 2, 3, 4, 5, 6, 7]\n",
+   "files": {
+    "app/paging.py": "def next_page(ids, after=None, size=3):\n    rest = [i for i in ids if after is None or i > after]\n    items = rest[:size]\n    more = len(rest) > size\n    return items, items[-1] if more else None\n"
+   },
+   "checks": "F = \"app/paging.py\"\nT(\"3 اختبارات أو أكتر\", lambda: tests().count >= 3)\nT(\"خضر على السليم\", lambda: tests().passed)\nT(\"عطل: صفحة ناقصة\", lambda: mutant(F, \"rest[:size]\", \"rest[:size - 1]\") == 1)\nT(\"عطل: عنصر متكرر\", lambda: mutant(F, \"i > after\", \"i >= after\") == 1)\nT(\"عطل: next في آخر صفحة\", lambda: mutant(F, \"len(rest) > size\", \"len(rest) >= size\") == 1, \"جرّب عدد عناصر بيقسم على size بالظبط\")\nT(\"عطل: الفاضية بتقع\", lambda: mutant(F, \"items[-1] if more else None\", \"items[-1]\") == 1)",
+   "checkLabels": {
+    "3 اختبارات أو أكتر": "3 tests or more",
+    "خضر على السليم": "Green on the healthy code",
+    "عطل: صفحة ناقصة": "Bug: an incomplete page",
+    "عطل: عنصر متكرر": "Bug: a repeated item",
+    "عطل: next في آخر صفحة": "Bug: a next on the last page",
+    "جرّب عدد عناصر بيقسم على size بالظبط": "Try a number of items that divides exactly by size",
+    "عطل: الفاضية بتقع": "Bug: an empty list crashes"
+   },
+   "solution": "from app.paging import next_page\n\nIDS = [1, 2, 3, 4, 5, 6, 7]\n\ndef test_first_page():\n    assert next_page(IDS) == ([1, 2, 3], 3)\n\ndef test_second_page():\n    assert next_page(IDS, after=3) == ([4, 5, 6], 6)\n\ndef test_last_page():\n    assert next_page(IDS, after=6) == ([7], None)\n\ndef test_exact_fit():\n    assert next_page([1, 2, 3]) == ([1, 2, 3], None)\n\ndef test_empty():\n    assert next_page([]) == ([], None)\n",
+   "runWith": "pytest",
+   "fileName": "test_lesson.py",
+   "packages": [
+    "pytest"
+   ],
+   "verifiedOn": "cpython"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "شبكة لـ aqar-api",
+   "en": "A net for aqar-api"
+  },
+  "why": {
+   "ar": "من النهارده مفيش merge من غير اختبارات خضرا.",
+   "en": "From today, no merge without green tests."
+  },
+  "steps": [
+   {
+    "ar": "انسخ `conftest.py` اللي تحت، وشغّل PostgreSQL للاختبار في Docker (مش Neon).",
+    "en": "Copy the `conftest.py` below and run a PostgreSQL for tests in Docker (not Neon)."
+   },
+   {
+    "ar": "اكتب 3 اختبارات لكل مسار عندك: ناجح، ومدخل غلط، ومش مسموح.",
+    "en": "Write 3 tests for each route you have: success, wrong input, and not allowed."
+   },
+   {
+    "ar": "اكسر سطر في الكود عمدًا، وشغّل الاختبارات. لو فضلت خضرا، ناقصك اختبار.",
+    "en": "Break a line of code on purpose and run the tests. If they stay green, you are missing a test."
+   },
+   {
+    "ar": "شغّل التغطية وشوف أنهي ملف أضعف واحد.",
+    "en": "Run coverage and see which file is the weakest."
+   }
+  ],
+  "question": {
+   "ar": "أنهي ملف طلع أضعف تغطية؟ وليه؟",
+   "en": "Which file had the weakest coverage, and why?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "tests/conftest.py",
+     "en": "tests/conftest.py"
+    },
+    "code": "import pytest\nfrom fastapi.testclient import TestClient\nfrom sqlalchemy import create_engine\nfrom sqlalchemy.orm import Session\n\nfrom app.db import get_session\nfrom app.main import app\nfrom app.models import Base\n\nTEST_URL = \"postgresql+psycopg://postgres:test@localhost:5433/test\"\nengine = create_engine(TEST_URL)\n\n@pytest.fixture(scope=\"session\", autouse=True)\ndef tables():\n    Base.metadata.create_all(engine)\n    yield\n    Base.metadata.drop_all(engine)\n\n@pytest.fixture\ndef db():\n    with engine.connect() as conn:\n        tx = conn.begin()\n        session = Session(bind=conn, join_transaction_mode=\"create_savepoint\")\n        yield session\n        session.close()\n        tx.rollback()\n\n@pytest.fixture\ndef client(db):\n    app.dependency_overrides[get_session] = lambda: db\n    yield TestClient(app)\n    app.dependency_overrides.clear()\n",
+    "language": "py"
+   },
+   {
+    "title": {
+     "ar": "التشغيل",
+     "en": "Running it"
+    },
+    "code": "docker run -d --name test-pg -e POSTGRES_PASSWORD=test -e POSTGRES_DB=test -p 5433:5432 postgres:18\nuv add --dev pytest pytest-cov httpx\nuv run pytest --cov=app --cov-report=term-missing",
+    "language": "sh"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "pytest",
+   "url": "https://docs.pytest.org/en/stable/"
+  },
+  {
+   "title": "FastAPI: Testing",
+   "url": "https://fastapi.tiangolo.com/tutorial/testing/"
+  }
+ ]
+}

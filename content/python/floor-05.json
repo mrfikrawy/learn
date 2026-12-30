@@ -1,0 +1,1210 @@
+{
+ "n": 5,
+ "title": {
+  "ar": "عدة الشغل",
+  "en": "The toolbox"
+ },
+ "topics": {
+  "ar": "uv وGit وGitHub والأسرار",
+  "en": "uv, Git, GitHub and secrets"
+ },
+ "ships": {
+  "ar": "مستودع aqar-api جاهز للشغل",
+  "en": "An aqar-api repository ready for work"
+ },
+ "story": {
+  "ar": "الأساسات صبّت. قبل ما نبني الهيكل محتاجين ورشة محترمة: عِدّة، ودفتر بيسجّل كل حركة، وخزنة للمفاتيح. من غيرها هتضيّع يوم كامل بتدوّر على \"النسخة اللي كانت شغالة\".",
+  "en": "The foundations are poured. Before we raise the frame we need a proper workshop: tools, a ledger that records every move, and a safe for the keys. Without them you will lose a whole day looking for \"the version that worked\"."
+ },
+ "lessons": [
+  {
+   "id": "py-05-1",
+   "kind": "terminal",
+   "minutes": 9,
+   "title": {
+    "ar": "مشروع بـ uv",
+    "en": "A project with uv"
+   },
+   "goal": {
+    "ar": "تعمل مشروع بايثون نضيف ومعزول في دقيقة.",
+    "en": "Create a clean, isolated Python project in a minute."
+   },
+   "explain": {
+    "ar": "كل مشروع ليه **بيئة** لوحده (`.venv`) فيها مكتباته ونسخها. عشان مشروع يحتاج نسخة قديمة وتاني يحتاج الجديدة ومحدش يكسر حد.\n\n`uv` هي الأداة اللي بتعمل كل ده: بتنزّل بايثون، وتعمل البيئة، وتضيف المكتبات، وتقفل النسخ في `uv.lock`.\n\nقاعدة واحدة: شغّل أي حاجة بـ `uv run` وهي هتستخدم البيئة الصح لوحدها.",
+    "en": "Every project has its own **environment** (`.venv`) with its own libraries and versions. One project may need an old version and another the new one, and neither breaks the other.\n\n`uv` is the tool that does all of it: it downloads Python, creates the environment, adds libraries and locks the versions in `uv.lock`.\n\nOne rule: run everything with `uv run` and it will use the right environment by itself."
+   },
+   "compare": {
+    "swift": "// Package.swift\n// Package.resolved\nswift run",
+    "python": "# pyproject.toml\n# uv.lock\nuv run main.py"
+   },
+   "demo": {
+    "language": "python",
+    "prompt": "~ $",
+    "projectFiles": {
+     "pyproject.toml": "[project]\nname = \"aqar-api\"\nversion = \"0.1.0\"\nrequires-python = \">=3.14\"\ndependencies = [\"fastapi[standard]\"]"
+    },
+    "steps": [
+     {
+      "say": {
+       "ar": "اعمل مشروع جديد اسمه aqar-api",
+       "en": "Create a new project called aqar-api"
+      },
+      "command": "uv init aqar-api",
+      "accept": "^uv init aqar-api",
+      "output": "Initialized project `aqar-api` at `~/aqar-api`"
+     },
+     {
+      "say": {
+       "ar": "ادخل جواه",
+       "en": "Go inside it"
+      },
+      "command": "cd aqar-api",
+      "accept": "^cd (\\./)?aqar-api/?$"
+     },
+     {
+      "say": {
+       "ar": "ضيف FastAPI. لاحظ علامات التنصيص عشان الأقواس المربعة",
+       "en": "Add FastAPI. Notice the quotes, needed because of the square brackets"
+      },
+      "command": "uv add \"fastapi[standard]\"",
+      "accept": "^uv add [\"']?fastapi\\[standard\\][\"']?$",
+      "output": "Creating virtual environment at: .venv\nResolved 38 packages\nInstalled 36 packages\n + fastapi\n + pydantic\n + uvicorn"
+     },
+     {
+      "say": {
+       "ar": "شغّل الملف الجاهز",
+       "en": "Run the ready file"
+      },
+      "command": "uv run main.py",
+      "accept": "^uv run (python )?main\\.py$",
+      "output": "Hello from aqar-api!"
+     },
+     {
+      "say": {
+       "ar": "ضيف أدوات للتطوير بس (مش هتروح للسيرفر)",
+       "en": "Add tools for development only (they will not go to the server)"
+      },
+      "command": "uv add --dev pytest ruff",
+      "accept": "^uv add (--dev|--group dev) (pytest ruff|ruff pytest)$",
+      "output": "Installed 6 packages\n + pytest\n + ruff"
+     }
+    ],
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "من غير مساعدة: مشروع جديد اسمه `leads-api`، ادخله، ضيفله `httpx`، وشغّل الفاحص `ruff check .` من خلال uv.",
+     "en": "No help this time: a new project called `leads-api`, go inside it, add `httpx`, and run the checker `ruff check .` through uv."
+    },
+    "prompt": "~ $",
+    "steps": [
+     {
+      "say": {
+       "ar": "اعمل المشروع `leads-api`",
+       "en": "Create the project `leads-api`"
+      },
+      "command": "uv init leads-api",
+      "accept": "^uv init leads-api$",
+      "output": "Initialized project `leads-api`"
+     },
+     {
+      "say": {
+       "ar": "ادخل جوه الفولدر",
+       "en": "Go inside the folder"
+      },
+      "command": "cd leads-api",
+      "accept": "^cd (\\./)?leads-api/?$"
+     },
+     {
+      "say": {
+       "ar": "ضيف مكتبة `httpx`",
+       "en": "Add the library `httpx`"
+      },
+      "command": "uv add httpx",
+      "accept": "^uv add [\"']?httpx[\"']?$",
+      "output": " + httpx"
+     },
+     {
+      "say": {
+       "ar": "شغّل `ruff check .` من غير ما تنزّلها في المشروع أو بعد ما تضيفها",
+       "en": "Run `ruff check .` either without installing it in the project or after adding it"
+      },
+      "command": "uvx ruff check .",
+      "accept": "^(uvx ruff check \\.?|uv run ruff check \\.?|uv tool run ruff check \\.?)$",
+      "output": "All checks passed!",
+      "hint": {
+       "ar": "جرّب uvx ruff check .",
+       "en": "Try uvx ruff check ."
+      }
+     }
+    ],
+    "hints": [
+     {
+      "ar": "نفس الأوامر اللي فوق بأسماء مختلفة.",
+      "en": "The same commands as above with different names."
+     },
+     {
+      "ar": "آخر واحدة: `uvx ruff check .`",
+      "en": "The last one: `uvx ruff check .`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "زي SPM بالظبط: `pyproject.toml` هو Package.swift، و`uv.lock` هو Package.resolved، و`.venv` هي DerivedData: مابتترفعش على Git ولو اتمسحت بترجع بأمر واحد `uv sync`.",
+     "en": "Exactly like SPM: `pyproject.toml` is Package.swift, `uv.lock` is Package.resolved, and `.venv` is DerivedData: it never goes to Git, and if it is deleted one command brings it back, `uv sync`."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "أنهي ملف لازم يترفع على Git عشان زميلك ياخد نفس النسخ؟",
+     "en": "Which file must go to Git so a teammate gets the same versions?"
+    },
+    "options": [
+     {
+      "ar": ".venv",
+      "en": ".venv"
+     },
+     {
+      "ar": "uv.lock",
+      "en": "uv.lock"
+     },
+     {
+      "ar": "__pycache__",
+      "en": "__pycache__"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "والـ .venv يتولد منه بـ uv sync.",
+     "en": "And the .venv is created from it with uv sync."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "uv init وadd وrun وuvx.",
+     "en": "uv init, add, run and uvx."
+    },
+    "inYourProject": {
+     "ar": "aqar-api هيعيش في مستودع لوحده جنب الموقع الحالي.",
+     "en": "aqar-api will live in its own repository next to the current website."
+    },
+    "next": {
+     "ar": "دفتر اليومية: Git.",
+     "en": "The daily ledger: Git."
+    }
+   }
+  },
+  {
+   "id": "py-05-2",
+   "kind": "terminal",
+   "minutes": 8,
+   "title": {
+    "ar": "Git: كل حركة متسجلة",
+    "en": "Git: every move recorded"
+   },
+   "goal": {
+    "ar": "تحفظ لقطات من شغلك وترجعلها.",
+    "en": "Save snapshots of your work and go back to them."
+   },
+   "explain": {
+    "ar": "الـ commit لقطة كاملة من المشروع عليها رسالة. والحركة دايمًا خطوتين: `git add` تختار إيه يدخل الصورة، و`git commit` تصوّر.\n\nرسالة الـ commit بتجاوب على \"الصورة دي بتعمل إيه؟\". `Add phone normalization` أحسن من `update`.\n\nكوميت صغير لكل فكرة. لو حاجة اتكسرت هتعرف أنهي كوميت كسرها.",
+    "en": "A commit is a full snapshot of the project with a message on it. It is always two steps: `git add` picks what goes in the picture, and `git commit` takes the picture.\n\nA commit message answers \"what does this picture do?\". `Add phone normalization` beats `update`.\n\nOne small commit per idea. When something breaks, you will know which commit broke it."
+   },
+   "demo": {
+    "language": "python",
+    "steps": [
+     {
+      "say": {
+       "ar": "ابدأ المستودع (uv init بتعملها غالبًا، بس دي الطريقة اليدوية)",
+       "en": "Start the repository (uv init usually does this, but here is the manual way)"
+      },
+      "command": "git init",
+      "accept": "^git init$",
+      "output": "Initialized empty Git repository in ~/aqar-api/.git/"
+     },
+     {
+      "say": {
+       "ar": "إيه الوضع دلوقتي؟",
+       "en": "What is the state right now?"
+      },
+      "command": "git status",
+      "accept": "^git status( -s)?$",
+      "output": "Untracked files:\n  main.py\n  pyproject.toml\n  uv.lock"
+     },
+     {
+      "say": {
+       "ar": "ضيف كل الملفات للصورة",
+       "en": "Add all the files to the picture"
+      },
+      "command": "git add .",
+      "accept": "^git add (\\.|-A|--all)$"
+     },
+     {
+      "say": {
+       "ar": "صوّر برسالة",
+       "en": "Take the picture with a message"
+      },
+      "command": "git commit -m \"Start project\"",
+      "accept": "^git commit (-m|--message) ?[\"'].{4,}[\"']$",
+      "output": "[main (root-commit) 4f1c2ab] Start project\n 3 files changed",
+      "effect": [
+       [
+        "commit",
+        "Start project"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "اتفرج على التاريخ",
+       "en": "Look at the history"
+      },
+      "command": "git log --oneline",
+      "accept": "^git log( --oneline)?$",
+      "output": "4f1c2ab (HEAD -> main) Start project"
+     }
+    ],
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "عدّلت `search.py`. شوف الفرق، ضيف الملف ده **بس**، واعمل commit برسالة واضحة، وبعدين ارجع في كلامك في ملف `main.py` اللي اتعدّل بالغلط.",
+     "en": "You edited `search.py`. Look at the difference, add **only** that file, commit with a clear message, then undo the accidental change in `main.py`."
+    },
+    "steps": [
+     {
+      "say": {
+       "ar": "شوف إيه اللي اتغير",
+       "en": "See what changed"
+      },
+      "command": "git diff",
+      "accept": "^git diff( search\\.py)?$",
+      "output": "diff --git a/search.py b/search.py\n+    if q is not None:\n+        result = [a for a in result if q in a[\"title\"]]"
+     },
+     {
+      "say": {
+       "ar": "ضيف `search.py` بس",
+       "en": "Add only `search.py`"
+      },
+      "command": "git add search.py",
+      "accept": "^git add (\\./)?search\\.py$",
+      "x_no": "ضيف search.py لوحده، مش كل الملفات."
+     },
+     {
+      "say": {
+       "ar": "اعمل commit برسالة أطول من كلمة واحدة",
+       "en": "Commit with a message longer than one word"
+      },
+      "command": "git commit -m \"Filter listings by title\"",
+      "accept": "^git commit (-m|--message) ?[\"']\\S+ \\S.*[\"']$",
+      "output": "[main 9b2e7d1] Filter listings by title",
+      "effect": [
+       [
+        "commit",
+        "x"
+       ]
+      ],
+      "x_no": "اكتب رسالة بتوصف التغيير: git commit -m \"...\""
+     },
+     {
+      "say": {
+       "ar": "ارجع `main.py` لآخر نسخة محفوظة",
+       "en": "Bring `main.py` back to the last saved version"
+      },
+      "command": "git restore main.py",
+      "accept": "^git (restore|checkout( --)?) main\\.py$",
+      "hint": {
+       "ar": "git restore main.py",
+       "en": "git restore main.py"
+      }
+     }
+    ],
+    "visual": {
+     "type": "git",
+     "nodes": [],
+     "initial": [
+      [
+       "commit",
+       "a"
+      ]
+     ]
+    },
+    "hints": [
+     {
+      "ar": "الفرق: `git diff`، والتراجع: `git restore <file>`",
+      "en": "The difference: `git diff`. The undo: `git restore <file>`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "زي نقاط الحفظ في لعبة: قبل ما تدخل معركة البوس بتحفظ. خسرت؟ ارجع لآخر نقطة. اللي ما بيعملش commit بيلعب اللعبة من الأول كل مرة.",
+     "en": "Like save points in a game: you save before the boss fight. Lost? Go back to the last point. Someone who never commits plays the game from the start every time."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "عملت `git add` وبعدها عدّلت الملف تاني. الـ commit هياخد أنهي نسخة؟",
+     "en": "You ran `git add`, then edited the file again. Which version will the commit take?"
+    },
+    "options": [
+     {
+      "ar": "الأخيرة",
+      "en": "The latest"
+     },
+     {
+      "ar": "اللي كانت وقت add",
+      "en": "The one from the moment of add"
+     },
+     {
+      "ar": "الاتنين",
+      "en": "Both"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "add بتاخد لقطة في لحظتها.",
+     "en": "add takes a snapshot at that moment."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "status وadd وcommit وdiff وrestore.",
+     "en": "status, add, commit, diff and restore."
+    },
+    "inYourProject": {
+     "ar": "أي تعديل في aqar-api يبقى commit صغير قبل ما تجرّب حاجة جديدة.",
+     "en": "Any change to aqar-api becomes a small commit before you try something new."
+    },
+    "next": {
+     "ar": "نجرّب من غير خوف على فرع لوحده.",
+     "en": "Next: experimenting without fear, on a separate branch."
+    }
+   }
+  },
+  {
+   "id": "py-05-3",
+   "kind": "terminal",
+   "minutes": 9,
+   "title": {
+    "ar": "الفروع والتعارض",
+    "en": "Branches and conflicts"
+   },
+   "goal": {
+    "ar": "تشتغل على ميزة من غير ما تلمس النسخة الشغالة.",
+    "en": "Work on a feature without touching the version that works."
+   },
+   "explain": {
+    "ar": "الفرع خط شغل موازي. `main` يفضل دايمًا شغال، وكل ميزة في فرع باسمها، ولما تخلص تدمجها.\n\nلو فرعين عدّلوا **نفس السطر**، Git بيقف ويسألك: ده **conflict** مش خطأ. بتلاقي علامات `<<<<<<<` و`=======` و`>>>>>>>` جوه الملف. اختار الصح، امسح العلامات، وعمل commit.",
+    "en": "A branch is a parallel line of work. `main` always works, each feature lives in a branch with its name, and you merge it when it is done.\n\nIf two branches edited **the same line**, Git stops and asks you: this is a **conflict**, not an error. You will find the marks `<<<<<<<`, `=======` and `>>>>>>>` in the file. Pick the right version, delete the marks, and commit."
+   },
+   "demo": {
+    "language": "python",
+    "projectFiles": {
+     "price.py": "<<<<<<< HEAD\ncurrency = \"KWD\"\n=======\ncurrency = \"KD\"\n>>>>>>> fix/price"
+    },
+    "steps": [
+     {
+      "say": {
+       "ar": "سجّل نقطة بداية",
+       "en": "Record a starting point"
+      },
+      "command": "git commit -m \"Base\"",
+      "accept": "^git commit -m [\"'].+[\"']$",
+      "output": "[main 1a2b3c4] Base",
+      "effect": [
+       [
+        "commit",
+        "Base"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "اعمل فرع للبحث وانقل عليه",
+       "en": "Create a branch for search and move to it"
+      },
+      "command": "git switch -c feature/search",
+      "accept": "^git (switch -c|checkout -b) feature/search$",
+      "output": "Switched to a new branch 'feature/search'",
+      "effect": [
+       [
+        "branch",
+        "feature/search"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "اشتغل واعمل commit على الفرع",
+       "en": "Do some work and commit on the branch"
+      },
+      "command": "git commit -am \"Add search\"",
+      "accept": "^git commit -am [\"'].+[\"']$",
+      "output": "[feature/search 5d6e7f8] Add search",
+      "effect": [
+       [
+        "commit",
+        "Add search"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "ارجع لـ main",
+       "en": "Go back to main"
+      },
+      "command": "git switch main",
+      "accept": "^git (switch|checkout) main$",
+      "output": "Switched to branch 'main'",
+      "effect": [
+       [
+        "switch",
+        "main"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "ادمج الفرع",
+       "en": "Merge the branch"
+      },
+      "command": "git merge feature/search",
+      "accept": "^git merge( --no-ff)? feature/search$",
+      "output": "Merge made by the 'ort' strategy.",
+      "effect": [
+       [
+        "merge",
+        "feature/search"
+       ]
+      ]
+     }
+    ],
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "اعمل فرع `fix/price`، وعليه commit، وارجع ادمجه في main. المرة دي هيحصل تعارض: شوف الملف، وبعد ما تصلّحه ضيفه وكمّل الدمج.",
+     "en": "Create a branch `fix/price`, commit on it, then go back and merge it into main. This time there will be a conflict: look at the file, and once it is fixed add it and finish the merge."
+    },
+    "steps": [
+     {
+      "say": {
+       "ar": "فرع جديد `fix/price`",
+       "en": "A new branch `fix/price`"
+      },
+      "command": "git switch -c fix/price",
+      "accept": "^git (switch -c|checkout -b) fix/price$",
+      "output": "Switched to a new branch 'fix/price'",
+      "effect": [
+       [
+        "branch",
+        "fix/price"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "commit على الفرع (استخدم `-am`)",
+       "en": "Commit on the branch (use `-am`)"
+      },
+      "command": "git commit -am \"Show price in Arabic\"",
+      "accept": "^git commit -am [\"'].+[\"']$",
+      "output": "[fix/price 77aa88b] ...",
+      "effect": [
+       [
+        "commit",
+        "x"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "ارجع لـ main",
+       "en": "Go back to main"
+      },
+      "command": "git switch main",
+      "accept": "^git (switch|checkout) main$",
+      "output": "Switched to branch 'main'",
+      "effect": [
+       [
+        "switch",
+        "main"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "ادمج `fix/price`",
+       "en": "Merge `fix/price`"
+      },
+      "command": "git merge fix/price",
+      "accept": "^git merge( --no-ff)? fix/price$",
+      "output": "Auto-merging price.py\nCONFLICT (content): Merge conflict in price.py\nAutomatic merge failed; fix conflicts and then commit the result."
+     },
+     {
+      "say": {
+       "ar": "اتفرج على `price.py`",
+       "en": "Look at `price.py`"
+      },
+      "command": "cat price.py",
+      "accept": "^cat price\\.py$",
+      "output": "<<<<<<< HEAD\ncurrency = \"KWD\"\n=======\ncurrency = \"KD\"\n>>>>>>> fix/price"
+     },
+     {
+      "say": {
+       "ar": "صلّحته في المحرر. ضيفه",
+       "en": "You fixed it in the editor. Add it"
+      },
+      "command": "git add price.py",
+      "accept": "^git add (price\\.py|\\.)$"
+     },
+     {
+      "say": {
+       "ar": "كمّل الدمج",
+       "en": "Finish the merge"
+      },
+      "command": "git commit -m \"Merge fix/price\"",
+      "accept": "^git (commit( -m [\"'].+[\"'])?|merge --continue)$",
+      "output": "[main c0ffee1] Merge fix/price",
+      "effect": [
+       [
+        "merge",
+        "fix/price"
+       ]
+      ]
+     }
+    ],
+    "visual": {
+     "type": "git",
+     "nodes": [],
+     "initial": [
+      [
+       "commit",
+       "a"
+      ],
+      [
+       "commit",
+       "b"
+      ]
+     ]
+    },
+    "hints": [
+     {
+      "ar": "نفس دورة المثال، وبعد التعارض: `git add price.py` ثم `git commit`.",
+      "en": "The same cycle as the example, and after the conflict: `git add price.py`, then `git commit`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "اتنين مهندسين عدّلوا نفس الرسمة: واحد كتب الباب 90 سم والتاني 100. الآلة مش هتخمّن مين صح، بتحط الورقتين قدامك وتستنى قرارك. ده كل التعارض.",
+     "en": "Two engineers edited the same drawing: one wrote the door as 90 cm and the other as 100. The machine will not guess who is right. It puts both sheets in front of you and waits for your decision. That is all a conflict is."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "لما يحصل conflict، شغلك راح؟",
+     "en": "When a conflict happens, is your work gone?"
+    },
+    "options": [
+     {
+      "ar": "آه",
+      "en": "Yes"
+     },
+     {
+      "ar": "لأ، Git مستني تختار",
+      "en": "No, Git is waiting for you to choose"
+     },
+     {
+      "ar": "لازم تمسح الفرع",
+      "en": "You have to delete the branch"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "ولو اتلخبطت: git merge --abort ترجعك زي ما كنت.",
+     "en": "And if you get lost: git merge --abort puts you back where you were."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "switch وmerge وحل التعارض.",
+     "en": "switch, merge and solving conflicts."
+    },
+    "inYourProject": {
+     "ar": "main بتاع AqarFinder يفضل نسخة شغالة قدام المكاتب، والتجارب في فروع.",
+     "en": "AqarFinder's main stays a working version for the offices, and experiments live in branches."
+    },
+    "next": {
+     "ar": "نشارك الشغل ونراجعه على GitHub.",
+     "en": "Next: sharing the work and reviewing it on GitHub."
+    }
+   }
+  },
+  {
+   "id": "py-05-4",
+   "kind": "terminal",
+   "minutes": 7,
+   "title": {
+    "ar": "GitHub وPull Request",
+    "en": "GitHub and Pull Requests"
+   },
+   "goal": {
+    "ar": "ترفع الشغل وتراجعه قبل ما يدخل main.",
+    "en": "Push your work and review it before it enters main."
+   },
+   "explain": {
+    "ar": "الـ **Pull Request** طلب دمج فرع مع مكان للمراجعة. حتى وإنت لوحدك مفيد: بتقرا شغلك بعين تانية، والـ CI (الأسبوع 21) بيشغّل الاختبارات عليه لوحده.\n\n`origin` هو اسم النسخة اللي على GitHub. و`gh` أداة GitHub من الطرفية.\n\nخلي المستودع **private** طالما فيه شغل عملاء.",
+    "en": "A **Pull Request** is a request to merge a branch, with a place to review it. It helps even when you work alone: you read your work with fresh eyes, and CI (week 21) runs the tests on it by itself.\n\n`origin` is the name of the copy on GitHub. And `gh` is GitHub's tool for the terminal.\n\nKeep the repository **private** as long as it holds client work."
+   },
+   "demo": {
+    "language": "python",
+    "steps": [
+     {
+      "say": {
+       "ar": "اعمل مستودع خاص وارفع عليه",
+       "en": "Create a private repository and push to it"
+      },
+      "command": "gh repo create aqar-api --private --source=. --push",
+      "accept": "^gh repo create aqar-api --private .*--push$",
+      "output": "✓ Created repository mrfikrawy/aqar-api on GitHub\n✓ Pushed commits to origin"
+     },
+     {
+      "say": {
+       "ar": "اعمل فرع للميزة الجديدة",
+       "en": "Create a branch for the new feature"
+      },
+      "command": "git switch -c feature/leads",
+      "accept": "^git (switch -c|checkout -b) feature/leads$",
+      "output": "Switched to a new branch 'feature/leads'"
+     },
+     {
+      "say": {
+       "ar": "ارفع الفرع واربطه",
+       "en": "Push the branch and link it"
+      },
+      "command": "git push -u origin feature/leads",
+      "accept": "^git push (-u|--set-upstream) origin (feature/leads|HEAD)$",
+      "output": "branch 'feature/leads' set up to track 'origin/feature/leads'."
+     },
+     {
+      "say": {
+       "ar": "افتح Pull Request",
+       "en": "Open a Pull Request"
+      },
+      "command": "gh pr create --fill",
+      "accept": "^gh pr create",
+      "output": "https://github.com/mrfikrawy/aqar-api/pull/1"
+     }
+    ],
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "الـ PR اتراجع. ادمجه (squash) وامسح الفرع، وارجع لـ main على جهازك وهات آخر نسخة.",
+     "en": "The PR was reviewed. Merge it (squash) and delete the branch, then go back to main on your machine and get the latest version."
+    },
+    "steps": [
+     {
+      "say": {
+       "ar": "اتفرج على التغييرات في الـ PR",
+       "en": "Look at the changes in the PR"
+      },
+      "command": "gh pr diff",
+      "accept": "^gh pr (diff|view)( 1)?$",
+      "output": "+ def create_lead(...): ..."
+     },
+     {
+      "say": {
+       "ar": "ادمج بـ squash وامسح الفرع",
+       "en": "Squash merge and delete the branch"
+      },
+      "command": "gh pr merge --squash --delete-branch",
+      "accept": "^gh pr merge( 1)?( --squash| --delete-branch| -s| -d){2}$",
+      "output": "✓ Squashed and merged pull request #1\n✓ Deleted branch feature/leads",
+      "hint": {
+       "ar": "gh pr merge --squash --delete-branch",
+       "en": "gh pr merge --squash --delete-branch"
+      }
+     },
+     {
+      "say": {
+       "ar": "انقل على main",
+       "en": "Move to main"
+      },
+      "command": "git switch main",
+      "accept": "^git (switch|checkout) main$",
+      "output": "Switched to branch 'main'"
+     },
+     {
+      "say": {
+       "ar": "هات آخر نسخة من GitHub",
+       "en": "Get the latest version from GitHub"
+      },
+      "command": "git pull",
+      "accept": "^git pull( origin main)?( --ff-only)?$",
+      "output": "Fast-forward\n leads.py | 42 +++"
+     }
+    ],
+    "hints": [
+     {
+      "ar": "`gh pr merge --squash --delete-branch`",
+      "en": "`gh pr merge --squash --delete-branch`"
+     },
+     {
+      "ar": "بعدها `git switch main` و`git pull`",
+      "en": "After that, `git switch main` and `git pull`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "الـ PR زي مراجعة العقد قبل الإمضا: الكلام مكتوب، بس لسه مش ملزم. بتقراه مرة تانية على رواق، وتمضي. دقيقتين مراجعة بتوفر ليلة تصليح.",
+     "en": "A PR is like reading a contract before you sign it: the words are written but not binding yet. You read it again calmly, then sign. Two minutes of review save a night of repairs."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه squash؟",
+     "en": "Why squash?"
+    },
+    "options": [
+     {
+      "ar": "أسرع",
+      "en": "Faster"
+     },
+     {
+      "ar": "كل كوميتات الفرع بتبقى واحد نضيف على main",
+      "en": "All the branch's commits become one clean commit on main"
+     },
+     {
+      "ar": "بيمسح الأخطاء",
+      "en": "It removes the errors"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "تاريخ main بيفضل سطر لكل ميزة.",
+     "en": "main's history stays at one line per feature."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "push وPR وsquash وpull.",
+     "en": "push, PR, squash and pull."
+    },
+    "inYourProject": {
+     "ar": "كل تعديل على aqar-api يعدّي بـ PR حتى لو إنت المراجع الوحيد.",
+     "en": "Every change to aqar-api goes through a PR, even if you are the only reviewer."
+    },
+    "next": {
+     "ar": "المفاتيح والأسرار: فين تتحط؟",
+     "en": "Keys and secrets: where do they go?"
+    }
+   }
+  },
+  {
+   "id": "py-05-5",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "الأسرار والإعدادات",
+    "en": "Secrets and settings"
+   },
+   "goal": {
+    "ar": "تقرا المفاتيح من البيئة ومتكتبهاش في الكود أبدًا.",
+    "en": "Read keys from the environment and never write them in the code."
+   },
+   "explain": {
+    "ar": "أي مفتاح اتكتب في الكود واترفع على GitHub اعتبره **اتسرق**، حتى لو مسحته: التاريخ فاكره. الحل متغيرات بيئة، وملف `.env` على جهازك بس ومكتوب في `.gitignore`.\n\n`pydantic-settings` بيقرا المتغيرات ويتأكد منها أول ما السيرفر يقوم. لو مفتاح ناقص، يقف فورًا برسالة واضحة بدل ما يقع قدام العميل.\n\nو`SecretStr` بتطبع نجوم لو حد عمل print بالغلط.",
+    "en": "Any key written in the code and pushed to GitHub should be treated as **stolen**, even if you delete it: the history remembers. The answer is environment variables, with a `.env` file on your machine only, listed in `.gitignore`.\n\n`pydantic-settings` reads the variables and checks them as soon as the server starts. If a key is missing it stops right away with a clear message, instead of failing in front of a customer.\n\nAnd `SecretStr` prints stars if someone prints it by mistake."
+   },
+   "compare": {
+    "swift": "// .xcconfig + Info.plist\nBundle.main.infoDictionary?[\"API_URL\"]",
+    "python": "class Settings(BaseSettings):\n    database_url: SecretStr"
+   },
+   "demo": {
+    "code": "from pydantic import SecretStr\nfrom pydantic_settings import BaseSettings, SettingsConfigDict\n\nclass Settings(BaseSettings):\n    model_config = SettingsConfigDict(env_file=\".env\", extra=\"ignore\")\n\n    database_url: SecretStr\n    debug: bool = False\n    page_size: int = 10\n\nsettings = Settings()\nprint(settings)\nprint(settings.page_size + 1, settings.debug)\nprint(settings.database_url.get_secret_value()[:13], \"...\")",
+    "language": "python",
+    "files": {
+     ".env": "DATABASE_URL=postgresql://user:pass@host/db\nDEBUG=true\nPAGE_SIZE=20\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اعمل `Settings` بتقرا من `.env`: `jwt_secret` من نوع SecretStr إجباري، و`token_minutes` رقم افتراضيه 15، و`site_url` نص إجباري. وخزّن نسخة في `settings`.",
+     "en": "Create `Settings` that reads from `.env`: `jwt_secret` as a required SecretStr, `token_minutes` as a number that defaults to 15, and `site_url` as required text. Store one copy in `settings`."
+    },
+    "starter": "from pydantic import SecretStr\nfrom pydantic_settings import BaseSettings, SettingsConfigDict\n\nclass Settings(BaseSettings):\n    model_config = SettingsConfigDict(env_file=\".env\", extra=\"ignore\")\n\nsettings = Settings()\nprint(settings)",
+    "files": {
+     ".env": "JWT_SECRET=super-secret-value\nSITE_URL=https://example.test\n"
+    },
+    "checks": "T(\"jwt_secret مقروء وسري\", lambda: settings.jwt_secret.get_secret_value() == \"super-secret-value\")\nT(\"الطباعة مش بتفضحه\", lambda: \"super-secret\" not in str(settings) and \"**\" in str(settings), \"استخدم SecretStr مش str\")\nT(\"token_minutes افتراضي 15 ورقم\", lambda: settings.token_minutes == 15)\nT(\"site_url\", lambda: settings.site_url == \"https://example.test\")\ndef missing():\n    class Bad(Settings):\n        payment_key: str\n    Bad()\nT(\"لو مفتاح إجباري ناقص بيقف فورًا\", lambda: raises(ValueError, missing))",
+    "checkLabels": {
+     "jwt_secret مقروء وسري": "jwt_secret is read and secret",
+     "الطباعة مش بتفضحه": "Printing does not reveal it",
+     "استخدم SecretStr مش str": "Use SecretStr, not str",
+     "token_minutes افتراضي 15 ورقم": "token_minutes defaults to 15 and is a number",
+     "لو مفتاح إجباري ناقص بيقف فورًا": "If a required key is missing it stops right away"
+    },
+    "solution": "from pydantic import SecretStr\nfrom pydantic_settings import BaseSettings, SettingsConfigDict\n\nclass Settings(BaseSettings):\n    model_config = SettingsConfigDict(env_file=\".env\", extra=\"ignore\")\n\n    jwt_secret: SecretStr\n    token_minutes: int = 15\n    site_url: str\n\nsettings = Settings()\nprint(settings)",
+    "hints": [
+     {
+      "ar": "كل إعداد سطر: `jwt_secret: SecretStr`",
+      "en": "One line per setting: `jwt_secret: SecretStr`"
+     },
+     {
+      "ar": "اللي ليه افتراضي: `token_minutes: int = 15`",
+      "en": "With a default: `token_minutes: int = 15`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "مفتاح الشقة مابيتكتبش على باب الشقة. الكود هو الباب وأي حد معاه نسخة منه، والمفتاح عند البوّاب (البيئة). وكل عمارة (جهازك، السيرفر، الاختبارات) ليها مفتاحها.",
+     "en": "You do not write the flat's key on the flat's door. The code is the door, and anyone can have a copy of it. The key is with the doorman (the environment). And every building (your machine, the server, the tests) has its own key."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "رفعت مفتاح على GitHub ومسحته في الكوميت اللي بعده. تعمل إيه؟",
+     "en": "You pushed a key to GitHub and deleted it in the next commit. What do you do?"
+    },
+    "options": [
+     {
+      "ar": "خلاص اتمسح",
+      "en": "Nothing, it is deleted"
+     },
+     {
+      "ar": "تلغي المفتاح وتطلّع واحد جديد",
+      "en": "Revoke the key and create a new one"
+     },
+     {
+      "ar": "تخلي المستودع خاص",
+      "en": "Make the repository private"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "التاريخ لسه فيه. الإلغاء هو الحل الوحيد.",
+     "en": "The history still has it. Revoking is the only fix."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": ".env وBaseSettings وSecretStr.",
+     "en": ".env, BaseSettings and SecretStr."
+    },
+    "inYourProject": {
+     "ar": "رابط Neon ومفاتيح R2 وSupabase كلها هنا، ومفيش منها حرف في الكود.",
+     "en": "The Neon address and the R2 and Supabase keys all go here, and not one letter of them is in the code."
+    },
+    "next": {
+     "ar": "مشروع الأسبوع: حارس بيمنعك من الغلطة دي.",
+     "en": "This week's project: a guard that stops you making this mistake."
+    }
+   },
+   "packages": [
+    "pydantic",
+    "pydantic-settings"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-05-6",
+   "kind": "code",
+   "minutes": 14,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: حارس الكوميت",
+    "en": "Project: the commit guard"
+   },
+   "goal": {
+    "ar": "سكريبت يفتّش الملفات ويرفض أي سر قبل الرفع.",
+    "en": "A script that searches the files and refuses any secret before a push."
+   },
+   "explain": {
+    "ar": "هتكتب نسخة صغيرة من أدوات زي gitleaks: قواعد (regex) لكل نوع سر، ولفة على الملفات سطر سطر، وتقرير برقم السطر.\n\nمهم: التقرير **ما يطبعش السر نفسه**. لو طبعته في الـ logs يبقى سربته تاني.",
+    "en": "You will write a small version of tools like gitleaks: rules (regex) for each kind of secret, a pass over the files line by line, and a report with line numbers.\n\nImportant: the report **must not print the secret itself**. Print it in the logs and you have leaked it again."
+   },
+   "demo": {
+    "code": "import re\n\nRULES = {\n    \"database URL with a password\": r\"postgres(?:ql)?://[^:\\s]+:[^@\\s]+@\",\n    \"AWS or R2 key\": r\"\\bAKIA[0-9A-Z]{16}\\b\",\n}\n\nline = 'url = \"postgresql://admin:12345@db.host/aqar\"'\nfor name, pattern in RULES.items():\n    if re.search(pattern, line):\n        print(\"Found:\", name)",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل `scan(files)`: قاموس اسم الملف ومحتواه. ترجع لستة نصوص بالشكل `config.py:2 database url`:\n- رابط `postgresql://user:pass@`: `database url`\n- سطر فيه `SECRET` أو `TOKEN` أو `PASSWORD` وبعده علامة يساوي وقيمة 8 حروف أو أكتر بين تنصيص: `hardcoded secret`\n- أي ملف اسمه `.env`: `.env:0 secrets file`\n- الملف اللي اسمه بينتهي بـ `.example` يتساب",
+     "en": "Complete `scan(files)`, which takes a dictionary of file names and contents. It returns a list of texts like `config.py:2 database url`:\n- an address like `postgresql://user:pass@`: `database url`\n- a line with `SECRET`, `TOKEN` or `PASSWORD`, then an equals sign and a quoted value of 8 characters or more: `hardcoded secret`\n- any file named `.env`: `.env:0 secrets file`\n- a file whose name ends with `.example` is skipped"
+    },
+    "starter": "import re\n\nDB_URL = re.compile(r\"postgres(?:ql)?://[^:\\s]+:[^@\\s]+@\")\nSECRET = re.compile(r\"\")  # write the rule\n\ndef scan(files: dict[str, str]) -> list[str]:\n    problems = []\n    # loop over files and lines\n    return problems\n\nfiles = {\n    \"config.py\": 'DEBUG = True\\nURL = \"postgresql://a:b@h/db\"\\nJWT_SECRET = \"abcd1234efgh\"',\n    \".env\": \"X=1\",\n    \".env.example\": 'JWT_SECRET = \"change-me-please\"',\n    \"main.py\": 'print(\"hi\")\\ntoken = os.environ[\"TOKEN\"]',\n}\nfor p in scan(files):\n    print(p)",
+    "checks": "T(\"رابط الداتابيز برقم السطر\", lambda: \"config.py:2 database url\" in scan(files))\nT(\"السر المكتوب\", lambda: \"config.py:3 hardcoded secret\" in scan(files))\nT(\"ملف .env ممنوع\", lambda: \".env:0 secrets file\" in scan(files))\nT(\".env.example مسموح\", lambda: not any(p.startswith(\".env.example\") for p in scan(files)))\nT(\"القراءة من البيئة مش سر\", lambda: not any(p.startswith(\"main.py\") for p in scan(files)))\nT(\"بيمسك PASSWORD كمان\", lambda: scan({\"a.py\": 'DB_PASSWORD = \"longpassword\"'}) == [\"a.py:1 hardcoded secret\"])\nT(\"التقرير مش بيطبع السر\", lambda: not any(\"abcd1234\" in p for p in scan(files)))",
+    "checkLabels": {
+     "رابط الداتابيز برقم السطر": "The database address with its line number",
+     "السر المكتوب": "The written secret",
+     "ملف .env ممنوع": "A .env file is not allowed",
+     ".env.example مسموح": ".env.example is allowed",
+     "القراءة من البيئة مش سر": "Reading from the environment is not a secret",
+     "بيمسك PASSWORD كمان": "It catches PASSWORD too",
+     "التقرير مش بيطبع السر": "The report does not print the secret"
+    },
+    "solution": "import re\n\nDB_URL = re.compile(r\"postgres(?:ql)?://[^:\\s]+:[^@\\s]+@\")\nSECRET = re.compile(r\"(SECRET|TOKEN|PASSWORD)\\w*\\s*=\\s*[\\\"'][^\\\"']{8,}[\\\"']\")\n\ndef scan(files: dict[str, str]) -> list[str]:\n    problems = []\n    for name, text in files.items():\n        if name.endswith(\".example\"):\n            continue\n        if name == \".env\":\n            problems.append(\".env:0 secrets file\")\n            continue\n        for number, line in enumerate(text.split(\"\\n\"), start=1):\n            if DB_URL.search(line):\n                problems.append(f\"{name}:{number} database url\")\n            if SECRET.search(line):\n                problems.append(f\"{name}:{number} hardcoded secret\")\n    return problems\n\nfiles = {\n    \"config.py\": 'DEBUG = True\\nURL = \"postgresql://a:b@h/db\"\\nJWT_SECRET = \"abcd1234efgh\"',\n    \".env\": \"X=1\",\n    \".env.example\": 'JWT_SECRET = \"change-me-please\"',\n    \"main.py\": 'print(\"hi\")\\ntoken = os.environ[\"TOKEN\"]',\n}\nfor p in scan(files):\n    print(p)",
+    "hints": [
+     {
+      "ar": "القاعدة: `(SECRET|TOKEN|PASSWORD)\\w*\\s*=\\s*[\\\"'][^\\\"']{8,}[\\\"']`",
+      "en": "The rule: `(SECRET|TOKEN|PASSWORD)\\w*\\s*=\\s*[\\\"'][^\\\"']{8,}[\\\"']`"
+     },
+     {
+      "ar": "ابدأ اللوب بالحالتين الخاصتين (.example ثم .env) بـ `continue`.",
+      "en": "Start the loop with the two special cases (.example, then .env) using `continue`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "زي جهاز التفتيش في المطار: مش بيفهم إنت مين، بيدوّر على أشكال معروفة. أحيانًا بيصفّر على ولاعة، بس أرحم من إن حاجة تعدّي.",
+     "en": "Like the scanner at an airport: it does not know who you are, it looks for known shapes. Sometimes it beeps at a lighter, but that is better than letting something through."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه التقرير مش بيطبع السر اللي لقاه؟",
+     "en": "Why does the report not print the secret it found?"
+    },
+    "options": [
+     {
+      "ar": "عشان المساحة",
+      "en": "To save space"
+     },
+     {
+      "ar": "عشان الـ logs نفسها مكان بيتسرّب",
+      "en": "Because logs are a place that leaks too"
+     },
+     {
+      "ar": "مالوش لازمة",
+      "en": "There is no point"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "السر في السجل = سر متسرّب.",
+     "en": "A secret in the log is a leaked secret."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "regex عملي، وفحص ملفات، ومبدأ \"متطبعش الأسرار\".",
+     "en": "Practical regex, scanning files, and the rule \"never print secrets\"."
+    },
+    "inYourProject": {
+     "ar": "شغّله على مستودع AqarFinder الحالي قبل أي push.",
+     "en": "Run it on the current AqarFinder repository before any push."
+    },
+    "next": {
+     "ar": "اختبار الدور الخامس.",
+     "en": "The fifth floor test."
+    }
+   },
+   "verifiedOn": "cpython"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-05-test-1",
+   "kind": "terminal",
+   "title": {
+    "ar": "من الصفر للـ PR",
+    "en": "From zero to a PR"
+   },
+   "task": {
+    "ar": "ميزة كاملة من الفرع للـ Pull Request من غير تلميحات.",
+    "en": "A full feature from branch to Pull Request, with no hints."
+   },
+   "steps": [
+    {
+     "say": {
+      "ar": "فرع جديد اسمه `feature/export`",
+      "en": "A new branch called `feature/export`"
+     },
+     "command": "git switch -c feature/export",
+     "accept": "^git (switch -c|checkout -b) feature/export$",
+     "output": "Switched",
+     "effect": [
+      [
+       "branch",
+       "feature/export"
+      ]
+     ]
+    },
+    {
+     "say": {
+      "ar": "ضيف ملف `export.py`",
+      "en": "Add the file `export.py`"
+     },
+     "command": "git add export.py",
+     "accept": "^git add (export\\.py|\\.)$"
+    },
+    {
+     "say": {
+      "ar": "commit برسالة من كلمتين على الأقل",
+      "en": "Commit with a message of at least two words"
+     },
+     "command": "git commit -m \"Add export\"",
+     "accept": "^git commit -m [\"']\\S+ \\S.*[\"']$",
+     "output": "[feature/export 1234567]",
+     "effect": [
+      [
+       "commit",
+       "x"
+      ]
+     ]
+    },
+    {
+     "say": {
+      "ar": "ارفع الفرع واربطه بـ origin",
+      "en": "Push the branch and link it to origin"
+     },
+     "command": "git push -u origin feature/export",
+     "accept": "^git push (-u|--set-upstream) origin (feature/export|HEAD)$",
+     "output": "set up to track"
+    },
+    {
+     "say": {
+      "ar": "افتح Pull Request",
+      "en": "Open a Pull Request"
+     },
+     "command": "gh pr create --fill",
+     "accept": "^gh pr create",
+     "output": "https://github.com/.../pull/2"
+    }
+   ],
+   "visual": {
+    "type": "git",
+    "nodes": [],
+    "initial": [
+     [
+      "commit",
+      "a"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "py-05-test-2",
+   "kind": "file",
+   "title": {
+    "ar": "حل التعارض",
+    "en": "Solve the conflict"
+   },
+   "task": {
+    "ar": "الفرعين عدّلوا نفس السطر. المطلوب: العمولة 0.5 (من main) **و**الحد الأدنى 50 (من الفرع)، ومن غير أي علامات تعارض.",
+    "en": "Both branches edited the same line. What we want: a commission of 0.5 (from main) **and** the minimum of 50 (from the branch), with no conflict marks left."
+   },
+   "starter": "def commission(price):\n<<<<<<< HEAD\n    rate = 0.5\n    minimum = 0\n=======\n    rate = 0.4\n    minimum = 50\n>>>>>>> feature/minimum\n    return max(price * rate, minimum)\n",
+   "fileName": "pricing.py",
+   "rules": [
+    {
+     "pattern": "^(<{7}|={7}|>{7})",
+     "flags": "m",
+     "label": {
+      "ar": "مفيش علامات تعارض",
+      "en": "No conflict marks"
+     },
+     "mustNotMatch": true
+    },
+    {
+     "pattern": "^    rate = 0\\.5$",
+     "flags": "m",
+     "label": {
+      "ar": "العمولة 0.5",
+      "en": "Commission 0.5"
+     },
+     "mustNotMatch": false
+    },
+    {
+     "pattern": "^    minimum = 50$",
+     "flags": "m",
+     "label": {
+      "ar": "الحد الأدنى 50",
+      "en": "Minimum 50"
+     },
+     "mustNotMatch": false
+    },
+    {
+     "pattern": "rate = 0\\.4|minimum = 0$",
+     "flags": "m",
+     "label": {
+      "ar": "القيم القديمة اتشالت",
+      "en": "The old values are gone"
+     },
+     "mustNotMatch": true
+    },
+    {
+     "pattern": "return max\\(price \\* rate, minimum\\)",
+     "flags": "",
+     "label": {
+      "ar": "باقي الدالة سليم",
+      "en": "The rest of the function is intact"
+     },
+     "mustNotMatch": false
+    }
+   ],
+   "solution": "def commission(price):\n    rate = 0.5\n    minimum = 50\n    return max(price * rate, minimum)\n"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "ورشة aqar-api على جهازك",
+   "en": "The aqar-api workshop on your machine"
+  },
+  "why": {
+   "ar": "أول مرة نشتغل على الماك. المستودع ده هيكبر معاك لآخر الكورس.",
+   "en": "The first time we work on the Mac. This repository grows with you until the end of the course."
+  },
+  "steps": [
+   {
+    "ar": "ثبّت uv، واعمل المشروع بالأوامر اللي تحت.",
+    "en": "Install uv and create the project with the commands below."
+   },
+   {
+    "ar": "اعمل `.gitignore` فيه `.venv` و`.env`، و`.env.example` من غير أي قيم حقيقية.",
+    "en": "Create a `.gitignore` with `.venv` and `.env`, and a `.env.example` with no real values."
+   },
+   {
+    "ar": "ارفعه مستودع **خاص** جنب مستودع aqar الحالي.",
+    "en": "Push it as a **private** repository next to the current aqar repository."
+   },
+   {
+    "ar": "شغّل حارس الكوميت على مستودع AqarFinder الحالي وشوف لقى إيه.",
+    "en": "Run the commit guard on the current AqarFinder repository and see what it finds."
+   }
+  ],
+  "question": {
+   "ar": "الحارس لقى أسرار في المستودع القديم؟ عملت إيه فيها؟",
+   "en": "Did the guard find secrets in the old repository? What did you do about them?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "على الماك",
+     "en": "On the Mac"
+    },
+    "code": "curl -LsSf https://astral.sh/uv/install.sh | sh\nuv init aqar-api\ncd aqar-api\nuv add \"fastapi[standard]\" pydantic-settings\nuv add --dev pytest ruff\nuv run main.py\ngit add . && git commit -m \"Start aqar-api\"\ngh repo create aqar-api --private --source=. --push",
+    "language": "sh"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "uv",
+   "url": "https://docs.astral.sh/uv/"
+  },
+  {
+   "title": "Git",
+   "url": "https://git-scm.com/doc"
+  }
+ ]
+}

@@ -1,0 +1,787 @@
+{
+ "n": 8,
+ "title": {
+  "ar": "بوابة التفتيش",
+  "en": "The checkpoint"
+ },
+ "topics": {
+  "ar": "Validation ومعالجة الأخطاء وDepends",
+  "en": "Validation, error handling and Depends"
+ },
+ "ships": {
+  "ar": "فورم طلب عميل محكم",
+  "en": "A solid customer request form"
+ },
+ "story": {
+  "ar": "البرج بقى له باب، بس مفيش بوّاب. أي حد يقدر يبعت إعلان بسعر سالب أو تليفون فيه حروف. الأسبوع ده بنركّب بوابة تفتيش: اللي داخل بيتفتّش مرة واحدة عند الباب، وجوه البرج الكل واثق في البيانات.",
+  "en": "The tower has a door now, but no doorman. Anyone can send a listing with a negative price or a phone number full of letters. This week we install a checkpoint: whatever comes in is searched once at the door, and inside the tower everyone trusts the data."
+ },
+ "lessons": [
+  {
+   "id": "py-08-1",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "حدود الحقول وPATCH الصح",
+    "en": "Field limits and a proper PATCH"
+   },
+   "goal": {
+    "ar": "سعر سالب ما يدخلش، والتعديل يلمس اللي اتبعت بس.",
+    "en": "A negative price never gets in, and an update touches only what was sent."
+   },
+   "explain": {
+    "ar": "`Field` بيحط الحدود: `gt=0`، `max_length=120`، `pattern=...`. والإعداد `str_strip_whitespace` بيشيل المسافات من الأطراف قبل الفحص، فـ `\"   \"` متعدّيش كعنوان.\n\nفي PATCH فيه فرق بين \"ما اتبعتش\" و\"اتبعت null\". `model_dump(exclude_unset=True)` بيرجّع اللي اتبعت بس، فتقدر تعدّل السعر من غير ما تمسح الباقي.\n\nو`extra=\"forbid\"` بيرفض أي حقل زيادة: مفيد للـ API الداخلي عشان يكشف غلطات الإملاء.",
+    "en": "`Field` sets the limits: `gt=0`, `max_length=120`, `pattern=...`. And the setting `str_strip_whitespace` removes spaces from the ends before the check, so `\"   \"` cannot pass as a title.\n\nIn PATCH, \"you did not send it\" differs from \"you sent null\". `model_dump(exclude_unset=True)` returns only what was sent, so you can change the price without wiping the rest.\n\nAnd `extra=\"forbid\"` refuses any extra field: useful in an internal API because it exposes typos."
+   },
+   "compare": {
+    "swift": "// Codable has no limits\nguard price > 0 else {\n  throw ValidationError.price\n}",
+    "python": "price: int = Field(gt=0, le=1_000_000)"
+   },
+   "demo": {
+    "code": "from pydantic import BaseModel, ConfigDict, Field, ValidationError\n\nclass ListingIn(BaseModel):\n    model_config = ConfigDict(str_strip_whitespace=True, extra=\"forbid\")\n\n    title: str = Field(min_length=3, max_length=120)\n    price: int = Field(gt=0, le=1_000_000)\n\nclass ListingPatch(BaseModel):\n    title: str | None = Field(default=None, min_length=3)\n    price: int | None = Field(default=None, gt=0)\n    note: str | None = None\n\ntry:\n    ListingIn(title=\"   \", price=-5, colour=\"red\")\nexcept ValidationError as e:\n    for err in e.errors():\n        print(err[\"loc\"][0], \"->\", err[\"msg\"])\n\npatch = ListingPatch.model_validate({\"price\": 400, \"note\": None})\nprint(patch.model_dump())\nprint(patch.model_dump(exclude_unset=True))",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `apply_patch(ad, body)`: `body` قاموس جاي من الموبايل. تتحقق بـ `ListingPatch` وترجّع **نسخة جديدة** من `ad` فيها الحقول اللي اتبعتت بس. وضيف لـ `ListingPatch` حقل `rooms` من 0 لـ 20.",
+     "en": "Write `apply_patch(ad, body)`, where `body` is a dictionary from the phone. Validate it with `ListingPatch` and return a **new copy** of `ad` with only the fields that were sent. Also add a field `rooms` from 0 to 20 to `ListingPatch`."
+    },
+    "starter": "from pydantic import BaseModel, Field\n\nclass ListingPatch(BaseModel):\n    title: str | None = Field(default=None, min_length=3)\n    price: int | None = Field(default=None, gt=0)\n    note: str | None = None\n\ndef apply_patch(ad: dict, body: dict) -> dict:\n    patch = ListingPatch.model_validate(body)\n    return {**ad, **patch.model_dump()}\n\nad = {\"id\": 1, \"title\": \"2-bedroom flat\", \"price\": 350, \"rooms\": 2, \"note\": \"key is with the guard\"}\nprint(apply_patch(ad, {\"price\": 400}))",
+    "checks": "base = {\"id\": 1, \"title\": \"2-bedroom flat\", \"price\": 350, \"rooms\": 2, \"note\": \"key\"}\nT(\"السعر بس اتغير\", lambda: apply_patch(base, {\"price\": 400}) == {**base, \"price\": 400}, \"exclude_unset=True\")\nT(\"null بيمسح الملاحظة\", lambda: apply_patch(base, {\"note\": None})[\"note\"] is None)\nT(\"الأصل ما اتغيرش\", lambda: base[\"price\"] == 350)\nT(\"rooms بيتعدّل\", lambda: apply_patch(base, {\"rooms\": 0})[\"rooms\"] == 0)\nT(\"rooms أكتر من 20 مرفوض\", lambda: raises(ValueError, lambda: apply_patch(base, {\"rooms\": 21})))\nT(\"جسم فاضي ما يغيرش حاجة\", lambda: apply_patch(base, {}) == base)",
+    "checkLabels": {
+     "السعر بس اتغير": "Only the price changed",
+     "null بيمسح الملاحظة": "null clears the note",
+     "الأصل ما اتغيرش": "The original did not change",
+     "rooms بيتعدّل": "rooms can be changed",
+     "rooms أكتر من 20 مرفوض": "More than 20 rooms is refused",
+     "جسم فاضي ما يغيرش حاجة": "An empty body changes nothing"
+    },
+    "solution": "from pydantic import BaseModel, Field\n\nclass ListingPatch(BaseModel):\n    title: str | None = Field(default=None, min_length=3)\n    price: int | None = Field(default=None, gt=0)\n    note: str | None = None\n    rooms: int | None = Field(default=None, ge=0, le=20)\n\ndef apply_patch(ad: dict, body: dict) -> dict:\n    patch = ListingPatch.model_validate(body)\n    return {**ad, **patch.model_dump(exclude_unset=True)}\n\nad = {\"id\": 1, \"title\": \"2-bedroom flat\", \"price\": 350, \"rooms\": 2, \"note\": \"key is with the guard\"}\nprint(apply_patch(ad, {\"price\": 400}))",
+    "hints": [
+     {
+      "ar": "`patch.model_dump(exclude_unset=True)`",
+      "en": "`patch.model_dump(exclude_unset=True)`"
+     },
+     {
+      "ar": "`rooms: int | None = Field(default=None, ge=0, le=20)`",
+      "en": "`rooms: int | None = Field(default=None, ge=0, le=20)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "ورقة تعديل عقد: \"غيّر البند 3\". لو الموظف قرا البنود اللي **مش** في الورقة على إنها \"امسح\"، العقد كله راح. `exclude_unset` معناها: نفّذ المكتوب بس.",
+     "en": "A contract amendment that says \"change clause 3\". If the clerk reads every clause that is **not** on the sheet as \"delete it\", the whole contract is gone. `exclude_unset` means: carry out only what is written."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "`{\"note\": null}` و`{}` نفس المعنى في PATCH؟",
+     "en": "Do `{\"note\": null}` and `{}` mean the same in a PATCH?"
+    },
+    "options": [
+     {
+      "ar": "آه",
+      "en": "Yes"
+     },
+     {
+      "ar": "لأ: الأولى امسح، والتانية متلمسش",
+      "en": "No: the first clears it, the second leaves it alone"
+     },
+     {
+      "ar": "الاتنين خطأ",
+      "en": "Both are errors"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "وفي سويفت، encodeIfPresent بتشيل المفتاح خالص.",
+     "en": "And in Swift, encodeIfPresent leaves the key out entirely."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "Field وحدوده، وexclude_unset.",
+     "en": "Field with its limits, and exclude_unset."
+    },
+    "inYourProject": {
+     "ar": "أدمن المكتب يعدّل السعر من غير ما يضيّع باقي بيانات الإعلان.",
+     "en": "An office admin can change the price without losing the rest of the listing."
+    },
+    "next": {
+     "ar": "قواعد مش موجودة جاهزة: تليفون الكويت.",
+     "en": "Rules that do not come ready-made: Kuwaiti phone numbers."
+    }
+   },
+   "packages": [
+    "pydantic"
+   ],
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-08-2",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "قواعدك الخاصة",
+    "en": "Rules of your own"
+   },
+   "goal": {
+    "ar": "تليفون كويتي بأي شكل يتحوّل لشكل واحد.",
+    "en": "A Kuwaiti phone number in any form becomes one form."
+   },
+   "explain": {
+    "ar": "لما القاعدة خاصة بيك، اكتب دالة تاخد القيمة وترجّعها مظبوطة أو ترمي `ValueError`. وتلزقها على النوع بـ `Annotated[str, AfterValidator(f)]` فتستخدمها في أي نموذج.\n\n- `field_validator` لحقل جوه نموذج معين\n- `model_validator(mode=\"after\")` لما القاعدة بين حقلين، زي \"أقل سعر أصغر من أعلى سعر\"\n\nالقاعدة الذهبية: **نضّف ثم تحقق**. العميل كتب `+965 5551 2345` أو أرقام عربي؟ حوّلها، متزعّقش فيه.",
+    "en": "When a rule is your own, write a function that takes the value and either returns it corrected or raises `ValueError`. Attach it to the type with `Annotated[str, AfterValidator(f)]` and use it in any model.\n\n- `field_validator` for one field inside a particular model\n- `model_validator(mode=\"after\")` when the rule is between two fields, such as \"the lowest price is below the highest price\"\n\nThe golden rule: **clean, then check**. The customer wrote `+965 5551 2345` or Arabic digits? Convert it, do not shout at them."
+   },
+   "compare": {
+    "swift": "struct KuwaitPhone {\n  let value: String\n  init(_ raw: String) throws { ... }\n}",
+    "python": "KuwaitPhone = Annotated[\n    str, AfterValidator(normalize)]"
+   },
+   "demo": {
+    "code": "import re\nfrom typing import Annotated\nfrom pydantic import AfterValidator, BaseModel, ValidationError, model_validator\n\nARABIC = str.maketrans(\"٠١٢٣٤٥٦٧٨٩\", \"0123456789\")\n\ndef normalize_phone(raw: str) -> str:\n    digits = re.sub(r\"\\D\", \"\", raw.translate(ARABIC))\n    digits = re.sub(r\"^(00)?965\", \"\", digits)\n    if not re.fullmatch(r\"[24569]\\d{7}\", digits):\n        raise ValueError(\"Must be an 8-digit Kuwaiti number\")\n    return \"+965\" + digits\n\nKuwaitPhone = Annotated[str, AfterValidator(normalize_phone)]\n\nclass LeadIn(BaseModel):\n    name: str\n    phone: KuwaitPhone\n\nfor p in [\"55512345\", \"+965 5551-2345\", \"٥٥٥١٢٣٤٥\", \"123\"]:\n    try:\n        print(p, \"->\", LeadIn(name=\"S\", phone=p).phone)\n    except ValidationError as e:\n        print(p, \"->\", e.errors()[0][\"msg\"])",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل `SearchFilter`: لو `min_price` أكبر من `max_price` ارفض برسالة `min_price is above max_price`. و`areas` لستة نصوص: شيل المسافات والفاضي والمكرر، وحافظ على الترتيب.",
+     "en": "Complete `SearchFilter`: if `min_price` is greater than `max_price`, refuse with the message `min_price is above max_price`. And `areas` is a list of texts: remove spaces, blanks and repeats, and keep the order."
+    },
+    "starter": "from pydantic import BaseModel, field_validator, model_validator\n\nclass SearchFilter(BaseModel):\n    min_price: int = 0\n    max_price: int | None = None\n    areas: list[str] = []\n\nprint(SearchFilter(min_price=100, max_price=400, areas=[\" Hawally \", \"Bayan\", \"Hawally\", \"\"]))",
+    "checks": "T(\"السعر العادي مقبول\", lambda: SearchFilter(min_price=1, max_price=2).max_price == 2)\nT(\"من غير حد أعلى مقبول\", lambda: SearchFilter(min_price=900).max_price is None)\nT(\"معكوس مرفوض\", lambda: raises(ValueError, lambda: SearchFilter(min_price=5, max_price=2)))\ndef msg():\n    try: SearchFilter(min_price=5, max_price=2)\n    except ValueError as e: return str(e)\nT(\"الرسالة مظبوطة\", lambda: \"min_price is above max_price\" in msg())\nT(\"المناطق نضيفة\", lambda: SearchFilter(areas=[\" Hawally \", \"Bayan\", \"Hawally\", \"\"]).areas == [\"Hawally\", \"Bayan\"])\nT(\"متساويين مقبول\", lambda: SearchFilter(min_price=5, max_price=5).min_price == 5)",
+    "checkLabels": {
+     "السعر العادي مقبول": "A normal price is accepted",
+     "من غير حد أعلى مقبول": "No upper limit is accepted",
+     "معكوس مرفوض": "Reversed is refused",
+     "الرسالة مظبوطة": "The message is right",
+     "المناطق نضيفة": "The areas are clean",
+     "متساويين مقبول": "Equal values are accepted"
+    },
+    "solution": "from pydantic import BaseModel, field_validator, model_validator\n\nclass SearchFilter(BaseModel):\n    min_price: int = 0\n    max_price: int | None = None\n    areas: list[str] = []\n\n    @field_validator(\"areas\")\n    @classmethod\n    def clean_areas(cls, value: list[str]) -> list[str]:\n        names = [a.strip() for a in value if a.strip()]\n        return list(dict.fromkeys(names))\n\n    @model_validator(mode=\"after\")\n    def check_range(self):\n        if self.max_price is not None and self.min_price > self.max_price:\n            raise ValueError(\"min_price is above max_price\")\n        return self\n\nprint(SearchFilter(min_price=100, max_price=400, areas=[\" Hawally \", \"Bayan\", \"Hawally\", \"\"]))",
+    "hints": [
+     {
+      "ar": "شيل المكرر مع الحفاظ على الترتيب: `list(dict.fromkeys(names))`",
+      "en": "Remove repeats and keep the order: `list(dict.fromkeys(names))`"
+     },
+     {
+      "ar": "`@model_validator(mode=\"after\")` والدالة تاخد `self` **وترجّعه**.",
+      "en": "`@model_validator(mode=\"after\")`, and the function takes `self` **and returns it**."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "ميزان محل الدهب: قبل ما يوزن بيمسح القطعة (تنضيف)، وبعدين يوزن (تحقق). لو وزن قبل ما يمسح هيرفض قطعة سليمة عشان عليها تراب.",
+     "en": "A goldsmith's scale: he wipes the piece first (cleaning), then weighs it (checking). If he weighed before wiping he would refuse a good piece because of the dust on it."
+    },
+    "code": "from pydantic import BaseModel, model_validator\n\nclass Rent(BaseModel):\n    kind: str\n    months: int | None = None\n\n    @model_validator(mode=\"after\")\n    def rent_needs_months(self):\n        if self.kind == \"rent\" and self.months is None:\n            raise ValueError(\"Rent needs a number of months\")\n        return self\n\nprint(Rent(kind=\"sale\"), Rent(kind=\"rent\", months=12))"
+   },
+   "quiz": {
+    "question": {
+     "ar": "القاعدة \"البيع مالوش مدة عقد\" محتاجة أنهي؟",
+     "en": "Which one does the rule \"a sale has no contract length\" need?"
+    },
+    "options": [
+     {
+      "ar": "Field",
+      "en": "Field"
+     },
+     {
+      "ar": "field_validator",
+      "en": "field_validator"
+     },
+     {
+      "ar": "model_validator",
+      "en": "model_validator"
+     }
+    ],
+    "answer": 2,
+    "why": {
+     "ar": "لأنها بتقارن حقلين ببعض.",
+     "en": "Because it compares two fields with each other."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "Annotated وfield_validator وmodel_validator.",
+     "en": "Annotated, field_validator and model_validator."
+    },
+    "inYourProject": {
+     "ar": "كل تليفون يدخل AqarFinder بصيغة +965 واحدة، فالمكرر يتكشف والواتساب يشتغل.",
+     "en": "Every phone number enters AqarFinder in one +965 form, so duplicates show up and WhatsApp works."
+    },
+    "next": {
+     "ar": "نوحّد شكل الأخطاء.",
+     "en": "Next: one shape for errors."
+    }
+   },
+   "packages": [
+    "pydantic"
+   ],
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-08-3",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "شكل واحد لكل الأخطاء",
+    "en": "One shape for every error"
+   },
+   "goal": {
+    "ar": "الموبايل يفهم أي خطأ بنفس الـ struct.",
+    "en": "The phone understands any error with the same struct."
+   },
+   "explain": {
+    "ar": "دلوقتي 422 شكلها لستة، و404 شكلها نص. مبرمج الموبايل (إنت) محتاج شكل واحد:\n\n`{\"error\": {\"code\": \"...\", \"message\": \"...\", \"fields\": {}}}`\n\n- `code` ثابت للكود: التطبيق يقرر بيه\n- `message` للمستخدم، وممكن تتغير براحتك\n- `fields` عشان تلوّن الخانة الغلط\n\nبـ `@app.exception_handler(Type)` بتمسك نوع الخطأ في مكان واحد. والأخطاء اللي مش متوقعة تترد 500 برسالة عامة، والتفاصيل تفضل في السجل عندك بس.",
+    "en": "Right now a 422 is shaped like a list and a 404 like a piece of text. The mobile developer (you) needs one shape:\n\n`{\"error\": {\"code\": \"...\", \"message\": \"...\", \"fields\": {}}}`\n\n- `code` is fixed and meant for code: the app decides with it\n- `message` is for the user, and you can change it freely\n- `fields` lets you highlight the wrong box\n\nWith `@app.exception_handler(Type)` you catch an error type in one place. Unexpected errors are answered with 500 and a general message, and the details stay in your own log."
+   },
+   "compare": {
+    "swift": "struct APIError: Decodable, Error {\n  let code: String\n  let message: String\n  let fields: [String: String]\n}",
+    "python": "@app.exception_handler(AppError)\ndef handle(request, exc): ..."
+   },
+   "demo": {
+    "code": "from fastapi import FastAPI, Request\nfrom fastapi.responses import JSONResponse\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\n\nclass AppError(Exception):\n    def __init__(self, code: str, message: str, status: int = 400):\n        self.code, self.message, self.status = code, message, status\n\ndef body(code, message, fields=None):\n    return {\"error\": {\"code\": code, \"message\": message, \"fields\": fields or {}}}\n\n@app.exception_handler(AppError)\ndef on_app_error(request: Request, exc: AppError):\n    return JSONResponse(body(exc.code, exc.message), status_code=exc.status)\n\n@app.get(\"/listings/{listing_id}\")\ndef read(listing_id: int):\n    raise AppError(\"listing_not_found\", \"Listing not found or removed\", 404)\n\nr = TestClient(app).get(\"/listings/9\")\nprint(r.status_code)\nprint(r.json())",
+    "language": "python",
+    "steppable": true,
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/listings/9"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "اعمل handler لـ `RequestValidationError` يرجّع 422 بنفس الشكل: `code` بقيمة `invalid_input`، و`message` بقيمة `Check your data`، و`fields` قاموس اسم الحقل (آخر عنصر في `loc`) والرسالة.",
+     "en": "Create a handler for `RequestValidationError` that returns 422 in the same shape: `code` is `invalid_input`, `message` is `Check your data`, and `fields` is a dictionary of the field name (the last item in `loc`) and its message."
+    },
+    "starter": "from fastapi import FastAPI, Request\nfrom fastapi.exceptions import RequestValidationError\nfrom fastapi.responses import JSONResponse\nfrom pydantic import BaseModel, Field\n\napp = FastAPI()\n\nclass LeadIn(BaseModel):\n    name: str = Field(min_length=2)\n    budget: int = Field(gt=0)\n\n@app.post(\"/leads\", status_code=201)\ndef create(data: LeadIn):\n    return data",
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app)\nr = c.post(\"/leads\", json={\"name\": \"S\", \"budget\": 0})\nT(\"لسه 422\", lambda: r.status_code == 422)\nT(\"الشكل الموحد\", lambda: set(r.json()) == {\"error\"} and set(r.json()[\"error\"]) == {\"code\", \"message\", \"fields\"})\nT(\"الكود ثابت\", lambda: r.json()[\"error\"][\"code\"] == \"invalid_input\")\nT(\"الحقلين بالاسم\", lambda: set(r.json()[\"error\"][\"fields\"]) == {\"name\", \"budget\"}, \"err[\\\"loc\\\"][-1]\")\nT(\"كل حقل ليه رسالة\", lambda: all(isinstance(v, str) and v for v in r.json()[\"error\"][\"fields\"].values()))\nT(\"الطلب السليم شغال\", lambda: c.post(\"/leads\", json={\"name\": \"Sara\", \"budget\": 5}).status_code == 201)",
+    "checkLabels": {
+     "لسه 422": "Still 422",
+     "الشكل الموحد": "The common shape",
+     "الكود ثابت": "The code is fixed",
+     "الحقلين بالاسم": "Both fields by name",
+     "كل حقل ليه رسالة": "Every field has a message",
+     "الطلب السليم شغال": "A valid request still works"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "POST",
+     "path": "/leads",
+     "json": {
+      "name": "S",
+      "budget": 0
+     }
+    },
+    "solution": "from fastapi import FastAPI, Request\nfrom fastapi.exceptions import RequestValidationError\nfrom fastapi.responses import JSONResponse\nfrom pydantic import BaseModel, Field\n\napp = FastAPI()\n\nclass LeadIn(BaseModel):\n    name: str = Field(min_length=2)\n    budget: int = Field(gt=0)\n\n@app.exception_handler(RequestValidationError)\ndef on_invalid(request: Request, exc: RequestValidationError):\n    fields = {str(err[\"loc\"][-1]): err[\"msg\"] for err in exc.errors()}\n    return JSONResponse(\n        {\"error\": {\"code\": \"invalid_input\", \"message\": \"Check your data\", \"fields\": fields}},\n        status_code=422,\n    )\n\n@app.post(\"/leads\", status_code=201)\ndef create(data: LeadIn):\n    return data",
+    "hints": [
+     {
+      "ar": "`@app.exception_handler(RequestValidationError)` فوق دالة تاخد `request, exc`",
+      "en": "`@app.exception_handler(RequestValidationError)` above a function that takes `request, exc`"
+     },
+     {
+      "ar": "`{str(err[\"loc\"][-1]): err[\"msg\"] for err in exc.errors()}`",
+      "en": "`{str(err[\"loc\"][-1]): err[\"msg\"] for err in exc.errors()}`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "كل قسم في المستشفى بيكتب التقرير بطريقته؟ الدكتور هيتجنن. استمارة تقرير واحدة لكل الأقسام: نفس الخانات دايمًا. الـ handler هو السكرتير اللي بينقل أي ورقة للاستمارة دي.",
+     "en": "Every hospital department writes reports its own way? The doctor would go mad. One report form for all departments, always with the same boxes. The handler is the secretary who copies any sheet onto that form."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "التطبيق يعرض شاشة \"الإعلان اتأجر\" على أساس إيه؟",
+     "en": "What does the app rely on to show the \"this listing was rented\" screen?"
+    },
+    "options": [
+     {
+      "ar": "نص message",
+      "en": "The message text"
+     },
+     {
+      "ar": "code",
+      "en": "code"
+     },
+     {
+      "ar": "طول الرد",
+      "en": "The length of the response"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "النص بيتغير ويتترجم، والـ code وعد ثابت.",
+     "en": "Text changes and gets translated. The code is a fixed promise."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "AppError وexception_handler وشكل موحد.",
+     "en": "AppError, exception_handler and one shape."
+    },
+    "inYourProject": {
+     "ar": "struct واحد في سويفت يقرا كل أخطاء aqar-api.",
+     "en": "A single struct in Swift reads every error from aqar-api."
+    },
+    "next": {
+     "ar": "نمنع البيانات الداخلية من الخروج.",
+     "en": "Next: keeping internal data from getting out."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-08-4",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "اللي بيخرج بحساب",
+    "en": "What goes out is chosen"
+   },
+   "goal": {
+    "ar": "تليفون المالك ما يظهرش للزوار أبدًا.",
+    "en": "The owner's phone number never shows to visitors."
+   },
+   "explain": {
+    "ar": "أكتر تسريب بيانات بيحصل مش من اختراق، بيحصل من `return row`. جدول الإعلانات فيه تليفون المالك وعمولتك، ورجّعتهم كلهم للموبايل.\n\nالحل نموذج للخارج: `-> ListingOut` على الدالة، وFastAPI يرمي أي حقل مش فيه. **قايمة مسموحات** مش قايمة ممنوعات: عمود جديد بكرة مش هيتسرّب لأنه مش في القايمة.\n\nالأدمن له نموذج تاني `ListingAdmin` بيورث من العام ويزوّد.",
+    "en": "Most data leaks do not come from a break-in, they come from `return row`. The listings table holds the owner's phone and your commission, and you just sent it all to the phone.\n\nThe answer is an output model: `-> ListingOut` on the function, and FastAPI drops any field that is not in it. It is an **allow list**, not a block list: tomorrow's new column will not leak, because it is not on the list.\n\nThe admin gets another model, `ListingAdmin`, that inherits from the public one and adds to it."
+   },
+   "compare": {
+    "swift": "// Decodable ignores extra fields\n// but they already reached the phone",
+    "python": "@app.get(\"/listings\")\ndef list_ads() -> list[ListingOut]:\n    return ROWS"
+   },
+   "demo": {
+    "code": "from fastapi import FastAPI\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel\n\napp = FastAPI()\nROWS = [{\"id\": 1, \"title\": \"2-bedroom flat\", \"price\": 350,\n         \"owner_phone\": \"+96599999999\", \"commission\": 175}]\n\nclass ListingOut(BaseModel):\n    id: int\n    title: str\n    price: int\n\nclass ListingAdmin(ListingOut):\n    owner_phone: str\n    commission: int\n\n@app.get(\"/leaky\")\ndef leaky():\n    return ROWS\n\n@app.get(\"/listings\")\ndef public() -> list[ListingOut]:\n    return ROWS\n\n@app.get(\"/admin/listings\")\ndef admin() -> list[ListingAdmin]:\n    return ROWS\n\nc = TestClient(app)\nfor url in [\"/leaky\", \"/listings\", \"/admin/listings\"]:\n    print(url, list(c.get(url).json()[0]))",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "صفحة المكتب العامة بتسرّب. اعمل `OfficePublic` فيه `name` و`slug` و`whatsapp` بس، و`OfficeAdmin` بيورث منه ويزوّد `plan` و`monthly_fee`. ووصّل كل مسار بنموذجه. **متلمسش** `ROW`.",
+     "en": "The public office page is leaking. Create `OfficePublic` with only `name`, `slug` and `whatsapp`, and `OfficeAdmin` that inherits from it and adds `plan` and `monthly_fee`. Connect each route to its model. **Do not touch** `ROW`."
+    },
+    "starter": "from fastapi import FastAPI\nfrom pydantic import BaseModel\n\napp = FastAPI()\nROW = {\"name\": \"Almadar\", \"slug\": \"almadar\", \"whatsapp\": \"+96555512345\",\n       \"plan\": \"pro\", \"monthly_fee\": 25, \"admin_password_hash\": \"$argon2id$...\"}\n\n@app.get(\"/offices/almadar\")\ndef public_office():\n    return ROW\n\n@app.get(\"/admin/offices/almadar\")\ndef admin_office():\n    return ROW",
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app)\npub, adm = c.get(\"/offices/almadar\").json(), c.get(\"/admin/offices/almadar\").json()\nT(\"العام 3 حقول بس\", lambda: set(pub) == {\"name\", \"slug\", \"whatsapp\"})\nT(\"الأدمن شايف الباقة والرسوم\", lambda: adm[\"plan\"] == \"pro\" and adm[\"monthly_fee\"] == 25)\nT(\"الهاش مش طالع لأي حد\", lambda: \"admin_password_hash\" not in pub and \"admin_password_hash\" not in adm)\nT(\"الأدمن بيورث من العام\", lambda: issubclass(OfficeAdmin, OfficePublic))\nT(\"الصف الأصلي سليم\", lambda: \"admin_password_hash\" in ROW)",
+    "checkLabels": {
+     "العام 3 حقول بس": "The public one has only 3 fields",
+     "الأدمن شايف الباقة والرسوم": "The admin sees the plan and the fee",
+     "الهاش مش طالع لأي حد": "The hash does not go out to anyone",
+     "الأدمن بيورث من العام": "The admin model inherits from the public one",
+     "الصف الأصلي سليم": "The original row is intact"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/offices/almadar"
+    },
+    "solution": "from fastapi import FastAPI\nfrom pydantic import BaseModel\n\napp = FastAPI()\nROW = {\"name\": \"Almadar\", \"slug\": \"almadar\", \"whatsapp\": \"+96555512345\",\n       \"plan\": \"pro\", \"monthly_fee\": 25, \"admin_password_hash\": \"$argon2id$...\"}\n\nclass OfficePublic(BaseModel):\n    name: str\n    slug: str\n    whatsapp: str\n\nclass OfficeAdmin(OfficePublic):\n    plan: str\n    monthly_fee: int\n\n@app.get(\"/offices/almadar\")\ndef public_office() -> OfficePublic:\n    return ROW\n\n@app.get(\"/admin/offices/almadar\")\ndef admin_office() -> OfficeAdmin:\n    return ROW",
+    "hints": [
+     {
+      "ar": "`class OfficeAdmin(OfficePublic):` وجواه الزيادة بس.",
+      "en": "`class OfficeAdmin(OfficePublic):` with only the extra fields inside."
+     },
+     {
+      "ar": "اكتب النوع بعد السهم: `def public_office() -> OfficePublic:`",
+      "en": "Write the type after the arrow: `def public_office() -> OfficePublic:`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "واجهة محل زجاج: العميل يشوف اللي **إنت** حطيته في الفاترينة. من غير نموذج خارج، إنت فاتح المخزن ومكتوب على الباب \"من فضلك متبصش\".",
+     "en": "A glass shop window: customers see what **you** put on display. With no output model you have opened the storeroom and hung a sign saying \"please do not look\"."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "زوّدت عمود `owner_civil_id` في الجدول. مين يحميك؟",
+     "en": "You added a column `owner_civil_id` to the table. What protects you?"
+    },
+    "options": [
+     {
+      "ar": "قايمة ممنوعات",
+      "en": "A block list"
+     },
+     {
+      "ar": "نموذج الخارج",
+      "en": "The output model"
+     },
+     {
+      "ar": "اسم المسار",
+      "en": "The path name"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "اللي مش مكتوب فيه ما بيخرجش.",
+     "en": "What is not written in it does not go out."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "نماذج الخارج والوراثة بينها.",
+     "en": "Output models and inheritance between them."
+    },
+    "inYourProject": {
+     "ar": "افتح Network على صفحة مكتب في AqarFinder ودوّر على حقل مالوش لازمة يوصل للزائر.",
+     "en": "Open Network on an office page in AqarFinder and look for a field that has no reason to reach a visitor."
+    },
+    "next": {
+     "ar": "نشيل التكرار بـ Depends.",
+     "en": "Next: removing repetition with Depends."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-08-5",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "Depends: قطع غيار",
+    "en": "Depends: spare parts"
+   },
+   "goal": {
+    "ar": "الصفحات والإعدادات والبحث عن المكتب في سطر واحد.",
+    "en": "Pages, settings and finding the office in one line."
+   },
+   "explain": {
+    "ar": "`Depends` بيقول لـ FastAPI: \"قبل ما تشغّل الدالة دي، شغّل دي وابعتلي ناتجها\". زي `@Environment` في SwiftUI.\n\nبتستخدمه لـ: الصفحات (`limit` و`offset`)، والمكتب من الرابط أو 404، والمستخدم الحالي، وجلسة الداتابيز. ومع `yield` اللي بعدها بيتنفذ لما الطلب يخلص، فتقفل اللي فتحته.\n\nوفي الاختبارات تبدّله بـ `app.dependency_overrides`، من غير ما تلمس الكود.",
+    "en": "`Depends` tells FastAPI: \"before you run this function, run that one and send me its result\". It is like `@Environment` in SwiftUI.\n\nUse it for: pages (`limit` and `offset`), the office from the link or a 404, the current user, and the database session. With `yield`, whatever comes after it runs when the request ends, so you close what you opened.\n\nIn tests you replace it with `app.dependency_overrides`, without touching the code."
+   },
+   "compare": {
+    "swift": "@Environment(\\.dismiss) var dismiss\n@EnvironmentObject var session: Session",
+    "python": "Office = Annotated[dict, Depends(get_office)]\n\ndef stats(office: Office): ..."
+   },
+   "demo": {
+    "code": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, HTTPException, Query\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\nOFFICES = {\"almadar\": {\"slug\": \"almadar\", \"name\": \"Almadar\"}}\n\ndef get_office(slug: str) -> dict:\n    if slug not in OFFICES:\n        raise HTTPException(404, \"Office not found\")\n    return OFFICES[slug]\n\ndef get_session():\n    print(\"  open session\")\n    try:\n        yield \"session\"\n    finally:\n        print(\"  close session\")\n\nOffice = Annotated[dict, Depends(get_office)]\nDB = Annotated[str, Depends(get_session)]\n\n@app.get(\"/offices/{slug}/stats\")\ndef stats(office: Office, db: DB):\n    print(\"  working:\", office[\"name\"], db)\n    return {\"office\": office[\"name\"], \"views\": 120}\n\nc = TestClient(app)\nfor slug in [\"almadar\", \"nope\"]:\n    print(slug)\n    print(\"  status:\", c.get(f\"/offices/{slug}/stats\").status_code)",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب dependency اسمها `get_page` فيها `limit` من 1 لـ 50 افتراضيه 20، و`page` من 1 افتراضيه 1، وترجّع `Page(limit, offset)`. واستخدمها في المسارين.",
+     "en": "Write a dependency called `get_page` with `limit` from 1 to 50 (default 20) and `page` from 1 (default 1). It returns `Page(limit, offset)`. Use it in both routes."
+    },
+    "starter": "from dataclasses import dataclass\nfrom typing import Annotated\nfrom fastapi import Depends, FastAPI, Query\n\napp = FastAPI()\nLISTINGS = [{\"id\": i, \"title\": f\"Listing {i}\"} for i in range(1, 61)]\nLEADS = [{\"id\": i, \"name\": f\"Client {i}\"} for i in range(1, 6)]\n\n@dataclass\nclass Page:\n    limit: int\n    offset: int\n\n@app.get(\"/listings\")\ndef listings():\n    return LISTINGS\n\n@app.get(\"/leads\")\ndef leads():\n    return LEADS",
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app)\nids = lambda u: [a[\"id\"] for a in c.get(u).json()]\nT(\"الافتراضي 20\", lambda: len(ids(\"/listings\")) == 20)\nT(\"الصفحة التانية\", lambda: ids(\"/listings?limit=3&page=2\") == [4, 5, 6], \"offset = (page - 1) * limit\")\nT(\"limit بحد أقصى 50\", lambda: c.get(\"/listings?limit=51\").status_code == 422)\nT(\"page من 1\", lambda: c.get(\"/listings?page=0\").status_code == 422)\nT(\"نفس الـ dependency في leads\", lambda: ids(\"/leads?limit=2&page=3\") == [5])\nT(\"الدالة موجودة ومستخدمة مرتين\", lambda: src.count(\"Depends(get_page)\") >= 1 and src.count(\"def get_page\") == 1)",
+    "checkLabels": {
+     "الافتراضي 20": "The default is 20",
+     "الصفحة التانية": "The second page",
+     "limit بحد أقصى 50": "limit is 50 at most",
+     "page من 1": "page starts at 1",
+     "نفس الـ dependency في leads": "The same dependency in leads",
+     "الدالة موجودة ومستخدمة مرتين": "The function exists and is used twice"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/listings?limit=3&page=2"
+    },
+    "solution": "from dataclasses import dataclass\nfrom typing import Annotated\nfrom fastapi import Depends, FastAPI, Query\n\napp = FastAPI()\nLISTINGS = [{\"id\": i, \"title\": f\"Listing {i}\"} for i in range(1, 61)]\nLEADS = [{\"id\": i, \"name\": f\"Client {i}\"} for i in range(1, 6)]\n\n@dataclass\nclass Page:\n    limit: int\n    offset: int\n\ndef get_page(\n    limit: Annotated[int, Query(ge=1, le=50)] = 20,\n    page: Annotated[int, Query(ge=1)] = 1,\n) -> Page:\n    return Page(limit=limit, offset=(page - 1) * limit)\n\nPaging = Annotated[Page, Depends(get_page)]\n\n@app.get(\"/listings\")\ndef listings(page: Paging):\n    return LISTINGS[page.offset:page.offset + page.limit]\n\n@app.get(\"/leads\")\ndef leads(page: Paging):\n    return LEADS[page.offset:page.offset + page.limit]",
+    "hints": [
+     {
+      "ar": "مدخلات `get_page` بتتقري من الاستعلام زي أي endpoint.",
+      "en": "The inputs of `get_page` are read from the query like any endpoint."
+     },
+     {
+      "ar": "`Paging = Annotated[Page, Depends(get_page)]` وبعدها `page: Paging` في كل دالة.",
+      "en": "`Paging = Annotated[Page, Depends(get_page)]`, then `page: Paging` in each function."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "الشيف ما بيقشّرش البصل كل مرة: مساعد بيحضّر \"ميز أون بلاس\" قبل ما الطبق يبدأ. `Depends` هو المساعد: كل طبق يقول محتاج إيه، يلاقيه جاهز على الترابيزة.",
+     "en": "A chef does not peel onions every time: an assistant prepares everything before the dish begins. `Depends` is that assistant: each dish says what it needs and finds it ready on the table."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "الكود بعد `yield` في dependency بيشتغل إمتى؟",
+     "en": "When does the code after `yield` in a dependency run?"
+    },
+    "options": [
+     {
+      "ar": "قبل الـ endpoint",
+      "en": "Before the endpoint"
+     },
+     {
+      "ar": "بعد ما الطلب يخلص، حتى لو حصل خطأ",
+      "en": "After the request ends, even if there was an error"
+     },
+     {
+      "ar": "أبدًا",
+      "en": "Never"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "عشان كده الجلسة بتتقفل دايمًا لو حطيتها في finally.",
+     "en": "That is why the session always closes if you put that in finally."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "Depends وyield وAnnotated المسمّى.",
+     "en": "Depends, yield and a named Annotated."
+    },
+    "inYourProject": {
+     "ar": "سطر `office: Office` يغني عن نفس الفحص في 12 مسار.",
+     "en": "One line, `office: Office`, replaces the same check in 12 routes."
+    },
+    "next": {
+     "ar": "مشروع الأسبوع: فورم العميل.",
+     "en": "This week's project: the customer form."
+    }
+   },
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-08-6",
+   "kind": "code",
+   "minutes": 18,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: فورم طلب عميل",
+    "en": "Project: customer request form"
+   },
+   "goal": {
+    "ar": "فورم محكم: ينضّف، ويرفض، ويمسك المكرر والسبام.",
+    "en": "A solid form: it cleans, refuses, and catches repeats and spam."
+   },
+   "explain": {
+    "ar": "فورم \"تواصل مع المكتب\" هو أكتر باب بيتضرب في أي موقع. هنحط 4 طبقات:\n\n1. تنضيف وتحقق (التليفون والاسم)\n2. **Honeypot**: خانة `website` مخفية في الصفحة. الإنسان مش شايفها، والبوت بيملاها. لو مليانة رد 201 عادي **من غير ما تحفظ**، عشان البوت ما يتعلمش\n3. مكرر: نفس التليفون على نفس الإعلان 409\n4. أخطاء بالشكل الموحد",
+    "en": "The \"contact the office\" form is the most attacked door on any website. We will add 4 layers:\n\n1. Cleaning and checking (phone and name)\n2. A **honeypot**: a hidden field `website` in the page. A person does not see it, a bot fills it in. If it is filled, answer a normal 201 **without saving**, so the bot learns nothing\n3. A repeat: the same phone on the same listing gives 409\n4. Errors in the common shape"
+   },
+   "demo": {
+    "code": "from pydantic import BaseModel\n\nclass Form(BaseModel):\n    name: str\n    website: str = \"\"   # hidden field in the page\n\ndef is_bot(form: Form) -> bool:\n    return bool(form.website.strip())\n\nprint(is_bot(Form(name=\"Sara\")))\nprint(is_bot(Form(name=\"Buy now\", website=\"http://spam.example\")))",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "`POST /leads`:\n- `name` من 2 لـ 60 حرف بعد شيل المسافات، و`phone` بـ `normalize_phone` الجاهزة، و`listing_id` رقم، و`website` افتراضيه فاضي\n- بوت: 201 و`{\"id\": 0, \"status\": \"new\"}` ومن غير حفظ\n- مكرر (نفس التليفون والإعلان): `AppError(\"duplicate_lead\", ..., 409)`\n- سليم: 201 و`{\"id\": n, \"status\": \"new\"}`، **من غير** ما ترجّع التليفون",
+     "en": "`POST /leads`:\n- `name` is 2 to 60 letters after trimming, `phone` uses the ready `normalize_phone`, `listing_id` is a number, and `website` is empty by default\n- a bot: 201 and `{\"id\": 0, \"status\": \"new\"}`, with nothing saved\n- a repeat (same phone and listing): `AppError(\"duplicate_lead\", ..., 409)`\n- valid: 201 and `{\"id\": n, \"status\": \"new\"}`, **without** returning the phone"
+    },
+    "starter": "import re\nfrom typing import Annotated\nfrom fastapi import FastAPI\nfrom fastapi.responses import JSONResponse\nfrom pydantic import AfterValidator, BaseModel, ConfigDict, Field\n\napp = FastAPI()\nLEADS: list[dict] = []\n\nclass AppError(Exception):\n    def __init__(self, code: str, message: str, status: int = 400):\n        self.code, self.message, self.status = code, message, status\n\n@app.exception_handler(AppError)\ndef on_app_error(request, exc):\n    return JSONResponse({\"error\": {\"code\": exc.code, \"message\": exc.message}}, exc.status)\n\ndef normalize_phone(raw: str) -> str:\n    digits = re.sub(r\"\\D\", \"\", raw.translate(str.maketrans(\"٠١٢٣٤٥٦٧٨٩\", \"0123456789\")))\n    digits = re.sub(r\"^(00)?965\", \"\", digits)\n    if not re.fullmatch(r\"[24569]\\d{7}\", digits):\n        raise ValueError(\"Must be an 8-digit Kuwaiti number\")\n    return \"+965\" + digits\n\n# continue: LeadIn, then the route",
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app)\nLEADS.clear()\nsend = lambda **k: c.post(\"/leads\", json={\"name\": \"Sara\", \"phone\": \"5551 2345\", \"listing_id\": 7, **k})\nr = send()\nT(\"طلب سليم 201\", lambda: r.status_code == 201 and r.json() == {\"id\": 1, \"status\": \"new\"})\nT(\"التليفون اتخزن موحد\", lambda: LEADS[0][\"phone\"] == \"+96555512345\")\nT(\"مكرر بشكل مختلف 409\", lambda: send(phone=\"+965-55512345\").status_code == 409)\nT(\"كود الخطأ duplicate_lead\", lambda: send().json()[\"error\"][\"code\"] == \"duplicate_lead\")\nT(\"نفس العميل وإعلان تاني عادي\", lambda: send(listing_id=8).status_code == 201)\nn = len(LEADS)\nb = send(website=\"http://x.y\", listing_id=9)\nT(\"البوت ياخد 201 وما يتحفظش\", lambda: b.status_code == 201 and b.json()[\"id\"] == 0 and len(LEADS) == n)\nT(\"اسم مسافات بس 422\", lambda: send(name=\"    \", listing_id=10).status_code == 422, \"ConfigDict(str_strip_whitespace=True)\")\nT(\"تليفون غلط 422\", lambda: send(phone=\"123\").status_code == 422)",
+    "checkLabels": {
+     "طلب سليم 201": "A valid request gives 201",
+     "التليفون اتخزن موحد": "The phone was stored in one form",
+     "مكرر بشكل مختلف 409": "A repeat written differently gives 409",
+     "كود الخطأ duplicate_lead": "The error code is duplicate_lead",
+     "نفس العميل وإعلان تاني عادي": "The same customer on another listing is fine",
+     "البوت ياخد 201 وما يتحفظش": "The bot gets 201 and is not saved",
+     "اسم مسافات بس 422": "A name made only of spaces gives 422",
+     "تليفون غلط 422": "A bad phone gives 422"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "POST",
+     "path": "/leads",
+     "json": {
+      "name": "Sara",
+      "phone": "5551 2345",
+      "listing_id": 7
+     }
+    },
+    "solution": "import re\nfrom typing import Annotated\nfrom fastapi import FastAPI\nfrom fastapi.responses import JSONResponse\nfrom pydantic import AfterValidator, BaseModel, ConfigDict, Field\n\napp = FastAPI()\nLEADS: list[dict] = []\n\nclass AppError(Exception):\n    def __init__(self, code: str, message: str, status: int = 400):\n        self.code, self.message, self.status = code, message, status\n\n@app.exception_handler(AppError)\ndef on_app_error(request, exc):\n    return JSONResponse({\"error\": {\"code\": exc.code, \"message\": exc.message}}, exc.status)\n\ndef normalize_phone(raw: str) -> str:\n    digits = re.sub(r\"\\D\", \"\", raw.translate(str.maketrans(\"٠١٢٣٤٥٦٧٨٩\", \"0123456789\")))\n    digits = re.sub(r\"^(00)?965\", \"\", digits)\n    if not re.fullmatch(r\"[24569]\\d{7}\", digits):\n        raise ValueError(\"Must be an 8-digit Kuwaiti number\")\n    return \"+965\" + digits\n\nclass LeadIn(BaseModel):\n    model_config = ConfigDict(str_strip_whitespace=True)\n\n    name: str = Field(min_length=2, max_length=60)\n    phone: Annotated[str, AfterValidator(normalize_phone)]\n    listing_id: int\n    website: str = \"\"\n\nclass LeadOut(BaseModel):\n    id: int\n    status: str\n\n@app.post(\"/leads\", status_code=201)\ndef create_lead(data: LeadIn) -> LeadOut:\n    if data.website:\n        return LeadOut(id=0, status=\"new\")\n    for lead in LEADS:\n        if (lead[\"phone\"], lead[\"listing_id\"]) == (data.phone, data.listing_id):\n            raise AppError(\"duplicate_lead\", \"We already have your request and will call you\", 409)\n    lead = {\"id\": len(LEADS) + 1, **data.model_dump(exclude={\"website\"}), \"status\": \"new\"}\n    LEADS.append(lead)\n    return LeadOut(id=lead[\"id\"], status=\"new\")",
+    "hints": [
+     {
+      "ar": "النموذج: `phone: Annotated[str, AfterValidator(normalize_phone)]`",
+      "en": "The model: `phone: Annotated[str, AfterValidator(normalize_phone)]`"
+     },
+     {
+      "ar": "ترتيب الفحص: بوت، بعده مكرر، بعده الحفظ.",
+      "en": "Order of checks: bot, then repeat, then saving."
+     },
+     {
+      "ar": "المقارنة بعد التوحيد، فـ `data.phone` جاهز.",
+      "en": "Compare after normalizing, so `data.phone` is ready to use."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "باب نادي فيه 4 موظفين ورا بعض: واحد يظبط هدومك، وواحد يكشف المتسللين من غير ما يقولهم، وواحد يتأكد إنك مش داخل مرتين، والأخير يكتب اسمك. كل واحد شغلته سطرين.",
+     "en": "A club door with 4 staff in a row: one fixes your clothes, one spots intruders without telling them, one makes sure you are not entering twice, and the last writes your name down. Each one's job is two lines."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه بنرد على البوت بـ 201؟",
+     "en": "Why do we answer the bot with 201?"
+    },
+    "options": [
+     {
+      "ar": "كرم",
+      "en": "Kindness"
+     },
+     {
+      "ar": "عشان ما يعرفش إنه اتكشف فيغيّر طريقته",
+      "en": "So it does not know it was caught and change its method"
+     },
+     {
+      "ar": "غلطة",
+      "en": "A mistake"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "لو رديت 400 هيجرّب من غير الخانة دي.",
+     "en": "If you answer 400 it will try again without that field."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "فورم حقيقي بـ 4 طبقات حماية.",
+     "en": "A real form with 4 layers of protection."
+    },
+    "inYourProject": {
+     "ar": "ركّبه مكان فورم التواصل الحالي في AqarFinder: نفس الشكل للويب والموبايل.",
+     "en": "Put it in place of the current contact form in AqarFinder: the same shape for web and mobile."
+    },
+    "next": {
+     "ar": "اختبار الدور التامن، وبعده الخزنة.",
+     "en": "The eighth floor test, then the vault."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic"
+   ],
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-08-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "حجز معاينة",
+    "en": "Booking a viewing"
+   },
+   "task": {
+    "ar": "اكتب نموذج `ViewingIn`: `listing_id` رقم موجب، و`starts_at` تاريخ ووقت **فيه منطقة زمنية**، و`minutes` واحدة من 15 أو 30 أو 60 (افتراضي 30). وقاعدتين:\n- الموعد لازم بعد `NOW`\n- بتوقيت الكويت يكون من الساعة 9 الصبح لحد قبل 9 بالليل\n\nو`POST /viewings` يرجّع 201 وفيه `starts_at` محوّل لـ UTC.",
+    "en": "Write a model `ViewingIn`: `listing_id` is a positive number, `starts_at` is a date and time **with a time zone**, and `minutes` is one of 15, 30 or 60 (default 30). Two rules:\n- the appointment must be after `NOW`\n- in Kuwait time it must be from 9 in the morning until before 9 at night\n\nAnd `POST /viewings` returns 201 with `starts_at` converted to UTC."
+   },
+   "starter": "from datetime import UTC, datetime\nfrom typing import Literal\nfrom zoneinfo import ZoneInfo\nfrom fastapi import FastAPI\nfrom pydantic import BaseModel\n\nNOW = datetime(2040, 1, 5, 8, 0, tzinfo=UTC)\nKUWAIT = ZoneInfo(\"Asia/Kuwait\")\napp = FastAPI()",
+   "checks": "from fastapi.testclient import TestClient\nc = TestClient(app)\ngo = lambda t, **k: c.post(\"/viewings\", json={\"listing_id\": 1, \"starts_at\": t, **k})\nT(\"ميعاد سليم 201\", lambda: go(\"2040-01-06T10:00:00+03:00\").status_code == 201)\nT(\"اتحوّل UTC\", lambda: go(\"2040-01-06T10:00:00+03:00\").json()[\"starts_at\"].startswith(\"2040-01-06T07:00:00\"), \"value.astimezone(UTC)\")\nT(\"minutes افتراضي 30\", lambda: ViewingIn(listing_id=1, starts_at=\"2040-01-06T10:00:00+03:00\").minutes == 30)\nT(\"45 دقيقة مرفوضة\", lambda: go(\"2040-01-06T10:00:00+03:00\", minutes=45).status_code == 422)\nT(\"ميعاد فات مرفوض\", lambda: go(\"2040-01-05T10:00:00+03:00\").status_code == 422)\nT(\"من غير منطقة زمنية مرفوض\", lambda: go(\"2040-01-06T10:00:00\").status_code == 422)\nT(\"8:30 الصبح مرفوض\", lambda: go(\"2040-01-06T08:30:00+03:00\").status_code == 422)\nT(\"9 بالليل مرفوض و8:59 مقبول\", lambda: go(\"2040-01-06T21:00:00+03:00\").status_code == 422 and go(\"2040-01-06T17:59:00Z\").status_code == 201)\nT(\"listing_id موجب\", lambda: c.post(\"/viewings\", json={\"listing_id\": 0, \"starts_at\": \"2040-01-06T10:00:00+03:00\"}).status_code == 422)",
+   "checkLabels": {
+    "ميعاد سليم 201": "A valid appointment gives 201",
+    "اتحوّل UTC": "Converted to UTC",
+    "minutes افتراضي 30": "minutes defaults to 30",
+    "45 دقيقة مرفوضة": "45 minutes is refused",
+    "ميعاد فات مرفوض": "An appointment in the past is refused",
+    "من غير منطقة زمنية مرفوض": "No time zone is refused",
+    "8:30 الصبح مرفوض": "8:30 in the morning is refused",
+    "9 بالليل مرفوض و8:59 مقبول": "9 at night is refused and 8:59 is accepted",
+    "listing_id موجب": "listing_id is positive"
+   },
+   "solution": "from datetime import UTC, datetime\nfrom typing import Literal\nfrom zoneinfo import ZoneInfo\nfrom fastapi import FastAPI\nfrom pydantic import BaseModel, Field, field_validator\n\nNOW = datetime(2040, 1, 5, 8, 0, tzinfo=UTC)\nKUWAIT = ZoneInfo(\"Asia/Kuwait\")\napp = FastAPI()\n\nclass ViewingIn(BaseModel):\n    listing_id: int = Field(gt=0)\n    starts_at: datetime\n    minutes: Literal[15, 30, 60] = 30\n\n    @field_validator(\"starts_at\")\n    @classmethod\n    def check_time(cls, value: datetime) -> datetime:\n        if value.tzinfo is None:\n            raise ValueError(\"Time needs a timezone\")\n        if value <= NOW:\n            raise ValueError(\"That time has passed\")\n        if not 9 <= value.astimezone(KUWAIT).hour < 21:\n            raise ValueError(\"Viewings are from 9 AM to 9 PM\")\n        return value.astimezone(UTC)\n\n@app.post(\"/viewings\", status_code=201)\ndef book(data: ViewingIn):\n    return data",
+   "packages": [
+    "fastapi[standard]",
+    "pydantic"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-08-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "سد التسريب",
+    "en": "Stop the leak"
+   },
+   "task": {
+    "ar": "المسار ده بيرجّع كل حاجة. المطلوب من غير ما تغيّر `ROWS`:\n- `GET /listings` يرجّع `id` و`title` و`price` و`office` (اسم المكتب **كنص**)\n- يستخدم dependency اسمها `get_limit` من 1 لـ 10 افتراضيها 2",
+    "en": "This route returns everything. What we want, without changing `ROWS`:\n- `GET /listings` returns `id`, `title`, `price` and `office` (the office name **as text**)\n- it uses a dependency called `get_limit` from 1 to 10, default 2"
+   },
+   "starter": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, Query\nfrom pydantic import BaseModel\n\napp = FastAPI()\nROWS = [{\"id\": i, \"title\": f\"Flat {i}\", \"price\": 300 + i, \"owner_phone\": \"+96599999999\",\n         \"office\": {\"name\": \"Almadar\", \"monthly_fee\": 25}} for i in range(1, 13)]\n\n@app.get(\"/listings\")\ndef listings():\n    return ROWS",
+   "checks": "from fastapi.testclient import TestClient\nc = TestClient(app)\nT(\"الافتراضي 2\", lambda: len(c.get(\"/listings\").json()) == 2)\nT(\"limit=5\", lambda: len(c.get(\"/listings?limit=5\").json()) == 5)\nT(\"limit=11 مرفوض\", lambda: c.get(\"/listings?limit=11\").status_code == 422)\nT(\"الحقول الأربعة بس\", lambda: set(c.get(\"/listings\").json()[0]) == {\"id\", \"title\", \"price\", \"office\"})\nT(\"المكتب نص\", lambda: c.get(\"/listings\").json()[0][\"office\"] == \"Almadar\")\nT(\"مفيش أثر للتليفون أو الرسوم\", lambda: \"9999\" not in c.get(\"/listings?limit=10\").text and \"monthly_fee\" not in c.get(\"/listings\").text)\nT(\"get_limit عن طريق Depends\", lambda: \"Depends(get_limit)\" in src)\nT(\"ROWS سليمة\", lambda: ROWS[0][\"office\"][\"monthly_fee\"] == 25)",
+   "checkLabels": {
+    "الافتراضي 2": "The default is 2",
+    "limit=11 مرفوض": "limit=11 is refused",
+    "الحقول الأربعة بس": "Only the four fields",
+    "المكتب نص": "The office is text",
+    "مفيش أثر للتليفون أو الرسوم": "No trace of the phone or the fees",
+    "get_limit عن طريق Depends": "get_limit through Depends",
+    "ROWS سليمة": "ROWS is intact"
+   },
+   "solution": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, Query\nfrom pydantic import BaseModel\n\napp = FastAPI()\nROWS = [{\"id\": i, \"title\": f\"Flat {i}\", \"price\": 300 + i, \"owner_phone\": \"+96599999999\",\n         \"office\": {\"name\": \"Almadar\", \"monthly_fee\": 25}} for i in range(1, 13)]\n\nclass ListingOut(BaseModel):\n    id: int\n    title: str\n    price: int\n    office: str\n\ndef get_limit(limit: Annotated[int, Query(ge=1, le=10)] = 2) -> int:\n    return limit\n\n@app.get(\"/listings\")\ndef listings(limit: Annotated[int, Depends(get_limit)]) -> list[ListingOut]:\n    return [ListingOut(**{**row, \"office\": row[\"office\"][\"name\"]}) for row in ROWS[:limit]]",
+   "packages": [
+    "fastapi[standard]",
+    "pydantic"
+   ],
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "بوابة تفتيش لـ aqar-api",
+   "en": "A checkpoint for aqar-api"
+  },
+  "why": {
+   "ar": "النماذج دي هي العقد بين الباك-إند وكل تطبيق هيكلمه.",
+   "en": "These models are the contract between the backend and every app that will talk to it."
+  },
+  "steps": [
+   {
+    "ar": "جرّب فورم التواصل الحالي في AqarFinder بـ 5 مدخلات غلط (اسم فاضي، تليفون 3 أرقام، تليفون بأرقام عربي، نفس الطلب مرتين، نص 5000 حرف) واكتب إيه اللي عدّى.",
+    "en": "Try AqarFinder's current contact form with 5 bad inputs (an empty name, a 3-digit phone, a phone in Arabic digits, the same request twice, a text of 5000 letters) and write down what got through."
+   },
+   {
+    "ar": "انقل `LeadIn` و`AppError` والـ handlers لـ aqar-api في ملفات: `schemas.py` و`errors.py`.",
+    "en": "Move `LeadIn`, `AppError` and the handlers to aqar-api in two files: `schemas.py` and `errors.py`."
+   },
+   {
+    "ar": "اعمل نموذج خارج لكل نوع عندك، وراجع إن مفيش حقل داخلي فيه.",
+    "en": "Create an output model for each type you have, and check that none of them holds an internal field."
+   },
+   {
+    "ar": "في سويفت اعمل `struct APIError: Decodable` واعرض رسالة السيرفر في Alert.",
+    "en": "In Swift, create `struct APIError: Decodable` and show the server's message in an Alert."
+   }
+  ],
+  "question": {
+   "ar": "كام مدخل من الخمسة عدّى من الفورم القديم؟",
+   "en": "How many of the five inputs got through the old form?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "APIError.swift",
+     "en": "APIError.swift"
+    },
+    "code": "struct APIErrorBody: Decodable {\n    struct Detail: Decodable {\n        let code: String\n        let message: String\n        let fields: [String: String]?\n    }\n    let error: Detail\n}\n\nfunc send(_ request: URLRequest) async throws -> Data {\n    let (data, response) = try await URLSession.shared.data(for: request)\n    let status = (response as! HTTPURLResponse).statusCode\n    guard (200..<300).contains(status) else {\n        if let body = try? JSONDecoder().decode(APIErrorBody.self, from: data) {\n            throw AppError.server(code: body.error.code, message: body.error.message)\n        }\n        throw AppError.status(status)\n    }\n    return data\n}\n\nenum AppError: Error {\n    case server(code: String, message: String)\n    case status(Int)\n}",
+    "language": "swift"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "Pydantic",
+   "url": "https://docs.pydantic.dev/latest/"
+  },
+  {
+   "title": "FastAPI: Dependencies",
+   "url": "https://fastapi.tiangolo.com/tutorial/dependencies/"
+  }
+ ]
+}

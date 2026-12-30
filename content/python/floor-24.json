@@ -1,0 +1,839 @@
+{
+ "n": 24,
+ "title": {
+  "ar": "المشروع: المخطط",
+  "en": "The project: the plan"
+ },
+ "topics": {
+  "ar": "منصة عقارات من الصفر: التصميم والأساس",
+  "en": "A property platform from scratch: design and foundation"
+ },
+ "ships": {
+  "ar": "سكيمة وعقد API كاملين",
+  "en": "A full schema and API contract"
+ },
+ "story": {
+  "ar": "23 دور تحتك. دلوقتي هتبني برج جديد لوحدك من أول حجر: منصة عقارات اسمها **دار**. فيها مكاتب وإعلانات وبحث وعملاء وأدمن، على 3 أسابيع. الأسبوع ده مفيش شاشات: بنرسم ونصبّ الأساس. أغلب المشاريع اللي بتموت، بتموت عشان الأسبوع ده اتنط.",
+  "en": "23 floors below you. Now you build a new tower on your own from the first stone: a real-estate platform called **Dar**. It has offices, listings, search, customers and an admin, over 3 weeks. This week has no screens: we draw and pour the foundation. Most projects that die, die because this week was skipped."
+ },
+ "lessons": [
+  {
+   "id": "py-24-1",
+   "kind": "sql",
+   "minutes": 12,
+   "title": {
+    "ar": "من الكلام للجداول",
+    "en": "From words to tables"
+   },
+   "goal": {
+    "ar": "سكيمة بترفض أي بيانات مالهاش معنى.",
+    "en": "A schema that refuses any data that makes no sense."
+   },
+   "explain": {
+    "ar": "العميل قال: \"مكاتب بتنزّل إعلانات بصور، والناس تبعت طلبات، والمكتب يتابعها\". الترجمة:\n\n- **الأسماء** جداول: مكتب، مستخدم، إعلان، صورة، طلب\n- **\"بتاع مين؟\"** مفتاح أجنبي، ومعاه سؤال: لو الأصل اتمسح، التابع يروح معاه؟\n- **الجمل اللي فيها \"ما ينفعش\"** قيود: سعر صفر، نفس الشخص يطلب نفس الإعلان مرتين، صورتين في نفس المكان\n\n3 قرارات هنثبتهم من دلوقتي: الفلوس بـ**الفلس** رقم صحيح، والوقت `TIMESTAMPTZ`، والإعلان بيتولد `draft` مش منشور.\n\nو**فهرس جزئي**: الزوار بيدوّروا في النشط بس، فالفهرس يشيل النشط بس. أصغر وأسرع.",
+    "en": "The client said: \"offices post listings with photos, people send requests, and the office follows them up\". The translation:\n\n- **The nouns** are tables: office, user, listing, photo, request\n- **\"Whose is it?\"** is a foreign key, with a question: if the parent is deleted, does the child go with it?\n- **The sentences with \"must not\"** are constraints: a zero price, the same person asking for the same listing twice, two photos in the same place\n\n3 decisions we fix from now: money in **fils** as a whole number, time as `TIMESTAMPTZ`, and a listing is born `draft`, not published.\n\nAnd a **partial index**: visitors only search the active ones, so the index holds only the active ones. Smaller and faster."
+   },
+   "demo": {
+    "code": "CREATE TABLE offices (\n    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    slug       TEXT NOT NULL UNIQUE,\n    name       TEXT NOT NULL,\n    plan       TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'pro', 'max')),\n    suspended  BOOLEAN NOT NULL DEFAULT false\n);\n\nCREATE TABLE users (\n    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    office_id  BIGINT REFERENCES offices ON DELETE CASCADE,\n    username   TEXT NOT NULL UNIQUE,\n    role       TEXT NOT NULL CHECK (role IN ('agent', 'office', 'admin')),\n    -- only the platform admin lives outside an office\n    CHECK ((role = 'admin') = (office_id IS NULL))\n);\n\nINSERT INTO offices (slug, name) VALUES ('almadar', 'Al Madar');\nINSERT INTO users (office_id, username, role) VALUES (1, 'salem', 'office'), (NULL, 'root', 'admin');\nSELECT u.username, u.role, o.name AS office FROM users u LEFT JOIN offices o ON o.id = u.office_id;\n",
+    "language": "sql",
+    "seedSQL": "",
+    "steppable": false,
+    "preview": {
+     "type": "tables"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "`offices` جاهز. اعمل التلاتة، وكل `id` زي المثال:\n- `listings`: `office_id` (بيتمسح مع المكتب)، و`title` و`area` إجباريين، و`price_fils` من نوع BIGINT وأكبر من صفر، و`status` افتراضيه `draft` ومسموح draft وactive وrented وhidden، و`created_at` من نوع TIMESTAMPTZ افتراضيه `now()`\n- `photos`: `listing_id` (بتتمسح مع الإعلان)، و`key` فريد، و`position` رقم، ومفيش صورتين بنفس المكان في نفس الإعلان\n- `leads`: `listing_id` (بيتمسح معاه)، و`name` و`phone` إجباريين، و`status` افتراضيه `new` ومسموح new وcontacted وwon وlost، ونفس التليفون ما يتكررش على نفس الإعلان\n- فهرس جزئي على `listings (area, price_fils)` للنشط بس",
+     "en": "`offices` is ready. Make the three, with every `id` like the example:\n- `listings`: `office_id` (deleted with the office), `title` and `area` required, `price_fils` of type BIGINT and greater than zero, `status` with default `draft` and allowed draft, active, rented and hidden, and `created_at` of type TIMESTAMPTZ with default `now()`\n- `photos`: `listing_id` (deleted with the listing), `key` unique, `position` a number, and no two photos in the same place of the same listing\n- `leads`: `listing_id` (deleted with it), `name` and `phone` required, `status` with default `new` and allowed new, contacted, won and lost, and the same phone is not repeated on the same listing\n- A partial index on `listings (area, price_fils)` for the active ones only"
+    },
+    "starter": "CREATE TABLE listings (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY\n);\n\n-- photos\n\n-- leads\n\n-- partial index\n",
+    "seedSQL": "CREATE TABLE offices (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL);\nINSERT INTO offices (slug, name) VALUES ('almadar', 'Al Madar'), ('sedra', 'Sedra');",
+    "checks": "_L = \"INSERT INTO listings (office_id, title, area, price_fils) VALUES \"\nT(\"إعلان سليم وبيتولد draft\", lambda: err(_L + \"(1, 'Flat', 'Hawally', 350000)\") is None and q(\"SELECT status FROM listings\")[0][0] == \"draft\")\nT(\"مكتب مش موجود مرفوض\", lambda: err(_L + \"(9, 'Flat', 'Hawally', 1)\") == \"23503\")\nT(\"سعر صفر مرفوض\", lambda: err(_L + \"(1, 'Flat', 'Hawally', 0)\") == \"23514\")\nT(\"من غير منطقة مرفوض\", lambda: err(\"INSERT INTO listings (office_id, title, price_fils) VALUES (1, 'Flat', 5)\") == \"23502\")\nT(\"سعر كبير بيشيله BIGINT\", lambda: err(_L + \"(2, 'Tower', 'Sharq', 9000000000000)\") is None)\nT(\"حالة غريبة مرفوضة\", lambda: err(\"UPDATE listings SET status = 'actve'\") == \"23514\")\nT(\"created_at أوتوماتيك\", lambda: q(\"SELECT count(*) FROM listings WHERE created_at IS NULL\")[0][0] == 0)\nT(\"صورتين بمكانين\", lambda: err(\"INSERT INTO photos (listing_id, key, position) VALUES (1, 'a', 1), (1, 'b', 2)\") is None)\nT(\"نفس المكان مرفوض\", lambda: err(\"INSERT INTO photos (listing_id, key, position) VALUES (1, 'c', 1)\") == \"23505\")\nT(\"نفس المفتاح مرفوض\", lambda: err(\"INSERT INTO photos (listing_id, key, position) VALUES ((SELECT max(id) FROM listings), 'a', 1)\") == \"23505\")\nT(\"طلب سليم وحالته new\", lambda: err(\"INSERT INTO leads (listing_id, name, phone) VALUES (1, 'Sara', '+96555512345')\") is None and q(\"SELECT status FROM leads\")[0][0] == \"new\")\nT(\"نفس التليفون على نفس الإعلان مرفوض\", lambda: err(\"INSERT INTO leads (listing_id, name, phone) VALUES (1, 'S', '+96555512345')\") == \"23505\")\nT(\"ونفس التليفون على إعلان تاني عادي\", lambda: err(\"INSERT INTO leads (listing_id, name, phone) VALUES ((SELECT max(id) FROM listings), 'S', '+96555512345')\") is None)\nT(\"الفهرس للنشط بس\", lambda: __import__(\"re\").search(r\"(?is)create\\s+index[^;]*on\\s+listings\\s*\\(\\s*area\\s*,\\s*price_fils\\s*\\)\\s*where\\s+status\\s*=\\s*'active'\", src) is not None, \"CREATE INDEX ... ON listings (area, price_fils) WHERE status = 'active'\")\nT(\"مسح المكتب بينضّف وراه\", lambda: err(\"DELETE FROM offices WHERE id = 1\") is None and [q(f\"SELECT count(*) FROM {t}\")[0][0] for t in (\"listings\", \"photos\", \"leads\")] == [1, 0, 1])",
+    "checkLabels": {
+     "إعلان سليم وبيتولد draft": "A good listing, born draft",
+     "مكتب مش موجود مرفوض": "An office that does not exist is refused",
+     "سعر صفر مرفوض": "A zero price is refused",
+     "من غير منطقة مرفوض": "Without an area it is refused",
+     "سعر كبير بيشيله BIGINT": "A large price that BIGINT can hold",
+     "حالة غريبة مرفوضة": "A strange status is refused",
+     "created_at أوتوماتيك": "created_at is automatic",
+     "صورتين بمكانين": "Two photos in two places",
+     "نفس المكان مرفوض": "The same place is refused",
+     "نفس المفتاح مرفوض": "The same key is refused",
+     "طلب سليم وحالته new": "A good request with the status new",
+     "نفس التليفون على نفس الإعلان مرفوض": "The same phone on the same listing is refused",
+     "ونفس التليفون على إعلان تاني عادي": "And the same phone on another listing is fine",
+     "الفهرس للنشط بس": "The index is for the active ones only",
+     "مسح المكتب بينضّف وراه": "Deleting the office cleans up after it"
+    },
+    "solution": "CREATE TABLE listings (\n    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    office_id  BIGINT NOT NULL REFERENCES offices ON DELETE CASCADE,\n    title      TEXT NOT NULL,\n    area       TEXT NOT NULL,\n    price_fils BIGINT NOT NULL CHECK (price_fils > 0),\n    status     TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'rented', 'hidden')),\n    created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n\nCREATE TABLE photos (\n    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    listing_id BIGINT NOT NULL REFERENCES listings ON DELETE CASCADE,\n    key        TEXT NOT NULL UNIQUE,\n    position   INT NOT NULL,\n    UNIQUE (listing_id, position)\n);\n\nCREATE TABLE leads (\n    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    listing_id BIGINT NOT NULL REFERENCES listings ON DELETE CASCADE,\n    name       TEXT NOT NULL,\n    phone      TEXT NOT NULL,\n    status     TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'contacted', 'won', 'lost')),\n    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n    UNIQUE (listing_id, phone)\n);\n\nCREATE INDEX listings_public ON listings (area, price_fils) WHERE status = 'active';\n",
+    "hints": [
+     {
+      "ar": "ابدأ من `users` في المثال: نفس الشكل، غيّر الأعمدة.",
+      "en": "Start from `users` in the example: the same shape with other columns."
+     },
+     {
+      "ar": "القيد على عمودين سطر لوحده: `UNIQUE (listing_id, position)`",
+      "en": "A constraint on two columns is a line of its own: `UNIQUE (listing_id, position)`"
+     },
+     {
+      "ar": "الفهرس الجزئي: نفس `CREATE INDEX`، وفي الآخر `WHERE status = 'active'`.",
+      "en": "The partial index: the same `CREATE INDEX`, with `WHERE status = 'active'` at the end."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "قبل ما تبني مطبخ بتسأل: هنطبخ إيه؟ لكام واحد؟ والتلاجة فين من الحوض؟ بعد ما الرخام يتركّب، نقل الحوض بـ 10 أضعاف. الجداول هي الرخام.",
+     "en": "Before you build a kitchen you ask: what will we cook? For how many? And how far is the fridge from the sink? Once the marble is installed, moving the sink costs 10 times more. The tables are the marble."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه الإعلان بيتولد `draft`؟",
+     "en": "Why is a listing born `draft`?"
+    },
+    "options": [
+     {
+      "ar": "عشان الشكل",
+      "en": "For the looks"
+     },
+     {
+      "ar": "عشان إعلان ناقص ما يظهرش للزوار بالغلط",
+      "en": "So an incomplete listing does not appear to visitors by mistake"
+     },
+     {
+      "ar": "PostgreSQL بيطلب كده",
+      "en": "PostgreSQL requires it"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "النشر قرار صريح، مش حادثة.",
+     "en": "Publishing is a clear decision, not an accident."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "من جملة العميل لجداول وقيود وفهرس جزئي.",
+     "en": "From the client's sentence to tables, constraints and a partial index."
+    },
+    "inYourProject": {
+     "ar": "قارن السكيمة دي بجداول AqarFinder: أنهي قيد موجود هنا وناقص عندك؟",
+     "en": "Compare this schema with the AqarFinder tables: which constraint is here and missing on your side?"
+    },
+    "next": {
+     "ar": "مين مسموحله يعمل إيه؟",
+     "en": "Who is allowed to do what?"
+    }
+   },
+   "needsPostgres": true
+  },
+  {
+   "id": "py-24-2",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "العقد قبل الكود",
+    "en": "The contract before the code"
+   },
+   "goal": {
+    "ar": "كل المسارات وصلاحياتها في صفحة واحدة، ومتختبرة.",
+    "en": "Every path and its permission on one page, and tested."
+   },
+   "explain": {
+    "ar": "قبل أول endpoint، اكتب **العقد**: قايمة بكل المسارات، وقدام كل واحد مين يفتحه. بتكتشف في نص ساعة أسئلة كانت هتوقفك في الأسبوع التالت: الموظف يمسح إعلان؟ صاحب المكتب يشوف أرقام المكاتب التانية؟\n\n4 مستويات كفاية:\n\n- `public`: أي زائر\n- `staff`: أي حد شغال في المكتب (`agent` أو `office`)\n- `owner`: صاحب المكتب بس (`office`)\n- `admin`: إدارة المنصة بس\n\nلاحظ إن الأدمن **مش** بيعدّي في كل حاجة: مالوش مكتب، فمالوش `/office/listings`. ولو احتاج يساعد مكتب، ده مسار أدمن لوحده وبيتسجّل.",
+    "en": "Before the first endpoint, write the **contract**: a list of every path, and beside each one who may open it. In half an hour you discover questions that would have stopped you in the third week: may an employee delete a listing? May an office owner see the numbers of other offices?\n\n4 levels are enough:\n\n- `public`: any visitor\n- `staff`: anyone who works in the office (`agent` or `office`)\n- `owner`: only the office owner (`office`)\n- `admin`: only the platform management\n\nNotice that the admin does **not** pass everywhere: he has no office, so he has no `/office/listings`. And if he needs to help an office, that is an admin path of its own, and it is recorded."
+   },
+   "demo": {
+    "code": "LEVELS = {\"public\": {None, \"agent\", \"office\", \"admin\"}, \"admin\": {\"admin\"}}\n\ncontract = {\n    \"GET /v1/offices/{slug}\": \"public\",\n    \"POST /v1/admin/offices\": \"admin\",\n}\n\nfor route, level in contract.items():\n    who = [role or \"visitor\" for role in (None, \"agent\", \"office\", \"admin\") if role in LEVELS[level]]\n    print(f\"{route:28} {', '.join(who)}\")\n",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "املى `CONTRACT` من كلام العميل، وكمّل `allowed(role, route)` (الزائر دوره `None`، ومسار مش في العقد ممنوع على الكل):\n- أي حد يشوف صفحة المكتب، ويبحث، ويبعت طلب\n- أي حد في المكتب يضيف ويعدّل الإعلانات، ويشوف الطلبات ويغيّر حالتها\n- صاحب المكتب **بس** يمسح إعلان، ويدعو موظف، ويعدّل بيانات المكتب\n- إدارة المنصة **بس** تعمل مكتب وتوقفه وتشوف أرقام الكل",
+     "en": "Fill `CONTRACT` from the client's words, and complete `allowed(role, route)` (a visitor's role is `None`, and a path that is not in the contract is forbidden to everyone):\n- Anyone may see an office page, search, and send a request\n- Anyone in the office may add and edit listings, see the requests and change their status\n- **Only** the office owner may delete a listing, invite an employee, and edit the office details\n- **Only** the platform management may create an office, suspend it, and see everyone's numbers"
+    },
+    "starter": "CONTRACT = {\n    \"GET /v1/offices/{slug}\": \"?\",\n    \"GET /v1/listings\": \"?\",\n    \"POST /v1/leads\": \"?\",\n    \"POST /v1/office/listings\": \"?\",\n    \"PATCH /v1/office/listings/{id}\": \"?\",\n    \"DELETE /v1/office/listings/{id}\": \"?\",\n    \"GET /v1/office/leads\": \"?\",\n    \"PATCH /v1/office/leads/{id}\": \"?\",\n    \"PATCH /v1/office\": \"?\",\n    \"POST /v1/office/agents\": \"?\",\n    \"POST /v1/admin/offices\": \"?\",\n    \"POST /v1/admin/offices/{id}/suspend\": \"?\",\n    \"GET /v1/admin/stats\": \"?\",\n}\n\ndef allowed(role, route):\n    return True\n\nfor route in CONTRACT:\n    print(f\"{route:38}\", [role or \"visitor\" for role in (None, \"agent\", \"office\", \"admin\") if allowed(role, route)])\n",
+    "checks": "_who = lambda r: [x for x in (None, \"agent\", \"office\", \"admin\") if allowed(x, r)]\n_all, _staff, _own, _adm = [None, \"agent\", \"office\", \"admin\"], [\"agent\", \"office\"], [\"office\"], [\"admin\"]\nT(\"الزائر: صفحة المكتب والبحث والطلب\", lambda: all(_who(r) == _all for r in (\"GET /v1/offices/{slug}\", \"GET /v1/listings\", \"POST /v1/leads\")))\nT(\"المكتب كله: إضافة وتعديل\", lambda: all(_who(r) == _staff for r in (\"POST /v1/office/listings\", \"PATCH /v1/office/listings/{id}\")))\nT(\"المكتب كله: الطلبات\", lambda: all(_who(r) == _staff for r in (\"GET /v1/office/leads\", \"PATCH /v1/office/leads/{id}\")))\nT(\"صاحب المكتب بس: المسح\", lambda: _who(\"DELETE /v1/office/listings/{id}\") == _own)\nT(\"صاحب المكتب بس: البيانات والموظفين\", lambda: all(_who(r) == _own for r in (\"PATCH /v1/office\", \"POST /v1/office/agents\")))\nT(\"إدارة المنصة بس\", lambda: all(_who(r) == _adm for r in (\"POST /v1/admin/offices\", \"POST /v1/admin/offices/{id}/suspend\", \"GET /v1/admin/stats\")))\nT(\"مسار مش في العقد ممنوع\", lambda: _who(\"DELETE /v1/admin/everything\") == [], \"CONTRACT.get(route)\")\nT(\"دور غريب ياخد العام بس\", lambda: (allowed(\"guest\", \"GET /v1/listings\"), allowed(\"guest\", \"GET /v1/office/leads\")) == (True, False))",
+    "checkLabels": {
+     "الزائر: صفحة المكتب والبحث والطلب": "The visitor: the office page, search and a request",
+     "المكتب كله: إضافة وتعديل": "The whole office: adding and editing",
+     "المكتب كله: الطلبات": "The whole office: the requests",
+     "صاحب المكتب بس: المسح": "Only the office owner: deleting",
+     "صاحب المكتب بس: البيانات والموظفين": "Only the office owner: the details and the employees",
+     "إدارة المنصة بس": "Only the platform management",
+     "مسار مش في العقد ممنوع": "A path that is not in the contract is forbidden",
+     "دور غريب ياخد العام بس": "A strange role gets only the public ones"
+    },
+    "solution": "CONTRACT = {\n    \"GET /v1/offices/{slug}\": \"public\",\n    \"GET /v1/listings\": \"public\",\n    \"POST /v1/leads\": \"public\",\n    \"POST /v1/office/listings\": \"staff\",\n    \"PATCH /v1/office/listings/{id}\": \"staff\",\n    \"DELETE /v1/office/listings/{id}\": \"owner\",\n    \"GET /v1/office/leads\": \"staff\",\n    \"PATCH /v1/office/leads/{id}\": \"staff\",\n    \"PATCH /v1/office\": \"owner\",\n    \"POST /v1/office/agents\": \"owner\",\n    \"POST /v1/admin/offices\": \"admin\",\n    \"POST /v1/admin/offices/{id}/suspend\": \"admin\",\n    \"GET /v1/admin/stats\": \"admin\",\n}\nLEVELS = {\"staff\": {\"agent\", \"office\"}, \"owner\": {\"office\"}, \"admin\": {\"admin\"}}\n\ndef allowed(role, route):\n    level = CONTRACT.get(route)\n    return level == \"public\" or role in LEVELS.get(level, set())\n\nfor route in CONTRACT:\n    print(f\"{route:38}\", [role or \"visitor\" for role in (None, \"agent\", \"office\", \"admin\") if allowed(role, route)])\n",
+    "hints": [
+     {
+      "ar": "الكلام \"أي حد في المكتب\" = `staff`، و\"صاحب المكتب بس\" = `owner`.",
+      "en": "The words \"anyone in the office\" = `staff`, and \"only the office owner\" = `owner`."
+     },
+     {
+      "ar": "`level = CONTRACT.get(route)` ترجّع None للمسار الغريب.",
+      "en": "`level = CONTRACT.get(route)` returns None for a strange path."
+     },
+     {
+      "ar": "العام للكل، والباقي: `role in LEVELS.get(level, set())`",
+      "en": "Public is for everyone, and the rest: `role in LEVELS.get(level, set())`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "خريطة مفاتيح عمارة: قبل ما تركّب الأبواب، ورقة فيها كل باب ومين معاه مفتاحه. لو بدأت بالأبواب، هتلاقي في الآخر أوضة الكهربا بتفتح بمفتاح الجيم.",
+     "en": "The key map of a building: before you install the doors, there is a sheet with every door and who has its key. Start with the doors, and in the end you find the electricity room opens with the gym key."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه الأدمن ممنوع من `POST /v1/office/listings`؟",
+     "en": "Why is the admin refused on `POST /v1/office/listings`?"
+    },
+    "options": [
+     {
+      "ar": "غلطة في العقد",
+      "en": "A mistake in the contract"
+     },
+     {
+      "ar": "مالوش مكتب، والإعلان لازم يبقى له صاحب واضح",
+      "en": "He has no office, and a listing must have a clear owner"
+     },
+     {
+      "ar": "عشان بطيء",
+      "en": "Because it is slow"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "صلاحية أوسع مش معناها كل المسارات.",
+     "en": "Wider power does not mean every path."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "عقد مسارات بـ 4 مستويات، ودالة واحدة.",
+     "en": "A contract of paths with 4 levels, and one function."
+    },
+    "inYourProject": {
+     "ar": "نفس الورقة تتعمل لـ AqarFinder، وتقارنها باللي حاصل فعلًا.",
+     "en": "Make the same sheet for AqarFinder, and compare it with what really happens."
+    },
+    "next": {
+     "ar": "نجمّع هيكل التطبيق.",
+     "en": "We put the app's frame together."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-24-3",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "هيكل بيتجمّع من قطع",
+    "en": "A frame put together from pieces"
+   },
+   "goal": {
+    "ar": "دالة create_app واحدة للتجربة والاختبار والإنتاج.",
+    "en": "One create_app function for trying, testing and production."
+   },
+   "explain": {
+    "ar": "في أول الكورس كان `app = FastAPI()` متغير عام. في مشروع حقيقي بنعمل **دالة** بتبني التطبيق: `create_app(env)`. ليه؟\n\n- كل اختبار ياخد تطبيق نضيف\n- الإعدادات بتدخل من بره مش متفرقة في الملفات\n- الترتيب باين: هيدرات، وأخطاء، ومسارات\n\nوالتلات قطع المشتركة اتكتبت قبل كده في الكورس وموجودة جاهزة: `errors.install(app)` من أسبوع 8، و`observe.install(app)` من أسبوع 22، والراوترات.\n\nكله تحت `/v1` من أول يوم. مش عشان فيه v2، عشان **هيبقى** فيه.",
+    "en": "At the start of the course `app = FastAPI()` was a global variable. In a real project we write a **function** that builds the app: `create_app(env)`. Why?\n\n- Every test gets a clean app\n- The settings come in from outside, not scattered over the files\n- The order is visible: headers, errors, paths\n\nAnd the three shared pieces were written earlier in the course and are ready: `errors.install(app)` from week 8, `observe.install(app)` from week 22, and the routers.\n\nEverything is under `/v1` from day one. Not because there is a v2, but because there **will be** one."
+   },
+   "demo": {
+    "code": "from fastapi import APIRouter, FastAPI\nfrom fastapi.testclient import TestClient\n\npublic = APIRouter(tags=[\"public\"])\n\n@public.get(\"/listings\")\ndef listings():\n    return []\n\ndef create_app(env=\"dev\"):\n    app = FastAPI(title=\"Dar\", docs_url=None if env == \"production\" else \"/docs\")\n    app.include_router(public, prefix=\"/v1\")\n    return app\n\nfor env in (\"dev\", \"production\"):\n    client = TestClient(create_app(env))\n    print(env, \"/v1/listings\", client.get(\"/v1/listings\").status_code, \"/docs\", client.get(\"/docs\").status_code)\n",
+    "language": "python",
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل `create_app(env)`:\n- العنوان `Dar`، والنسخة `1.0.0`\n- في `production`: `/docs` و`/openapi.json` يرجّعوا 404\n- ركّب `errors.install` و`observe.install`\n- الراوترات `public` و`office` و`admin` تحت `/v1`، والأدمن تحت `/v1/admin` ومقفول بـ `require_admin`\n- `GET /health/live` بره `/v1` ومش ظاهر في التوثيق\n- كل نداء لـ `create_app` يرجّع تطبيق جديد",
+     "en": "Complete `create_app(env)`:\n- The title `Dar`, and the version `1.0.0`\n- In `production`: `/docs` and `/openapi.json` return 404\n- Install `errors.install` and `observe.install`\n- The routers `public`, `office` and `admin` under `/v1`, with the admin one under `/v1/admin` and locked with `require_admin`\n- `GET /health/live` outside `/v1` and not shown in the documentation\n- Every call to `create_app` returns a new app"
+    },
+    "starter": "from fastapi import Depends, FastAPI\nfrom fastapi.testclient import TestClient\nfrom app import errors, observe\nfrom app.routers import admin, office, public, require_admin\n\ndef create_app(env=\"dev\"):\n    app = FastAPI()\n    app.include_router(public)\n    return app\n\nclient = TestClient(create_app())\nfor path in (\"/health/live\", \"/v1/listings\", \"/v1/offices/ghost\", \"/v1/admin/stats\", \"/docs\"):\n    answer = client.get(path)\n    print(path, answer.status_code, answer.headers.get(\"x-request-id\"))\n",
+    "files": {
+     "app/errors.py": "from fastapi.exceptions import RequestValidationError\nfrom fastapi.responses import JSONResponse\n\nclass AppError(Exception):\n    def __init__(self, code, message, status=400):\n        self.code, self.message, self.status = code, message, status\n\ndef _body(code, message, fields=None):\n    return {\"error\": {\"code\": code, \"message\": message, \"fields\": fields or {}}}\n\ndef install(app):\n    @app.exception_handler(AppError)\n    async def ours(request, exc):\n        return JSONResponse(_body(exc.code, exc.message), exc.status)\n\n    @app.exception_handler(RequestValidationError)\n    async def invalid(request, exc):\n        fields = {str(e[\"loc\"][-1]): e[\"msg\"] for e in exc.errors()}\n        return JSONResponse(_body(\"invalid_input\", \"Check your data\", fields), 422)\n",
+     "app/observe.py": "import secrets\n\ndef install(app):\n    @app.middleware(\"http\")\n    async def trace(request, call_next):\n        response = await call_next(request)\n        response.headers[\"X-Request-ID\"] = secrets.token_hex(8)\n        return response\n",
+     "app/routers.py": "from fastapi import APIRouter, Header\nfrom app.errors import AppError\n\npublic = APIRouter(tags=[\"public\"])\noffice = APIRouter(prefix=\"/office\", tags=[\"office\"])\nadmin = APIRouter(tags=[\"admin\"])\n\ndef require_admin(x_role: str | None = Header(None)):\n    if x_role != \"admin\":\n        raise AppError(\"forbidden\", \"Platform admins only\", 403)\n\n@public.get(\"/listings\")\ndef list_listings(limit: int = 20):\n    return {\"items\": [], \"next\": None}\n\n@public.get(\"/offices/{slug}\")\ndef read_office(slug: str):\n    raise AppError(\"not_found\", \"No such office\", 404)\n\n@office.get(\"/leads\")\ndef list_leads():\n    return []\n\n@admin.get(\"/stats\")\ndef read_stats():\n    return {\"offices\": 0}\n"
+    },
+    "checks": "_dev, _prod = TestClient(create_app()), TestClient(create_app(\"production\"))\nT(\"المسارات تحت v1\", lambda: (_dev.get(\"/v1/listings\").status_code, _dev.get(\"/v1/office/leads\").status_code, _dev.get(\"/listings\").status_code) == (200, 200, 404))\nT(\"الأدمن مقفول\", lambda: (_dev.get(\"/v1/admin/stats\").status_code, _dev.get(\"/v1/admin/stats\", headers={\"X-Role\": \"admin\"}).status_code) == (403, 200), \"include_router(admin, prefix=..., dependencies=[Depends(require_admin)])\")\nT(\"ظرف الأخطاء شغال\", lambda: _dev.get(\"/v1/offices/ghost\").json() == {\"error\": {\"code\": \"not_found\", \"message\": \"No such office\", \"fields\": {}}})\nT(\"و422 بنفس الشكل\", lambda: _dev.get(\"/v1/listings?limit=x\").json()[\"error\"][\"code\"] == \"invalid_input\")\nT(\"رقم الطلب في كل رد\", lambda: all(len(_dev.get(p).headers.get(\"x-request-id\", \"\")) == 16 for p in (\"/v1/listings\", \"/v1/offices/ghost\")))\nT(\"live شغال ومخفي من التوثيق\", lambda: _dev.get(\"/health/live\").status_code == 200 and \"/health/live\" not in _dev.get(\"/openapi.json\").json()[\"paths\"])\nT(\"العنوان والنسخة\", lambda: _dev.get(\"/openapi.json\").json()[\"info\"] == {\"title\": \"Dar\", \"version\": \"1.0.0\"} or (_dev.get(\"/openapi.json\").json()[\"info\"][\"title\"], _dev.get(\"/openapi.json\").json()[\"info\"][\"version\"]) == (\"Dar\", \"1.0.0\"))\nT(\"التوثيق مقفول في الإنتاج\", lambda: [_prod.get(p).status_code for p in (\"/docs\", \"/openapi.json\", \"/v1/listings\")] == [404, 404, 200])\nT(\"كل نداء تطبيق جديد\", lambda: create_app() is not create_app())",
+    "checkLabels": {
+     "المسارات تحت v1": "The paths are under v1",
+     "الأدمن مقفول": "The admin is locked",
+     "ظرف الأخطاء شغال": "The error envelope works",
+     "و422 بنفس الشكل": "And 422 has the same shape",
+     "رقم الطلب في كل رد": "A request number in every answer",
+     "live شغال ومخفي من التوثيق": "live works and is hidden from the documentation",
+     "العنوان والنسخة": "The title and the version",
+     "التوثيق مقفول في الإنتاج": "The documentation is closed in production",
+     "كل نداء تطبيق جديد": "Every call is a new app"
+    },
+    "solution": "from fastapi import Depends, FastAPI\nfrom fastapi.testclient import TestClient\nfrom app import errors, observe\nfrom app.routers import admin, office, public, require_admin\n\ndef create_app(env=\"dev\"):\n    secret = env == \"production\"\n    app = FastAPI(title=\"Dar\", version=\"1.0.0\", docs_url=None if secret else \"/docs\", openapi_url=None if secret else \"/openapi.json\")\n    observe.install(app)\n    errors.install(app)\n\n    @app.get(\"/health/live\", include_in_schema=False)\n    def live():\n        return {\"status\": \"ok\"}\n\n    app.include_router(public, prefix=\"/v1\")\n    app.include_router(office, prefix=\"/v1\")\n    app.include_router(admin, prefix=\"/v1/admin\", dependencies=[Depends(require_admin)])\n    return app\n\nclient = TestClient(create_app())\nfor path in (\"/health/live\", \"/v1/listings\", \"/v1/offices/ghost\", \"/v1/admin/stats\", \"/docs\"):\n    answer = client.get(path)\n    print(path, answer.status_code, answer.headers.get(\"x-request-id\"))\n",
+    "hints": [
+     {
+      "ar": "`office` عنده prefix خاص بيه `/office`، فيكفيه `/v1`.",
+      "en": "`office` has its own prefix `/office`, so `/v1` is enough for it."
+     },
+     {
+      "ar": "القفل مرة واحدة على الراوتر: `dependencies=[Depends(require_admin)]`",
+      "en": "The lock goes on the router once: `dependencies=[Depends(require_admin)]`"
+     },
+     {
+      "ar": "`docs_url=None` و`openapi_url=None` في الإنتاج.",
+      "en": "`docs_url=None` and `openapi_url=None` in production."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "مطبخ جاهز بيتركّب: الدواليب والرخامة والحوض اتصنعوا قبل كده. اللي بتعمله هنا الرسمة: مين جنب مين، وبأنهي ترتيب. وكل شقة بتاخد مطبخ لوحدها من نفس الرسمة.",
+     "en": "A fitted kitchen: the cupboards, the marble and the sink were made before. What you do here is the drawing: who stands beside whom, and in which order. And every flat gets a kitchen of its own from the same drawing."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "اختبارين بيستخدموا `app` عام واحد، والأول عمل `dependency_overrides`. الخطر؟",
+     "en": "Two tests use one global `app`, and the first one set `dependency_overrides`. The danger?"
+    },
+    "options": [
+     {
+      "ar": "مفيش",
+      "en": "There is none"
+     },
+     {
+      "ar": "التاني يشتغل ببدايل الأول",
+      "en": "The second one runs with the first one's substitutes"
+     },
+     {
+      "ar": "pytest بيمنع",
+      "en": "pytest prevents it"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "مع `create_app()` كل اختبار في عالمه.",
+     "en": "With `create_app()` every test lives in its own world."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "create_app من قطع مشتركة، وv1 من أول يوم.",
+     "en": "create_app from shared pieces, and v1 from day one."
+    },
+    "inYourProject": {
+     "ar": "نفس الهيكل ينفع لأي مشروع جاي، انسخه زي ما هو.",
+     "en": "The same frame works for any future project, copy it as it is."
+    },
+    "next": {
+     "ar": "أول قاعدة شغل: مكتبين بنفس الاسم.",
+     "en": "The first business rule: two offices with the same name."
+    }
+   },
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-24-4",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "اسم فريد من غير سباق",
+    "en": "A unique name without a race"
+   },
+   "goal": {
+    "ar": "مكتبين اسمهم المدار، وكل واحد له رابط.",
+    "en": "Two offices are called Almadar, and each has its own link."
+   },
+   "explain": {
+    "ar": "رابط المكتب من اسمه: `Al Madar` يبقى `/al-madar`. ييجي مكتب تاني بنفس الاسم؟ `al-madar-2`.\n\nالطريقة السهلة: اسأل \"موجود؟\" وبعدين ضيف. وفيها **سباق**: طلبين في نفس اللحظة الاتنين سألوا، والاتنين لقوه فاضي.\n\nالطريقة الصح: **جرّب تضيف، والداتابيز تحكم**. لو رفضت بـ `IntegrityError`، جرّب الرقم اللي بعده.\n\nمشكلة صغيرة: خطأ جوه معاملة بيفسدها كلها. الحل **نقطة حفظ**: `session.begin_nested()`، لو اللي جواها فشل ترجع لها بس، والباقي سليم. زي حفظ اللعبة قبل البوس.",
+    "en": "The office link comes from its name: `Al Madar` becomes `/al-madar`. Another office arrives with the same name? `al-madar-2`.\n\nThe easy way: ask \"does it exist?\" and then add. It has a **race**: two requests at the same moment both asked, and both found it free.\n\nThe right way: **try to add, and let the database judge**. If it refuses with an `IntegrityError`, try the next number.\n\nOne small problem: an error inside a transaction spoils all of it. The answer is a **savepoint**: with `session.begin_nested()`, if what is inside fails you go back only to it, and the rest is safe. Like saving a game before the boss."
+   },
+   "demo": {
+    "code": "from sqlalchemy import select\nfrom sqlalchemy.exc import IntegrityError\nfrom sqlalchemy.orm import Session\nfrom app.db import engine\nfrom app.models import Base, Office\n\nBase.metadata.create_all(engine)\n\nwith Session(engine) as session:\n    session.add(Office(slug=\"al-madar\", name=\"Al Madar\"))\n    session.flush()\n    try:\n        with session.begin_nested():             # a save point\n            session.add(Office(slug=\"al-madar\", name=\"Another Al Madar\"))\n    except IntegrityError:\n        print(\"taken, but the first one is safe\")\n    session.commit()\n    print(session.scalars(select(Office.slug)).all())\n",
+    "language": "python",
+    "files": {
+     "app/models.py": "from datetime import datetime\nfrom sqlalchemy import BigInteger, ForeignKey, String, func\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(String(60), unique=True)\n    name: Mapped[str] = mapped_column(String(120))\n    plan: Mapped[str] = mapped_column(default=\"free\")\n    suspended: Mapped[bool] = mapped_column(default=False)\n    listings: Mapped[list[\"Listing\"]] = relationship(back_populates=\"office\")\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n    username: Mapped[str] = mapped_column(String(60), unique=True)\n    password_hash: Mapped[str]\n    role: Mapped[str]\n    version: Mapped[int] = mapped_column(default=1)\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\", ondelete=\"CASCADE\"))\n    title: Mapped[str] = mapped_column(String(120))\n    area: Mapped[str] = mapped_column(String(60))\n    price_fils: Mapped[int] = mapped_column(BigInteger)\n    status: Mapped[str] = mapped_column(default=\"draft\")\n    photos: Mapped[int] = mapped_column(default=0)\n    office: Mapped[Office] = relationship(back_populates=\"listings\")\n\nclass Lead(Base):\n    __tablename__ = \"leads\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    listing_id: Mapped[int] = mapped_column(ForeignKey(\"listings.id\", ondelete=\"CASCADE\"))\n    name: Mapped[str] = mapped_column(String(60))\n    phone: Mapped[str] = mapped_column(String(20))\n    status: Mapped[str] = mapped_column(default=\"new\")\n    reminded: Mapped[bool] = mapped_column(default=False)\n    created_at: Mapped[datetime] = mapped_column(server_default=func.now())\n\nclass Audit(Base):\n    __tablename__ = \"audit\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    user_id: Mapped[int]\n    listing_id: Mapped[int]\n    before: Mapped[str]\n    after: Mapped[str]\n",
+     "app/db.py": "from sqlalchemy import create_engine\nfrom sqlalchemy.orm import Session\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\n\ndef get_session():\n    with Session(engine) as session:\n        yield session\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب:\n- `slugify(name)`: حروف صغيرة، وأي حاجة غير حروف وأرقام إنجليزية تبقى شرطة واحدة، ومن غير شرط في الأطراف، وبحد أقصى 40 حرف. لو طلع فاضي (اسم عربي مثلًا) يبقى `office`\n- `create_office(session, name)`: يضيف المكتب ويرجّعه. الـ slug محجوز؟ جرّب `-2` ثم `-3` وهكذا، بنقطة حفظ، **من غير** ما تسأل قبلها بـ SELECT ومن غير `commit`",
+     "en": "Write:\n- `slugify(name)`: small letters, anything that is not an English letter or a digit becomes one dash, no dashes at the ends, and at most 40 characters. If it comes out empty (an Arabic name, for example) it becomes `office`\n- `create_office(session, name)`: adds the office and returns it. The slug is taken? Try `-2`, then `-3` and so on, with a savepoint, **without** asking first with a SELECT and without a `commit`"
+    },
+    "starter": "import re\nfrom sqlalchemy import select\nfrom sqlalchemy.exc import IntegrityError\nfrom sqlalchemy.orm import Session\nfrom app.db import engine\nfrom app.models import Base, Office\n\nBase.metadata.create_all(engine)\n\ndef slugify(name):\n    return name.lower().replace(\" \", \"-\")\n\ndef create_office(session, name):\n    office = Office(slug=slugify(name), name=name)\n    session.add(office)\n    return office\n\nwith Session(engine) as session:\n    for name in (\"Al Madar\", \"Al Madar\", \"Sedra & Sons!\"):\n        print(create_office(session, name).slug)\n    session.commit()\n",
+    "files": {
+     "app/models.py": "from datetime import datetime\nfrom sqlalchemy import BigInteger, ForeignKey, String, func\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(String(60), unique=True)\n    name: Mapped[str] = mapped_column(String(120))\n    plan: Mapped[str] = mapped_column(default=\"free\")\n    suspended: Mapped[bool] = mapped_column(default=False)\n    listings: Mapped[list[\"Listing\"]] = relationship(back_populates=\"office\")\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n    username: Mapped[str] = mapped_column(String(60), unique=True)\n    password_hash: Mapped[str]\n    role: Mapped[str]\n    version: Mapped[int] = mapped_column(default=1)\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\", ondelete=\"CASCADE\"))\n    title: Mapped[str] = mapped_column(String(120))\n    area: Mapped[str] = mapped_column(String(60))\n    price_fils: Mapped[int] = mapped_column(BigInteger)\n    status: Mapped[str] = mapped_column(default=\"draft\")\n    photos: Mapped[int] = mapped_column(default=0)\n    office: Mapped[Office] = relationship(back_populates=\"listings\")\n\nclass Lead(Base):\n    __tablename__ = \"leads\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    listing_id: Mapped[int] = mapped_column(ForeignKey(\"listings.id\", ondelete=\"CASCADE\"))\n    name: Mapped[str] = mapped_column(String(60))\n    phone: Mapped[str] = mapped_column(String(20))\n    status: Mapped[str] = mapped_column(default=\"new\")\n    reminded: Mapped[bool] = mapped_column(default=False)\n    created_at: Mapped[datetime] = mapped_column(server_default=func.now())\n\nclass Audit(Base):\n    __tablename__ = \"audit\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    user_id: Mapped[int]\n    listing_id: Mapped[int]\n    before: Mapped[str]\n    after: Mapped[str]\n",
+     "app/db.py": "from sqlalchemy import create_engine\nfrom sqlalchemy.orm import Session\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\n\ndef get_session():\n    with Session(engine) as session:\n        yield session\n"
+    },
+    "checks": "from sqlalchemy.orm import Session as _S\nT(\"رموز ومسافات\", lambda: [slugify(x) for x in (\"Al Madar\", \"  Sedra & Sons!  \", \"Tower__7\")] == [\"al-madar\", \"sedra-sons\", \"tower-7\"])\nT(\"اسم مالوش حروف إنجليزية\", lambda: (slugify(\"\\u062f\\u0627\\u0631\"), slugify(\"!!!\")) == (\"office\", \"office\"))\nT(\"40 حرف بالكتير ومن غير شرطة في الآخر\", lambda: (lambda s: len(s) <= 40 and not s.endswith(\"-\"))(slugify(\"a\" * 39 + \" bcd efg\")))\ndef _mk(names):\n    with _S(engine) as s:\n        out = [create_office(s, n).slug for n in names]; s.commit(); return out\nT(\"3 مكاتب بنفس الاسم\", lambda: _mk([\"Al Warda\", \"Al Warda\", \"Al Warda\"]) == [\"al-warda\", \"al-warda-2\", \"al-warda-3\"])\nT(\"بيكمّل من اللي متسجل قبل كده\", lambda: _mk([\"Al Warda\"]) == [\"al-warda-4\"])\nT(\"والـ id جاهز\", lambda: (lambda s: (create_office(s, \"Id Test\").id or 0) > 0)(_S(engine)))\ndef _keeps():\n    with _S(engine) as s:\n        a = create_office(s, \"Keep Me\"); create_office(s, \"Keep Me\"); s.commit()\n        return s.query(Office).filter(Office.slug.in_([\"keep-me\", \"keep-me-2\"])).count()\nT(\"الأول ما ضاعش لما التاني اترفض\", lambda: _keeps() == 2, \"begin_nested لكل محاولة\")\ndef _undo():\n    with _S(engine) as s: create_office(s, \"Not Saved\")\n    with _S(engine) as s: return s.query(Office).filter(Office.slug == \"not-saved\").count()\nT(\"الـ commit مش شغلتها\", lambda: _undo() == 0)\nT(\"مفيش سؤال قبل الإضافة\", lambda: not any(w in src.split(\"def create_office\")[1].split(\"\\nwith \")[0] for w in (\"select(\", \".query(\", \".exists(\")), \"الداتابيز هي الحكم\")",
+    "checkLabels": {
+     "رموز ومسافات": "Symbols and spaces",
+     "اسم مالوش حروف إنجليزية": "A name with no English letters",
+     "40 حرف بالكتير ومن غير شرطة في الآخر": "40 characters at most and no dash at the end",
+     "3 مكاتب بنفس الاسم": "3 offices with the same name",
+     "بيكمّل من اللي متسجل قبل كده": "It continues from what was registered before",
+     "والـ id جاهز": "And the id is ready",
+     "الأول ما ضاعش لما التاني اترفض": "The first was not lost when the second was refused",
+     "begin_nested لكل محاولة": "begin_nested for every try",
+     "الـ commit مش شغلتها": "The commit is not its job",
+     "مفيش سؤال قبل الإضافة": "No question before adding",
+     "الداتابيز هي الحكم": "The database is the judge"
+    },
+    "solution": "import re\nfrom itertools import count\nfrom sqlalchemy import select\nfrom sqlalchemy.exc import IntegrityError\nfrom sqlalchemy.orm import Session\nfrom app.db import engine\nfrom app.models import Base, Office\n\nBase.metadata.create_all(engine)\n\ndef slugify(name):\n    slug = re.sub(r\"[^a-z0-9]+\", \"-\", name.lower())[:40].strip(\"-\")\n    return slug or \"office\"\n\ndef create_office(session, name):\n    base = slugify(name)\n    for number in count(1):\n        slug = base if number == 1 else f\"{base}-{number}\"\n        try:\n            with session.begin_nested():\n                office = Office(slug=slug, name=name)\n                session.add(office)\n            return office\n        except IntegrityError:\n            continue\n\nwith Session(engine) as session:\n    for name in (\"Al Madar\", \"Al Madar\", \"Sedra & Sons!\"):\n        print(create_office(session, name).slug)\n    session.commit()\n",
+    "hints": [
+     {
+      "ar": "`re.sub(r\"[^a-z0-9]+\", \"-\", name.lower())` وبعدها قص ثم `strip(\"-\")`.",
+      "en": "`re.sub(r\"[^a-z0-9]+\", \"-\", name.lower())`, then cut, then `strip(\"-\")`."
+     },
+     {
+      "ar": "لوب مفتوح: `for number in count(1):`، أول مرة من غير رقم.",
+      "en": "An open loop: `for number in count(1):`, with no number the first time."
+     },
+     {
+      "ar": "الـ `try` حوالين `with session.begin_nested():`، والـ `except IntegrityError` يكمّل اللوب.",
+      "en": "The `try` goes around `with session.begin_nested():`, and the `except IntegrityError` continues the loop."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "كرسي في السينما من غير أرقام: بتسأل \"فاضي؟\" وتروح تجيب فشار، ترجع تلاقي حد قاعد. الأذكى تقعد على طول: لو طلع محجوز، تقوم للي جنبه. ونقطة الحفظ معناها إن الفشار ما وقعش منك وإنت بتقوم.",
+     "en": "A cinema without seat numbers: you ask \"is it free?\", go and get popcorn, and come back to find someone sitting there. It is smarter to sit right away: if it turns out to be taken, you move to the next one. And the savepoint means the popcorn did not fall while you were getting up."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "من غير `begin_nested`، بعد أول `IntegrityError`؟",
+     "en": "Without `begin_nested`, what happens after the first `IntegrityError`?"
+    },
+    "options": [
+     {
+      "ar": "نكمّل عادي",
+      "en": "We carry on as usual"
+     },
+     {
+      "ar": "المعاملة كلها فاسدة، وكل اللي قبلها يضيع",
+      "en": "The whole transaction is spoiled, and everything before it is lost"
+     },
+     {
+      "ar": "SQLAlchemy تعيد لوحدها",
+      "en": "SQLAlchemy repeats by itself"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "PostgreSQL بيرفض أي أمر بعد خطأ لحد rollback أو رجوع لنقطة حفظ.",
+     "en": "PostgreSQL refuses any command after an error until a rollback or a return to a savepoint."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "slugify، والداتابيز كحَكَم، ونقطة حفظ.",
+     "en": "slugify, the database as the judge, and a savepoint."
+    },
+    "inYourProject": {
+     "ar": "مكاتب AqarFinder الـ 18: رابط كل واحد يتولد ومايتكررش.",
+     "en": "AqarFinder's 18 offices: each link is generated and never repeats."
+    },
+    "next": {
+     "ar": "أول باب حقيقي: الدخول.",
+     "en": "The first real door: login."
+    }
+   },
+   "packages": [
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-24-5",
+   "kind": "code",
+   "minutes": 14,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: أول مكتب يدخل",
+    "en": "Project: the first office enters"
+   },
+   "goal": {
+    "ar": "مكتب يدخل، ويضيف موظف، ومكتب تاني مش شايفه.",
+    "en": "An office logs in and adds an employee, and another office cannot see him."
+   },
+   "explain": {
+    "ar": "أول قطعة شغالة من **دار** من أولها لآخرها: داتابيز، ودخول، وصلاحية، وعزل. لو القطعة دي مظبوطة، الأسبوع الجاي هيبقى تكرار لنفس الشكل.\n\nفكّر في الـ dependencies كسلّم، كل درجة بتزوّد شرط:\n\n1. `current_user`: التوكن سليم، والمستخدم موجود، ورقم النسخة مطابق. غير كده 401\n2. `staff`: له مكتب، والمكتب مش متوقف. غير كده 403\n3. `owner`: دوره `office`. غير كده 403\n\nوالمسار نفسه يبقى سطرين. الموظف الجديد بياخد `office_id` من **صاحب المكتب**، مش من جسم الطلب.",
+    "en": "The first piece of **Dar** that works from end to end: a database, a login, a permission and isolation. If this piece is right, next week will be the same shape repeated.\n\nThink of the dependencies as a ladder, where each step adds a condition:\n\n1. `current_user`: the token is good, the user exists, and the version number matches. Otherwise 401\n2. `staff`: he has an office, and the office is not suspended. Otherwise 403\n3. `owner`: his role is `office`. Otherwise 403\n\nAnd the path itself becomes two lines. The new employee gets his `office_id` from the **office owner**, not from the request body."
+   },
+   "demo": {
+    "code": "from sqlalchemy.orm import Session\nfrom app.db import engine\nfrom app.models import Base, Office, User\nfrom app.security import hasher, make_token, read_token\n\nBase.metadata.create_all(engine)\n\nwith Session(engine) as session:\n    office = Office(slug=\"almadar\", name=\"Al Madar\")\n    session.add(office)\n    session.flush()\n    user = User(office_id=office.id, username=\"salem\", password_hash=hasher.hash(\"kuwait-2040\"), role=\"office\")\n    session.add(user)\n    session.commit()\n    token = make_token(user)\n    print(\"token says:\", read_token(token))\n    print(\"after a password change:\", user.version + 1, \"does not match\")\n",
+    "language": "python",
+    "files": {
+     "app/models.py": "from datetime import datetime\nfrom sqlalchemy import BigInteger, ForeignKey, String, func\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(String(60), unique=True)\n    name: Mapped[str] = mapped_column(String(120))\n    plan: Mapped[str] = mapped_column(default=\"free\")\n    suspended: Mapped[bool] = mapped_column(default=False)\n    listings: Mapped[list[\"Listing\"]] = relationship(back_populates=\"office\")\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n    username: Mapped[str] = mapped_column(String(60), unique=True)\n    password_hash: Mapped[str]\n    role: Mapped[str]\n    version: Mapped[int] = mapped_column(default=1)\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\", ondelete=\"CASCADE\"))\n    title: Mapped[str] = mapped_column(String(120))\n    area: Mapped[str] = mapped_column(String(60))\n    price_fils: Mapped[int] = mapped_column(BigInteger)\n    status: Mapped[str] = mapped_column(default=\"draft\")\n    photos: Mapped[int] = mapped_column(default=0)\n    office: Mapped[Office] = relationship(back_populates=\"listings\")\n\nclass Lead(Base):\n    __tablename__ = \"leads\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    listing_id: Mapped[int] = mapped_column(ForeignKey(\"listings.id\", ondelete=\"CASCADE\"))\n    name: Mapped[str] = mapped_column(String(60))\n    phone: Mapped[str] = mapped_column(String(20))\n    status: Mapped[str] = mapped_column(default=\"new\")\n    reminded: Mapped[bool] = mapped_column(default=False)\n    created_at: Mapped[datetime] = mapped_column(server_default=func.now())\n\nclass Audit(Base):\n    __tablename__ = \"audit\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    user_id: Mapped[int]\n    listing_id: Mapped[int]\n    before: Mapped[str]\n    after: Mapped[str]\n",
+     "app/db.py": "from sqlalchemy import create_engine\nfrom sqlalchemy.orm import Session\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\n\ndef get_session():\n    with Session(engine) as session:\n        yield session\n",
+     "app/security.py": "from datetime import datetime, timedelta, timezone\nimport jwt\nfrom pwdlib import PasswordHash\n\nKEY = \"only-for-the-lab-0123456789abcdef0123456789\"\nhasher = PasswordHash.recommended()\nDUMMY = hasher.hash(\"nobody\")\n\ndef make_token(user) -> str:\n    end = datetime.now(timezone.utc) + timedelta(minutes=15)\n    return jwt.encode({\"sub\": str(user.id), \"ver\": user.version, \"exp\": end}, KEY, algorithm=\"HS256\")\n\ndef read_token(token: str) -> tuple[int, int] | None:\n    try:\n        data = jwt.decode(token, KEY, algorithms=[\"HS256\"], options={\"require\": [\"exp\", \"sub\"]})\n        return int(data[\"sub\"]), data[\"ver\"]\n    except (jwt.InvalidTokenError, KeyError, ValueError):\n        return None\n"
+    },
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل:\n- `current_user` و`staff` و`owner` بالشروط اللي فوق\n- `POST /v1/auth/login`: 200 بـ `access_token`، و401 لأي غلط بنفس الرد\n- `GET /v1/office/me` لأي حد في المكتب: `{\"username\", \"role\", \"office\": {\"name\", \"slug\"}}`\n- `POST /v1/office/agents` لصاحب المكتب بس: يستقبل `username` و`password` (12 حرف أو أكتر)، ويرجّع 201 بـ `id` و`username` بس، و409 لو الاسم محجوز",
+     "en": "Complete:\n- `current_user`, `staff` and `owner` with the conditions above\n- `POST /v1/auth/login`: 200 with an `access_token`, and 401 for any mistake with the same answer\n- `GET /v1/office/me` for anyone in the office: `{\"username\", \"role\", \"office\": {\"name\", \"slug\"}}`\n- `POST /v1/office/agents` for the office owner only: takes `username` and `password` (12 characters or more), returns 201 with `id` and `username` only, and 409 if the name is taken"
+    },
+    "starter": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.security import HTTPAuthorizationCredentials, HTTPBearer\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel, Field\nfrom sqlalchemy import select\nfrom sqlalchemy.exc import IntegrityError\nfrom sqlalchemy.orm import Session\nimport app.seed\nfrom app.db import get_session\nfrom app.models import Office, User\nfrom app.security import DUMMY, hasher, make_token, read_token\n\napp = FastAPI(title=\"Dar\")\nDbSession = Annotated[Session, Depends(get_session)]\nbearer = HTTPBearer(auto_error=False)\n\nclass LoginIn(BaseModel):\n    username: str\n    password: str\n\ndef current_user(db: DbSession, card: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> User:\n    raise HTTPException(401)\n\ndef staff(user: Annotated[User, Depends(current_user)], db: DbSession) -> User:\n    return user\n\n@app.post(\"/v1/auth/login\")\ndef login(data: LoginIn, db: DbSession):\n    return {}\n\nclient = TestClient(app)\nanswer = client.post(\"/v1/auth/login\", json={\"username\": \"salem\", \"password\": \"kuwait-2040\"})\nprint(answer.status_code, answer.json())\n",
+    "files": {
+     "app/models.py": "from datetime import datetime\nfrom sqlalchemy import BigInteger, ForeignKey, String, func\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(String(60), unique=True)\n    name: Mapped[str] = mapped_column(String(120))\n    plan: Mapped[str] = mapped_column(default=\"free\")\n    suspended: Mapped[bool] = mapped_column(default=False)\n    listings: Mapped[list[\"Listing\"]] = relationship(back_populates=\"office\")\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n    username: Mapped[str] = mapped_column(String(60), unique=True)\n    password_hash: Mapped[str]\n    role: Mapped[str]\n    version: Mapped[int] = mapped_column(default=1)\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\", ondelete=\"CASCADE\"))\n    title: Mapped[str] = mapped_column(String(120))\n    area: Mapped[str] = mapped_column(String(60))\n    price_fils: Mapped[int] = mapped_column(BigInteger)\n    status: Mapped[str] = mapped_column(default=\"draft\")\n    photos: Mapped[int] = mapped_column(default=0)\n    office: Mapped[Office] = relationship(back_populates=\"listings\")\n\nclass Lead(Base):\n    __tablename__ = \"leads\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    listing_id: Mapped[int] = mapped_column(ForeignKey(\"listings.id\", ondelete=\"CASCADE\"))\n    name: Mapped[str] = mapped_column(String(60))\n    phone: Mapped[str] = mapped_column(String(20))\n    status: Mapped[str] = mapped_column(default=\"new\")\n    reminded: Mapped[bool] = mapped_column(default=False)\n    created_at: Mapped[datetime] = mapped_column(server_default=func.now())\n\nclass Audit(Base):\n    __tablename__ = \"audit\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    user_id: Mapped[int]\n    listing_id: Mapped[int]\n    before: Mapped[str]\n    after: Mapped[str]\n",
+     "app/db.py": "from sqlalchemy import create_engine\nfrom sqlalchemy.orm import Session\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\n\ndef get_session():\n    with Session(engine) as session:\n        yield session\n",
+     "app/security.py": "from datetime import datetime, timedelta, timezone\nimport jwt\nfrom pwdlib import PasswordHash\n\nKEY = \"only-for-the-lab-0123456789abcdef0123456789\"\nhasher = PasswordHash.recommended()\nDUMMY = hasher.hash(\"nobody\")\n\ndef make_token(user) -> str:\n    end = datetime.now(timezone.utc) + timedelta(minutes=15)\n    return jwt.encode({\"sub\": str(user.id), \"ver\": user.version, \"exp\": end}, KEY, algorithm=\"HS256\")\n\ndef read_token(token: str) -> tuple[int, int] | None:\n    try:\n        data = jwt.decode(token, KEY, algorithms=[\"HS256\"], options={\"require\": [\"exp\", \"sub\"]})\n        return int(data[\"sub\"]), data[\"ver\"]\n    except (jwt.InvalidTokenError, KeyError, ValueError):\n        return None\n",
+     "app/seed.py": "from sqlalchemy.orm import Session\nfrom app.db import engine\nfrom app.models import Base, Office, User\nfrom app.security import hasher\n\nBase.metadata.create_all(engine)\nwith Session(engine) as session:\n    session.add_all([Office(slug=\"almadar\", name=\"Al Madar\"), Office(slug=\"sedra\", name=\"Sedra\"), Office(slug=\"late\", name=\"Late Payer\", suspended=True)])\n    session.flush()\n    for office_id, name, role in ((1, \"salem\", \"office\"), (1, \"huda\", \"agent\"), (2, \"noura\", \"office\"), (3, \"late\", \"office\"), (None, \"root\", \"admin\")):\n        session.add(User(office_id=office_id, username=name, password_hash=hasher.hash(\"kuwait-2040\"), role=role))\n    session.commit()\n"
+    },
+    "checks": "from sqlalchemy.orm import Session as _S\nfrom app.db import engine as _e\ndef _in(u, p=\"kuwait-2040\"): return client.post(\"/v1/auth/login\", json={\"username\": u, \"password\": p})\ndef _h(u): return {\"Authorization\": \"Bearer \" + _in(u).json().get(\"access_token\", \"x\")}\n_me = lambda u: client.get(\"/v1/office/me\", headers=_h(u))\ndef _add(u, name=\"fahad\", pw=\"another-long-one\"): return client.post(\"/v1/office/agents\", json={\"username\": name, \"password\": pw}, headers=_h(u))\nT(\"دخول سليم\", lambda: _in(\"salem\").status_code == 200)\nT(\"نفس الرد لأي غلط\", lambda: (_in(\"salem\", \"x\").status_code, _in(\"ghost\").status_code) == (401, 401) and _in(\"salem\", \"x\").json() == _in(\"ghost\").json())\nT(\"صاحب المكتب يشوف مكتبه\", lambda: _me(\"salem\").json() == {\"username\": \"salem\", \"role\": \"office\", \"office\": {\"name\": \"Al Madar\", \"slug\": \"almadar\"}})\nT(\"والموظف كمان\", lambda: _me(\"huda\").json()[\"role\"] == \"agent\")\nT(\"من غير توكن 401\", lambda: client.get(\"/v1/office/me\").status_code == 401)\nT(\"الأدمن مالوش مكتب 403\", lambda: _me(\"root\").status_code == 403)\nT(\"المكتب المتوقف 403\", lambda: _me(\"late\").status_code == 403)\nT(\"إضافة موظف\", lambda: (lambda r: (r.status_code, sorted(r.json())))(_add(\"salem\")) == (201, [\"id\", \"username\"]))\nT(\"الموظف الجديد يدخل على نفس المكتب\", lambda: client.get(\"/v1/office/me\", headers={\"Authorization\": \"Bearer \" + _in(\"fahad\", \"another-long-one\").json()[\"access_token\"]}).json()[\"office\"][\"slug\"] == \"almadar\")\nT(\"الموظف ما يضيفش موظفين 403\", lambda: _add(\"huda\", \"x1\").status_code == 403)\nT(\"اسم محجوز 409\", lambda: _add(\"salem\", \"noura\").status_code == 409)\nT(\"السيرفر سليم بعد الـ 409\", lambda: _me(\"salem\").status_code == 200, \"db.rollback() بعد IntegrityError\")\nT(\"كلمة قصيرة 422\", lambda: _add(\"salem\", \"x2\", \"short\").status_code == 422)\ndef _office_id(): r = client.post(\"/v1/office/agents\", json={\"username\": \"spy\", \"password\": \"another-long-one\", \"office_id\": 2, \"role\": \"admin\"}, headers=_h(\"salem\")); s = _S(_e); u = s.scalar(select(User).where(User.username == \"spy\")); return (r.status_code, u and u.office_id, u and u.role)\nT(\"ما يقدرش يختار مكتب أو دور\", lambda: _office_id() in ((201, 1, \"agent\"), (422, None, None)))\ndef _ver():\n    h = _h(\"noura\"); s = _S(_e); u = s.scalar(select(User).where(User.username == \"noura\")); u.version += 1; s.commit(); return client.get(\"/v1/office/me\", headers=h).status_code\nT(\"تغيير رقم النسخة يطرد التوكن القديم\", lambda: _ver() == 401)",
+    "checkLabels": {
+     "دخول سليم": "A good login",
+     "نفس الرد لأي غلط": "The same answer for any mistake",
+     "صاحب المكتب يشوف مكتبه": "The office owner sees his office",
+     "والموظف كمان": "And so does the employee",
+     "من غير توكن 401": "Without a token: 401",
+     "الأدمن مالوش مكتب 403": "The admin has no office: 403",
+     "المكتب المتوقف 403": "A suspended office: 403",
+     "إضافة موظف": "Adding an employee",
+     "الموظف الجديد يدخل على نفس المكتب": "The new employee enters the same office",
+     "الموظف ما يضيفش موظفين 403": "An employee cannot add employees: 403",
+     "اسم محجوز 409": "A taken name: 409",
+     "السيرفر سليم بعد الـ 409": "The server is healthy after the 409",
+     "db.rollback() بعد IntegrityError": "db.rollback() after IntegrityError",
+     "كلمة قصيرة 422": "A short password: 422",
+     "ما يقدرش يختار مكتب أو دور": "He cannot choose an office or a role",
+     "تغيير رقم النسخة يطرد التوكن القديم": "Changing the version number throws out the old token"
+    },
+    "solution": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.security import HTTPAuthorizationCredentials, HTTPBearer\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel, Field\nfrom sqlalchemy import select\nfrom sqlalchemy.exc import IntegrityError\nfrom sqlalchemy.orm import Session\nimport app.seed\nfrom app.db import get_session\nfrom app.models import Office, User\nfrom app.security import DUMMY, hasher, make_token, read_token\n\napp = FastAPI(title=\"Dar\")\nDbSession = Annotated[Session, Depends(get_session)]\nbearer = HTTPBearer(auto_error=False)\n\nclass LoginIn(BaseModel):\n    username: str\n    password: str\n\nclass AgentIn(BaseModel):\n    username: str = Field(min_length=3, max_length=60)\n    password: str = Field(min_length=12)\n\ndef current_user(db: DbSession, card: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> User:\n    seen = read_token(card.credentials) if card else None\n    user = db.get(User, seen[0]) if seen else None\n    if user is None or user.version != seen[1]:\n        raise HTTPException(401, headers={\"WWW-Authenticate\": \"Bearer\"})\n    return user\n\ndef staff(user: Annotated[User, Depends(current_user)], db: DbSession) -> User:\n    office = db.get(Office, user.office_id) if user.office_id else None\n    if office is None or office.suspended:\n        raise HTTPException(403)\n    return user\n\ndef owner(user: Annotated[User, Depends(staff)]) -> User:\n    if user.role != \"office\":\n        raise HTTPException(403)\n    return user\n\n@app.post(\"/v1/auth/login\")\ndef login(data: LoginIn, db: DbSession):\n    user = db.scalar(select(User).where(User.username == data.username))\n    ok = hasher.verify(data.password, user.password_hash if user else DUMMY)\n    if not (ok and user):\n        raise HTTPException(401, \"Wrong name or password\")\n    return {\"access_token\": make_token(user), \"token_type\": \"bearer\"}\n\n@app.get(\"/v1/office/me\")\ndef read_me(user: Annotated[User, Depends(staff)], db: DbSession):\n    office = db.get(Office, user.office_id)\n    return {\"username\": user.username, \"role\": user.role, \"office\": {\"name\": office.name, \"slug\": office.slug}}\n\n@app.post(\"/v1/office/agents\", status_code=201)\ndef add_agent(data: AgentIn, user: Annotated[User, Depends(owner)], db: DbSession):\n    agent = User(office_id=user.office_id, username=data.username, password_hash=hasher.hash(data.password), role=\"agent\")\n    db.add(agent)\n    try:\n        db.commit()\n    except IntegrityError:\n        db.rollback()\n        raise HTTPException(409, \"This name is taken\")\n    return {\"id\": agent.id, \"username\": agent.username}\n\nclient = TestClient(app)\nanswer = client.post(\"/v1/auth/login\", json={\"username\": \"salem\", \"password\": \"kuwait-2040\"})\nprint(answer.status_code, answer.json())\n",
+    "hints": [
+     {
+      "ar": "`read_token` بترجّع `(id, version)` أو None. هات المستخدم بـ `db.get(User, id)` وقارن `version`.",
+      "en": "`read_token` returns `(id, version)` or None. Get the user with `db.get(User, id)` and compare `version`."
+     },
+     {
+      "ar": "`staff` بتعتمد على `current_user`، و`owner` بتعتمد على `staff`: كل واحدة شرط واحد.",
+      "en": "`staff` depends on `current_user`, and `owner` depends on `staff`: one condition each."
+     },
+     {
+      "ar": "الإضافة: `try: db.commit()`، و`except IntegrityError:` جواها `db.rollback()` ثم 409.",
+      "en": "Adding: `try: db.commit()`, and inside `except IntegrityError:` a `db.rollback()` and then 409."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "مطار: بوابة الجواز (مين إنت)، وبعدها صالة شركتك (تبع مين)، وبعدها الكابينة (مسموحلك تدخلها؟). كل باب بيثق في اللي قبله ومش بيعيد شغله.",
+     "en": "An airport: passport control (who are you), then your airline's lounge (who do you belong to), then the cockpit (may you enter?). Each door trusts the one before it and does not repeat its work."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه `office_id` بتاع الموظف جاي من صاحب المكتب مش من الطلب؟",
+     "en": "Why does the employee's `office_id` come from the office owner and not from the request?"
+    },
+    "options": [
+     {
+      "ar": "أقصر",
+      "en": "Shorter"
+     },
+     {
+      "ar": "عشان محدش يضيف موظف في مكتب غيره",
+      "en": "So nobody adds an employee to someone else's office"
+     },
+     {
+      "ar": "Pydantic بيمنعه",
+      "en": "Pydantic prevents it"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "أي حاجة بتحدد \"تبع مين\" مصدرها التوكن.",
+     "en": "Anything that decides \"who it belongs to\" comes from the token."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "سلّم صلاحيات، ودخول، وأول عزل حقيقي.",
+     "en": "A permission ladder, a login, and the first real isolation."
+    },
+    "inYourProject": {
+     "ar": "نفس السلّم في aqar-api: current_user ثم staff ثم owner.",
+     "en": "The same ladder in aqar-api: current_user, then staff, then owner."
+    },
+    "next": {
+     "ar": "اختبار المخطط، وبعده نبني الأدوار.",
+     "en": "The blueprint test, and after it we build the floors."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pwdlib[argon2]",
+    "pydantic",
+    "pyjwt[crypto]",
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-24-test-1",
+   "kind": "sql",
+   "title": {
+    "ar": "تقرير المدير",
+    "en": "The manager's report"
+   },
+   "task": {
+    "ar": "إدارة المنصة عايزة جدول واحد، صف لكل مكتب **مش متوقف**، حتى اللي مالوش إعلانات:\n- `name`\n- `active`: عدد إعلاناته النشطة\n- `leads`: عدد الطلبات على كل إعلاناته\n- `won_pct`: نسبة اللي كسب من الطلبات، رقم صحيح مقرّب، و0 لو مفيش طلبات\n\nالأكتر طلبات الأول، ولو اتساووا بالاسم.",
+    "en": "The platform management wants one table, a row for every office that is **not suspended**, even one without listings:\n- `name`\n- `active`: the number of its active listings\n- `leads`: the number of requests on all its listings\n- `won_pct`: the percentage of requests that were won, a rounded whole number, and 0 if there are no requests\n\nMost requests first, and if they are equal, by name."
+   },
+   "starter": "-- one row per office\nSELECT name FROM offices;\n",
+   "seedSQL": "CREATE TABLE offices (id INT PRIMARY KEY, name TEXT, suspended BOOLEAN DEFAULT false);\nCREATE TABLE listings (id INT PRIMARY KEY, office_id INT REFERENCES offices, status TEXT);\nCREATE TABLE leads (id INT PRIMARY KEY, listing_id INT REFERENCES listings, status TEXT);\nINSERT INTO offices VALUES (1, 'Al Madar', false), (2, 'Sedra', false), (3, 'Alwaha', false), (4, 'Late Payer', true);\nINSERT INTO listings VALUES (1, 1, 'active'), (2, 1, 'active'), (3, 1, 'rented'), (4, 2, 'active'), (5, 4, 'active');\nINSERT INTO leads VALUES (1, 1, 'won'), (2, 1, 'lost'), (3, 3, 'new'), (4, 4, 'won'), (5, 5, 'won'), (6, 4, 'new'), (7, 2, 'new'), (8, 2, 'lost');",
+   "checks": "T(\"الأعمدة\", lambda: [c.lower() for c in cols] == [\"name\", \"active\", \"leads\", \"won_pct\"])\nT(\"الأرقام والترتيب\", lambda: [(r[0], int(r[1]), int(r[2]), int(r[3])) for r in rows] == [(\"Al Madar\", 2, 5, 20), (\"Sedra\", 1, 2, 50), (\"Alwaha\", 0, 0, 0)], \"الربط بجدولين بيكرر الإعلانات: count(DISTINCT ...)\")\ndef _again(): q(\"INSERT INTO leads VALUES (9, 4, 'won'), (10, 4, 'won')\"); return [(r[0], int(r[1]), int(r[2]), int(r[3])) for r in q(src)][:2]\nT(\"شغال على بيانات جديدة\", lambda: _again() == [(\"Al Madar\", 2, 5, 20), (\"Sedra\", 1, 4, 75)])",
+   "checkLabels": {
+    "الأعمدة": "The columns",
+    "الأرقام والترتيب": "The numbers and the order",
+    "الربط بجدولين بيكرر الإعلانات: count(DISTINCT ...)": "Joining two tables repeats the listings: count(DISTINCT ...)",
+    "شغال على بيانات جديدة": "It works on new data"
+   },
+   "solution": "SELECT o.name,\n       count(DISTINCT l.id) FILTER (WHERE l.status = 'active') AS active,\n       count(d.id) AS leads,\n       coalesce(round(100.0 * count(d.id) FILTER (WHERE d.status = 'won') / nullif(count(d.id), 0)), 0) AS won_pct\nFROM offices o\nLEFT JOIN listings l ON l.office_id = o.id\nLEFT JOIN leads d ON d.listing_id = l.id\nWHERE NOT o.suspended\nGROUP BY o.id, o.name\nORDER BY leads DESC, o.name;\n",
+   "needsPostgres": true
+  },
+  {
+   "id": "py-24-test-2",
+   "kind": "quiz",
+   "title": {
+    "ar": "قرارات التصميم",
+    "en": "Design decisions"
+   },
+   "task": {
+    "ar": "6 قرارات في أول أسبوع. لازم كلهم صح.",
+    "en": "6 decisions in the first week. All of them must be right."
+   },
+   "questions": [
+    {
+     "question": {
+      "ar": "العميل: \"عايز تطبيق زي كذا بالظبط، وكل حاجة فيه\". تبدأ بإيه؟",
+      "en": "The client: \"I want an app exactly like that one, with everything in it\". What do you start with?"
+     },
+     "options": [
+      {
+       "ar": "بكل حاجة مع بعض",
+       "en": "Everything together"
+      },
+      {
+       "ar": "بأصغر رحلة كاملة: مكتب ينزّل، وزائر يشوف ويطلب",
+       "en": "The smallest complete journey: an office posts, and a visitor sees it and sends a request"
+      },
+      {
+       "ar": "بلوحة الأدمن",
+       "en": "The admin panel"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "رحلة كاملة صغيرة بتكشف المشاكل بدري.",
+      "en": "A small complete journey shows the problems early."
+     }
+    },
+    {
+     "question": {
+      "ar": "المكتب مسح إعلان عليه 12 طلب عميل",
+      "en": "The office deleted a listing that has 12 customer requests"
+     },
+     "options": [
+      {
+       "ar": "امسحهم كلهم على طول",
+       "en": "Delete them all right away"
+      },
+      {
+       "ar": "خليه `hidden`، والمسح الحقيقي بعد مدة",
+       "en": "Make it `hidden`, and really delete it after a while"
+      },
+      {
+       "ar": "امنع المسح للأبد",
+       "en": "Forbid deleting forever"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "بيانات العملاء أغلى من صف إعلان.",
+      "en": "Customer data is worth more than a listing row."
+     }
+    },
+    {
+     "question": {
+      "ar": "مواصفات زيادة لبعض الإعلانات: حمام سباحة، موقف، أسانسير",
+      "en": "Extra features for some listings: a pool, parking, an elevator"
+     },
+     "options": [
+      {
+       "ar": "30 عمود",
+       "en": "30 columns"
+      },
+      {
+       "ar": "عمود JSONB أو جدول features، وعمود للي بتفلتر بيه كتير",
+       "en": "A JSONB column or a features table, plus a real column for what is filtered often"
+      },
+      {
+       "ar": "نص حر في الوصف",
+       "en": "Free text in the description"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "اللي بيتفلتر بيه يستاهل عمود وفهرس.",
+      "en": "What you filter by deserves a column and an index."
+     }
+    },
+    {
+     "question": {
+      "ar": "خدمة منفصلة لكل قسم (microservices) من أول يوم؟",
+      "en": "A separate service for every part (microservices) from day one?"
+     },
+     "options": [
+      {
+       "ar": "آه، ده الأحدث",
+       "en": "Yes, that is more modern"
+      },
+      {
+       "ar": "لأ: تطبيق واحد مقسوم راوترات، وتفصل لما يبقى فيه سبب",
+       "en": "No: one app divided into routers, and you split when there is a reason"
+      },
+      {
+       "ar": "خدمة لكل جدول",
+       "en": "A service for every table"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "لوحدك، كل خدمة زيادة شغل نشر ومراقبة.",
+      "en": "On your own, every extra service is more deploying and watching."
+     }
+    },
+    {
+     "question": {
+      "ar": "`id` في الرابط العام: رقم متسلسل",
+      "en": "An `id` in a public link: a serial number"
+     },
+     "options": [
+      {
+       "ar": "ممنوع تمامًا",
+       "en": "Completely forbidden"
+      },
+      {
+       "ar": "مقبول طول ما الصلاحيات بتتفحص، بس بيكشف حجمك",
+       "en": "Acceptable as long as permissions are checked, but it shows how big you are"
+      },
+      {
+       "ar": "لازم UUID دايمًا",
+       "en": "It must always be a UUID"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "الأمان في الفحص مش في إخفاء الرقم. ولو العدد سر، استخدم UUID.",
+      "en": "Safety is in the check, not in hiding the number. And if the count is a secret, use a UUID."
+     }
+    },
+    {
+     "question": {
+      "ar": "هتخزّن السعر إزاي؟",
+      "en": "How will you store the price?"
+     },
+     "options": [
+      {
+       "ar": "float بالدينار",
+       "en": "float in dinars"
+      },
+      {
+       "ar": "BIGINT بالفلس",
+       "en": "BIGINT in fils"
+      },
+      {
+       "ar": "نص \"350 KWD\"",
+       "en": "Text \"350 KWD\""
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "رقم صحيح: بيتجمع ويترتب ومابيغلطش.",
+      "en": "A whole number: it adds up, sorts, and never goes wrong."
+     }
+    }
+   ]
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "مشروعك الجديد: اليوم صفر",
+   "en": "Your new project: day zero"
+  },
+  "why": {
+   "ar": "ممكن تبني دار نفسها، أو تاخد نفس الخطوات لمشروع تاني عندك. المهم يبقى مستودع جديد فاضي.",
+   "en": "You can build Dar itself, or take the same steps for another project of yours. What matters is a new, empty repository."
+  },
+  "steps": [
+   {
+    "ar": "اكتب ورقة واحدة: مين المستخدمين، وأصغر رحلة كاملة، و3 حاجات **مش** هتعملها في النسخة الأولى.",
+    "en": "Write one sheet: who the users are, the smallest complete journey, and 3 things you will **not** do in the first version."
+   },
+   {
+    "ar": "اعمل المستودع بالأوامر اللي تحت، وفيه من أول commit: `ci.yml` و`Dockerfile` و`compose.yaml` و`.env.example`.",
+    "en": "Create the repository with the commands below, and from the first commit include: `ci.yml`, `Dockerfile`, `compose.yaml` and `.env.example`."
+   },
+   {
+    "ar": "اكتب الجداول كموديلات، وولّد أول migration، واقراها سطر سطر.",
+    "en": "Write the tables as models, generate the first migration, and read it line by line."
+   },
+   {
+    "ar": "انشر الهيكل الفاضي على السيرفر: `/health/live` بـ HTTPS قبل أي ميزة. النشر في اليوم الأول أسهل من اليوم التلاتين.",
+    "en": "Deploy the empty frame to the server: `/health/live` over HTTPS before any feature. Deploying on day one is easier than on day thirty."
+   }
+  ],
+  "question": {
+   "ar": "إيه التلات حاجات اللي قررت إنك مش هتعملهم في النسخة الأولى؟",
+   "en": "Which three things did you decide not to do in the first version?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "البداية",
+     "en": "The start"
+    },
+    "code": "uv init dar --package && cd dar\nuv add \"fastapi[standard]\" sqlalchemy \"psycopg[binary]\" alembic pydantic-settings pyjwt \"pwdlib[argon2]\" redis celery\nuv add --dev pytest ruff pytest-cov\nuv run alembic init migrations\ngit add . && git commit -m \"Empty Dar\"\ngh repo create dar --private --source=. --push\n",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "شكل المشروع",
+     "en": "The shape of the project"
+    },
+    "code": "dar/\n  app/\n    main.py          create_app and nothing else\n    config.py        Settings\n    db.py            engine, get_session\n    models.py        tables\n    security.py      hashes and tokens\n    errors.py        AppError and handlers\n    observe.py       logs and request ids\n    deps.py          current_user, staff, owner, paging\n    routers/         public.py  office.py  admin.py  auth.py\n    services/        listings.py  leads.py  search.py\n    worker.py        celery tasks\n  migrations/\n  tests/\n  Dockerfile  compose.yaml  compose.prod.yaml  Caddyfile  deploy.sh\n  docs/            api.md  permissions.md  security.md  runbook.md\n",
+    "language": "sh"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "FastAPI: تطبيق بملفات كتير",
+   "url": "https://fastapi.tiangolo.com/tutorial/bigger-applications/"
+  },
+  {
+   "title": "SQLAlchemy: نقط الحفظ",
+   "url": "https://docs.sqlalchemy.org/en/20/orm/session_transaction.html#using-savepoint"
+  }
+ ]
+}

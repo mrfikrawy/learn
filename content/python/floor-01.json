@@ -1,0 +1,601 @@
+{
+ "n": 1,
+ "title": {
+  "ar": "أول حجر",
+  "en": "First stone"
+ },
+ "topics": {
+  "ar": "المتغيرات والشروط واللستات والقواميس",
+  "en": "Variables, conditions, lists and dictionaries"
+ },
+ "ships": {
+  "ar": "كارت إعلان واتساب بيتولد من بيانات",
+  "en": "A WhatsApp listing card built from data"
+ },
+ "story": {
+  "ar": "الكويت، 2040. الأرض فاضية والرافعة وصلت. أول مكتب عقارات كلّمك وقال: \"عندي إعلانات في دفتر، عايزها تطلع رسايل واتساب مظبوطة\". هتبدأ بأصغر طوبة: قيمة ليها اسم.",
+  "en": "Kuwait, 2040. The land is empty and the crane has arrived. The first real estate office called and said: \"I keep my listings in a notebook, and I want them to come out as neat WhatsApp messages.\" You start with the smallest brick: a value with a name."
+ },
+ "lessons": [
+  {
+   "id": "py-01-1",
+   "kind": "code",
+   "minutes": 8,
+   "title": {
+    "ar": "المتغيرات والنصوص",
+    "en": "Variables and text"
+   },
+   "goal": {
+    "ar": "تخزّن بيانات إعلان وتطلّع منها جملة جاهزة.",
+    "en": "Store a listing's details and turn them into a ready sentence."
+   },
+   "explain": {
+    "ar": "المتغير اسم بيشاور على قيمة. في بايثون مفيش `let` ولا `var` ومفيش سيمي كولون: تكتب الاسم، يساوي، القيمة.\n\nالنوع بيتحدد من القيمة نفسها: `350` عدد صحيح، `350.5` عشري، `\"Hawally\"` نص، و`True` منطقي (بحرف كبير).\n\nالـ **f-string** هي صديقتك الجديدة: حط `f` قبل علامة التنصيص واكتب المتغير جوه أقواس معقوفة.",
+    "en": "A variable is a name that points to a value. Python has no `let`, no `var` and no semicolons: write the name, an equals sign, then the value.\n\nThe type comes from the value itself: `350` is a whole number, `350.5` is a decimal, `\"Hawally\"` is text, and `True` is a boolean (capital T).\n\nThe **f-string** is your new friend: put `f` before the opening quote and write the variable inside curly brackets."
+   },
+   "compare": {
+    "swift": "let price = 350\nlet area = \"Hawally\"\nprint(\"Flat in \\(area) for \\(price)\")",
+    "python": "price = 350\narea = \"Hawally\"\nprint(f\"Flat in {area} for {price}\")"
+   },
+   "demo": {
+    "code": "title = \"2-bedroom flat\"\narea = \"Salmiya\"\nprice = 350\nfurnished = True\n\nprint(f\"{title} in {area}\")\nprint(f\"Price: {price} KWD\")\nprint(f\"Per year: {price * 12:,} KWD\")\nprint(type(price), type(area), type(furnished))",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اعمل متغير `rooms` قيمته 3 ومتغير `price` قيمته 420، وبعدين خزّن في `ad` الجملة دي باستخدام f-string: `3 rooms for 420 KWD`",
+     "en": "Create a variable `rooms` with the value 3 and a variable `price` with the value 420, then store this sentence in `ad` using an f-string: `3 rooms for 420 KWD`"
+    },
+    "starter": "rooms = \nprice = \n\nad = f\"\"\nprint(ad)",
+    "checks": "T(\"rooms بـ 3\", lambda: rooms == 3)\nT(\"price رقم 420 مش نص\", lambda: price == 420 and type(price) is int)\nT(\"ad مكتوبة صح\", lambda: ad == \"3 rooms for 420 KWD\", \"الشكل المطلوب: {rooms} rooms for {price} KWD\")\nT(\"استخدمت f-string مش نص ثابت\", lambda: \"{rooms}\" in src and \"{price}\" in src)",
+    "checkLabels": {
+     "rooms بـ 3": "rooms is 3",
+     "price رقم 420 مش نص": "price is the number 420, not text",
+     "ad مكتوبة صح": "ad is written correctly",
+     "الشكل المطلوب: {rooms} rooms for {price} KWD": "The expected shape: {rooms} rooms for {price} KWD",
+     "استخدمت f-string مش نص ثابت": "You used an f-string, not fixed text"
+    },
+    "solution": "rooms = 3\nprice = 420\n\nad = f\"{rooms} rooms for {price} KWD\"\nprint(ad)",
+    "hints": [
+     {
+      "ar": "الرقم يتكتب من غير علامات تنصيص: `rooms = 3`",
+      "en": "Write the number without quotes: `rooms = 3`"
+     },
+     {
+      "ar": "جوه النص: `f\"{rooms} rooms for ...\"`",
+      "en": "Inside the text: `f\"{rooms} rooms for ...\"`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "فكّر فيها كقالب واتساب جاهز: النص ثابت، والأقواس المعقوفة خانات فاضية بتتملي لوحدها. في AqarFinder كل صفحة مكتب هي نفس الفكرة: قالب واحد، وكل مكتب بيملى اسمه ورقمه.",
+     "en": "Think of it as a saved WhatsApp template: the text is fixed and the curly brackets are blanks that fill themselves. Every office page in AqarFinder is the same idea: one template, and each office fills in its own name and number."
+    },
+    "code": "office = \"Almadar office\"\ncount = 12\nprint(f\"{office} has {count} listings\")"
+   },
+   "quiz": {
+    "question": {
+     "ar": "إيه ناتج `f\"{2 * 3}\"`؟",
+     "en": "What does `f\"{2 * 3}\"` give?"
+    },
+    "options": [
+     {
+      "ar": "النص \"2 * 3\"",
+      "en": "The text \"2 * 3\""
+     },
+     {
+      "ar": "النص \"6\"",
+      "en": "The text \"6\""
+     },
+     {
+      "ar": "خطأ",
+      "en": "An error"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "اللي جوه الأقواس بيتحسب الأول، وبعدين يتحط كنص.",
+     "en": "Whatever is inside the brackets is calculated first, then placed in the text."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "متغيرات، أنواع، وf-string.",
+     "en": "Variables, types and f-strings."
+    },
+    "inYourProject": {
+     "ar": "عنوان الإعلان في AqarFinder يتولد من النوع والمنطقة والسعر بدل ما المكتب يكتبه بإيده كل مرة.",
+     "en": "A listing title in AqarFinder can be built from the type, area and price, so the office does not type it by hand every time."
+    },
+    "next": {
+     "ar": "نخلي الكود ياخد قرارات بالشروط.",
+     "en": "Next we let the code make decisions with conditions."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-01-2",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "الشروط والقرارات",
+    "en": "Conditions and decisions"
+   },
+   "goal": {
+    "ar": "تخلي الكود يوصف السعر ويقرر الإعلان مناسب ولا لأ.",
+    "en": "Make the code describe a price and decide whether a listing fits."
+   },
+   "explain": {
+    "ar": "بايثون بتستخدم **المسافات** بدل الأقواس المعقوفة. كل اللي جوه `if` بيتزحّ 4 مسافات، والسطر بيخلص بنقطتين `:`.\n\n`elif` هي else if. والمقارنة ممكن تتكتب زي الرياضة: `200 <= price <= 400`.\n\n`and` و`or` و`not` كلمات، مش رموز. و`in` بتسأل: ده موجود جوه ده؟",
+    "en": "Python uses **spaces** where Swift uses curly brackets. Everything inside `if` moves in by 4 spaces, and the line ends with a colon `:`.\n\n`elif` is else if. Comparisons can be written like maths: `200 <= price <= 400`.\n\n`and`, `or` and `not` are words, not symbols. And `in` asks: is this inside that?"
+   },
+   "compare": {
+    "swift": "if price < 300 {\n  label = \"bargain\"\n} else if price < 600 {\n  label = \"fair\"\n} else {\n  label = \"luxury\"\n}",
+    "python": "if price < 300:\n    label = \"bargain\"\nelif price < 600:\n    label = \"fair\"\nelse:\n    label = \"luxury\""
+   },
+   "demo": {
+    "code": "price = 450\narea = \"Salmiya\"\nhot_areas = [\"Salmiya\", \"Hawally\"]\n\nif price < 300:\n    label = \"bargain\"\nelif price < 600:\n    label = \"fair\"\nelse:\n    label = \"luxury\"\n\nprint(\"Rating:\", label)\n\nif area in hot_areas and price <= 500:\n    print(\"Notify the clients now\")",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "عندك `price` و`rooms`. خلّي `label` تبقى `\"family\"` لو الغرف 3 أو أكتر، و`\"investment\"` لو السعر أقل من 250، وغير كده `\"regular\"`. رتّب الشروط بنفس الترتيب ده.",
+     "en": "You have `price` and `rooms`. Set `label` to `\"family\"` if there are 3 rooms or more, to `\"investment\"` if the price is under 250, and to `\"regular\"` otherwise. Keep the conditions in that order."
+    },
+    "starter": "price = 200\nrooms = 4\n\n# write the conditions here\nlabel = \"\"\n\nprint(label)",
+    "checks": "T(\"4 غرف بـ 200 تبقى family\", lambda: label == \"family\")\nT(\"غرفة واحدة بـ 200 تبقى investment\", lambda: rerun({\"price\": 200, \"rooms\": 1}, \"label\") == \"investment\")\nT(\"غرفتين بـ 400 تبقى regular\", lambda: rerun({\"price\": 400, \"rooms\": 2}, \"label\") == \"regular\")\nT(\"3 غرف بالظبط تبقى family\", lambda: rerun({\"price\": 900, \"rooms\": 3}, \"label\") == \"family\", \"استخدم >= مش >\")",
+    "checkLabels": {
+     "4 غرف بـ 200 تبقى family": "4 rooms at 200 is family",
+     "غرفة واحدة بـ 200 تبقى investment": "1 room at 200 is investment",
+     "غرفتين بـ 400 تبقى regular": "2 rooms at 400 is regular",
+     "3 غرف بالظبط تبقى family": "Exactly 3 rooms is family",
+     "استخدم >= مش >": "Use >= and not >"
+    },
+    "solution": "price = 200\nrooms = 4\n\nif rooms >= 3:\n    label = \"family\"\nelif price < 250:\n    label = \"investment\"\nelse:\n    label = \"regular\"\n\nprint(label)",
+    "hints": [
+     {
+      "ar": "ابدأ بـ `if rooms >= 3:` وتحتها سطر مزحوح 4 مسافات.",
+      "en": "Start with `if rooms >= 3:` and below it a line moved in by 4 spaces."
+     },
+     {
+      "ar": "التاني `elif price < 250:` والأخير `else:` من غير شرط.",
+      "en": "The second is `elif price < 250:` and the last is `else:` with no condition."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "تخيّل موظف استقبال في مكتب عقارات: بيسأل أول سؤال، ولو الإجابة آه بيوقف ومابيكملش. عشان كده **الترتيب** مهم: أول شرط يتحقق هو اللي بيكسب.",
+     "en": "Picture a receptionist at a real estate office who asks the first question and stops as soon as the answer is yes. That is why the **order** matters: the first condition that is true wins."
+    },
+    "code": "views = 0\nif views == 0:\n    status = \"needs better photos\"\nelif views < 50:\n    status = \"ok\"\nelse:\n    status = \"hot\"\nprint(status)"
+   },
+   "quiz": {
+    "question": {
+     "ar": "السعر 300 والشرط `if price < 300` وبعده `elif price < 600`. أنهي فرع هيشتغل؟",
+     "en": "The price is 300. The condition is `if price < 300` followed by `elif price < 600`. Which branch runs?"
+    },
+    "options": [
+     {
+      "ar": "الأول",
+      "en": "The first"
+     },
+     {
+      "ar": "التاني",
+      "en": "The second"
+     },
+     {
+      "ar": "الاتنين",
+      "en": "Both"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "300 مش أصغر من 300، فالأول يفشل والتاني ينجح.",
+     "en": "300 is not less than 300, so the first fails and the second passes."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "if وelif وelse والمسافات والمقارنات.",
+     "en": "if, elif, else, indentation and comparisons."
+    },
+    "inYourProject": {
+     "ar": "شارة \"لقطة\" أو \"جديد\" على كارت الإعلان في AqarFinder قرار زي ده بالظبط.",
+     "en": "A \"Bargain\" or \"New\" badge on a listing card in AqarFinder is exactly this kind of decision."
+    },
+    "next": {
+     "ar": "بدل إعلان واحد، نمسك لستة إعلانات.",
+     "en": "From one listing to a list of listings."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-01-3",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "اللستة واللوب",
+    "en": "Lists and loops"
+   },
+   "goal": {
+    "ar": "تعدّي على إعلانات كتير بسطرين.",
+    "en": "Go through many listings in two lines."
+   },
+   "explain": {
+    "ar": "اللستة هي الـ Array: قيم مترتبة بين قوسين مربعين، وأول عنصر رقمه 0، و`-1` بتجيب الأخير.\n\nالـ `for` بيمسك عنصر عنصر من غير عدّاد. لو محتاج الرقم كمان استخدم `enumerate`.\n\nولتجميع نتيجة: ابدأ بمتغير فاضي قبل اللوب، وزوّد عليه جواه.",
+    "en": "A list is an Array: ordered values between square brackets. The first item is number 0, and `-1` gives you the last one.\n\n`for` takes the items one by one with no counter. If you also need the number, use `enumerate`.\n\nTo collect a result: start with an empty variable before the loop and add to it inside."
+   },
+   "compare": {
+    "swift": "for (i, p) in prices.enumerated() {\n  print(i + 1, p)\n}",
+    "python": "for i, p in enumerate(prices, start=1):\n    print(i, p)"
+   },
+   "demo": {
+    "code": "prices = [350, 420, 280, 900]\nprint(\"First price\", prices[0], \"last price\", prices[-1])\n\nprices.append(310)\n\ntotal = 0\nfor price in prices:\n    total += price\nprint(\"Average:\", total / len(prices))\n\nfor i, price in enumerate(prices, start=1):\n    print(f\"{i}. {price} KWD\")",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "عندك لستة `prices`. اعمل لستة جديدة `cheap` فيها بس الأسعار اللي أقل من أو تساوي 400، وخزّن عددها في `count`.",
+     "en": "You have a list `prices`. Make a new list `cheap` that holds only prices less than or equal to 400, and store how many there are in `count`."
+    },
+    "starter": "prices = [350, 420, 280, 900, 400]\ncheap = []\n\nfor price in prices:\n    pass  # replace pass with the condition and the append\n\ncount = 0\nprint(cheap, count)",
+    "checks": "T(\"cheap فيها الأسعار الصح\", lambda: cheap == [350, 280, 400], \"400 داخلة: استخدم <=\")\nT(\"count هو عدد العناصر\", lambda: count == 3 and \"len(\" in src, \"استخدم len(cheap)\")\nT(\"اللستة الأصلية زي ما هي\", lambda: prices == [350, 420, 280, 900, 400])",
+    "checkLabels": {
+     "cheap فيها الأسعار الصح": "cheap holds the right prices",
+     "400 داخلة: استخدم <=": "400 is included: use <=",
+     "count هو عدد العناصر": "count is the number of items",
+     "استخدم len(cheap)": "Use len(cheap)",
+     "اللستة الأصلية زي ما هي": "The original list did not change"
+    },
+    "solution": "prices = [350, 420, 280, 900, 400]\ncheap = []\n\nfor price in prices:\n    if price <= 400:\n        cheap.append(price)\n\ncount = len(cheap)\nprint(cheap, count)",
+    "hints": [
+     {
+      "ar": "جوه اللوب: `if price <= 400:` وبعدها `cheap.append(price)`",
+      "en": "Inside the loop: `if price <= 400:` and then `cheap.append(price)`"
+     },
+     {
+      "ar": "عدد العناصر: `len(cheap)`",
+      "en": "Number of items: `len(cheap)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "زي `filter` في سويفت بس مكتوبة بالإيد: صندوق فاضي، تعدّي على الإعلانات واحد واحد، واللي يعجبك تحطه في الصندوق. الأسبوع الجاي هتكتبها في سطر واحد.",
+     "en": "It is `filter` from Swift written by hand: an empty box, you walk past the listings one by one, and drop the ones you like in the box. Next week you will write it in one line."
+    },
+    "code": "areas = [\"Hawally\", \"Salmiya\", \"Hawally\"]\nhawally = 0\nfor a in areas:\n    if a == \"Hawally\":\n        hawally += 1\nprint(\"Hawally listings:\", hawally)"
+   },
+   "quiz": {
+    "question": {
+     "ar": "`xs = [10, 20, 30]`، إيه قيمة `xs[-1]`؟",
+     "en": "`xs = [10, 20, 30]`. What is `xs[-1]`?"
+    },
+    "options": [
+     {
+      "ar": "خطأ",
+      "en": "An error"
+     },
+     {
+      "ar": "10",
+      "en": "10"
+     },
+     {
+      "ar": "30",
+      "en": "30"
+     }
+    ],
+    "answer": 2,
+    "why": {
+     "ar": "الأرقام السالبة بتعدّ من الآخر.",
+     "en": "Negative numbers count from the end."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "لستة، for، append، enumerate.",
+     "en": "Lists, for, append and enumerate."
+    },
+    "inYourProject": {
+     "ar": "صفحة المكتب في AqarFinder هي لوب على إعلاناته.",
+     "en": "An office page in AqarFinder is a loop over its listings."
+    },
+    "next": {
+     "ar": "كل إعلان محتاج أكتر من معلومة: القاموس.",
+     "en": "Every listing needs more than one detail: the dictionary."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-01-4",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "القاموس: شكل الـ JSON",
+    "en": "Dictionaries: the shape of JSON"
+   },
+   "goal": {
+    "ar": "تمثّل إعلان كامل بمفاتيح وقيم.",
+    "en": "Describe a full listing with keys and values."
+   },
+   "explain": {
+    "ar": "القاموس `dict` هو الـ Dictionary: مفتاح وقيمة. وهو نفس شكل الـ JSON اللي بيرجع من أي API، فاللي هتتعلمه هنا هتستخدمه كل يوم.\n\n`ad[\"price\"]` بتجيب القيمة، ولو المفتاح مش موجود بيحصل `KeyError`. أما `ad.get(\"rooms\", 0)` فبترجع بديل بهدوء.\n\nولستة جواها قواميس = جدول بيانات كامل.",
+    "en": "`dict` is Swift's Dictionary: a key and a value. It is also the shape of the JSON that comes back from any API, so what you learn here you will use every day.\n\n`ad[\"price\"]` gives you the value, and raises `KeyError` if the key is missing. `ad.get(\"rooms\", 0)` quietly returns a fallback.\n\nA list with dictionaries inside is a whole table of data."
+   },
+   "compare": {
+    "swift": "let rooms = ad[\"rooms\"] as? Int ?? 0",
+    "python": "rooms = ad.get(\"rooms\", 0)"
+   },
+   "demo": {
+    "code": "ad = {\n    \"id\": 1,\n    \"title\": \"2-bedroom flat\",\n    \"area\": \"Salmiya\",\n    \"price\": 350,\n}\nad[\"status\"] = \"active\"\n\nprint(ad[\"title\"], ad.get(\"rooms\", \"not set\"))\n\nfor key, value in ad.items():\n    print(key, \"=>\", value)\n\nads = [ad, {\"id\": 2, \"title\": \"Full floor\", \"area\": \"Hawally\", \"price\": 700}]\nprint(ads[1][\"title\"])",
+    "language": "python",
+    "steppable": true,
+    "preview": {
+     "type": "phoneList",
+     "expression": "ads"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "اعمل لستة `ads` فيها إعلانين (قاموسين)، كل واحد فيه `id` و`title` و`area` و`price`. وبعدين احسب `total` مجموع الأسعار بلوب.",
+     "en": "Make a list `ads` with two listings (two dictionaries). Each one has `id`, `title`, `area` and `price`. Then add up the prices into `total` with a loop."
+    },
+    "starter": "ads = [\n    {\"id\": 1, \"title\": \"Flat\", \"area\": \"Hawally\", \"price\": 300},\n    # add the second listing here\n]\n\ntotal = 0\n# loop and add up the prices\n\nprint(len(ads), total)",
+    "checks": "T(\"ads فيها إعلانين\", lambda: len(ads) == 2)\nT(\"كل إعلان فيه المفاتيح الأربعة\", lambda: all({\"id\", \"title\", \"area\", \"price\"} <= set(a) for a in ads))\nT(\"total هو مجموع الأسعار\", lambda: total == sum(a[\"price\"] for a in ads) and total > 300)\nT(\"الحساب بلوب مش رقم ثابت\", lambda: \"for \" in src and \"total +=\" in src)",
+    "checkLabels": {
+     "ads فيها إعلانين": "ads has two listings",
+     "كل إعلان فيه المفاتيح الأربعة": "Each listing has the four keys",
+     "total هو مجموع الأسعار": "total is the sum of the prices",
+     "الحساب بلوب مش رقم ثابت": "The sum uses a loop, not a fixed number"
+    },
+    "preview": {
+     "type": "phoneList",
+     "expression": "ads"
+    },
+    "solution": "ads = [\n    {\"id\": 1, \"title\": \"Flat\", \"area\": \"Hawally\", \"price\": 300},\n    {\"id\": 2, \"title\": \"Floor\", \"area\": \"Salmiya\", \"price\": 750},\n]\n\ntotal = 0\nfor ad in ads:\n    total += ad[\"price\"]\n\nprint(len(ads), total)",
+    "hints": [
+     {
+      "ar": "القاموس التاني بنفس شكل الأول، ومتنساش الفاصلة بينهم.",
+      "en": "The second dictionary has the same shape as the first. Do not forget the comma between them."
+     },
+     {
+      "ar": "`for ad in ads:` وبعدها `total += ad[\"price\"]`",
+      "en": "`for ad in ads:` and then `total += ad[\"price\"]`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "بص على أي رد من API فتحته في Xcode: `{\"title\": \"...\", \"price\": 350}`. ده هو القاموس بالظبط. السيرفر بيبعته، والآيفون بيفكّه بـ `Codable`. إنت دلوقتي على الناحية التانية من السلك.",
+     "en": "Look at any API response you opened in Xcode: `{\"title\": \"...\", \"price\": 350}`. That is exactly this dictionary. The server sends it and the iPhone decodes it with `Codable`. Now you are on the other end of the wire."
+    },
+    "code": "office = {\"name\": \"Almadar\", \"phones\": [\"55512345\"]}\nprint(office[\"phones\"][0])\nprint(office.get(\"logo\", \"no logo\"))"
+   },
+   "quiz": {
+    "question": {
+     "ar": "إيه اللي بيحصل في `ad[\"rooms\"]` لو المفتاح مش موجود؟",
+     "en": "What happens with `ad[\"rooms\"]` if the key does not exist?"
+    },
+    "options": [
+     {
+      "ar": "بيرجع None",
+      "en": "It returns None"
+     },
+     {
+      "ar": "KeyError",
+      "en": "KeyError"
+     },
+     {
+      "ar": "بيرجع 0",
+      "en": "It returns 0"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "القوسين بيرموا KeyError، و.get هي اللي بترجع بديل.",
+     "en": "Square brackets raise KeyError. `.get` is the one that returns a fallback."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "القاموس، get، items، ولستة قواميس.",
+     "en": "Dictionaries, get, items, and a list of dictionaries."
+    },
+    "inYourProject": {
+     "ar": "كل سطر إعلان في Neon هيوصل لبايثون على شكل قاموس.",
+     "en": "Every listing row in Neon reaches Python as a dictionary."
+    },
+    "next": {
+     "ar": "مشروع الأسبوع: كارت واتساب كامل.",
+     "en": "This week's project: a full WhatsApp card."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-01-5",
+   "kind": "code",
+   "minutes": 14,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: كارت واتساب",
+    "en": "Project: WhatsApp card"
+   },
+   "goal": {
+    "ar": "برنامج بيحوّل أي إعلان لرسالة واتساب مرتبة.",
+    "en": "A program that turns any listing into a tidy WhatsApp message."
+   },
+   "explain": {
+    "ar": "هتجمع كل اللي فات: قاموس فيه بيانات، شروط تقرر إيه يتعرض، ولوب على المميزات.\n\nالنص متعدد السطور ممكن تبنيه بلستة سطور وبعدين `\"\\n\".join(lines)`. ده أنضف من لزق نصوص ببعض، وأسرع كمان.",
+    "en": "You will combine everything so far: a dictionary with data, conditions that decide what shows, and a loop over the features.\n\nYou can build multi-line text from a list of lines and then `\"\\n\".join(lines)`. It is cleaner than gluing strings together, and faster too."
+   },
+   "demo": {
+    "code": "lines = []\nlines.append(\"2-bedroom flat\")\nlines.append(\"Salmiya\")\nlines.append(\"350 KWD\")\nmessage = \"\\n\".join(lines)\nprint(message)\nprint(\"---\")\nfeatures = [\"Parking\", \"Central AC\"]\nprint(\"Features: \" + \", \".join(features))",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "ابني `message` من `ad` بالترتيب ده، كل معلومة في سطر:\n- العنوان\n- المنطقة\n- السعر بالشكل `350 KWD`\n- لو `negotiable` بـ True: سطر `Negotiable`\n- لكل ميزة سطر يبدأ بـ `- `",
+     "en": "Build `message` from `ad` in this order, one detail per line:\n- the title\n- the area\n- the price as `350 KWD`\n- if `negotiable` is True: the line `Negotiable`\n- one line per feature, starting with `- `"
+    },
+    "starter": "ad = {\n    \"title\": \"2-bedroom flat\",\n    \"area\": \"Salmiya\",\n    \"price\": 350,\n    \"negotiable\": True,\n    \"features\": [\"Car parking\", \"Central AC\"],\n}\n\nlines = []\n# build the lines here\n\nmessage = \"\\n\".join(lines)\nprint(message)",
+    "checks": "L = message.split(\"\\n\")\nT(\"أول سطر العنوان\", lambda: L[0] == \"2-bedroom flat\")\nT(\"تاني سطر المنطقة\", lambda: L[1] == \"Salmiya\")\nT(\"السعر بالعملة\", lambda: L[2] == \"350 KWD\")\nT(\"سطر التفاوض موجود\", lambda: L[3] == \"Negotiable\")\nT(\"كل ميزة في سطر\", lambda: L[4:] == [\"- Car parking\", \"- Central AC\"])\nT(\"القيم جاية من القاموس\", lambda: src.count(\"2-bedroom flat\") == 1 and src.count(\"Car parking\") == 1, \"استخدم ad[...] بدل ما تكتب النص تاني\")",
+    "checkLabels": {
+     "أول سطر العنوان": "The first line is the title",
+     "تاني سطر المنطقة": "The second line is the area",
+     "السعر بالعملة": "The price has its currency",
+     "سطر التفاوض موجود": "The negotiable line is there",
+     "كل ميزة في سطر": "Each feature on its own line",
+     "القيم جاية من القاموس": "The values come from the dictionary",
+     "استخدم ad[...] بدل ما تكتب النص تاني": "Use ad[...] instead of typing the text again"
+    },
+    "solution": "ad = {\n    \"title\": \"2-bedroom flat\",\n    \"area\": \"Salmiya\",\n    \"price\": 350,\n    \"negotiable\": True,\n    \"features\": [\"Car parking\", \"Central AC\"],\n}\n\nlines = []\nlines.append(ad[\"title\"])\nlines.append(ad[\"area\"])\nlines.append(f\"{ad['price']} KWD\")\n\nif ad[\"negotiable\"]:\n    lines.append(\"Negotiable\")\n\nfor feature in ad[\"features\"]:\n    lines.append(f\"- {feature}\")\n\nmessage = \"\\n\".join(lines)\nprint(message)",
+    "hints": [
+     {
+      "ar": "3 مرات `lines.append(...)` للأساسيات، وبعدين `if` وبعدين `for`.",
+      "en": "Three `lines.append(...)` for the basics, then the `if`, then the `for`."
+     },
+     {
+      "ar": "جوه f-string بعلامة تنصيص مزدوجة استخدم المفردة للمفتاح: `ad['price']`",
+      "en": "Inside an f-string with double quotes, use single quotes for the key: `ad['price']`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "ابدأ من النتيجة وارجع لورا: اكتب الرسالة اللي نفسك توصل للعميل على ورقة، وعلّم على كل كلمة بتتغير من إعلان للتاني. الكلام المتغير هو المفاتيح، والسطور اللي بتظهر أحيانًا هي الـ if.",
+     "en": "Start from the result and work back: write the message you want the customer to get on paper, and mark every word that changes from one listing to the next. The changing words are the keys, and the lines that only sometimes appear are your ifs."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "`\"-\".join([\"a\", \"b\"])` بترجع إيه؟",
+     "en": "What does `\"-\".join([\"a\", \"b\"])` return?"
+    },
+    "options": [
+     {
+      "ar": "a-b",
+      "en": "a-b"
+     },
+     {
+      "ar": "-ab",
+      "en": "-ab"
+     },
+     {
+      "ar": "['a-b']",
+      "en": "['a-b']"
+     }
+    ],
+    "answer": 0,
+    "why": {
+     "ar": "الفاصل بيتحط بين العناصر بس.",
+     "en": "The separator only goes between the items."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "بنيت أول أداة ليها فايدة حقيقية.",
+     "en": "You built your first genuinely useful tool."
+    },
+    "inYourProject": {
+     "ar": "زرار \"شارك واتساب\" في صفحة الإعلان بيستخدم نفس الرسالة دي.",
+     "en": "A \"Share on WhatsApp\" button on the listing page uses this same message."
+    },
+    "next": {
+     "ar": "اختبار الدور، وبعده مهمة صغيرة على إعلان حقيقي من عندك.",
+     "en": "The floor test, then a small mission on a real listing of yours."
+    }
+   },
+   "verifiedOn": "cpython"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-01-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "إحصائيات سريعة",
+    "en": "Quick statistics"
+   },
+   "task": {
+    "ar": "من `ads` احسب: `total` عدد الإعلانات، `hawally` عدد إعلانات `\"Hawally\"`، و`max_price` أعلى سعر. من غير `max()`: بلوب وشرط.",
+    "en": "From `ads`, work out: `total` is the number of listings, `hawally` is the number of `\"Hawally\"` listings, and `max_price` is the highest price. No `max()`: use a loop and a condition."
+   },
+   "starter": "ads = [\n    {\"area\": \"Hawally\", \"price\": 300},\n    {\"area\": \"Salmiya\", \"price\": 650},\n    {\"area\": \"Hawally\", \"price\": 420},\n]\n",
+   "checks": "T(\"total\", lambda: total == 3)\nT(\"hawally\", lambda: hawally == 2)\nT(\"max_price\", lambda: max_price == 650)\nT(\"من غير max()\", lambda: \"max(\" not in src.replace(\"max_price\", \"\"))",
+   "checkLabels": {
+    "من غير max()": "Without max()"
+   },
+   "solution": "ads = [\n    {\"area\": \"Hawally\", \"price\": 300},\n    {\"area\": \"Salmiya\", \"price\": 650},\n    {\"area\": \"Hawally\", \"price\": 420},\n]\ntotal = len(ads)\nhawally = 0\nmax_price = 0\nfor ad in ads:\n    if ad[\"area\"] == \"Hawally\":\n        hawally += 1\n    if ad[\"price\"] > max_price:\n        max_price = ad[\"price\"]\nprint(total, hawally, max_price)",
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-01-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "صلّح الكود",
+    "en": "Fix the code"
+   },
+   "task": {
+    "ar": "الكود ده فيه 3 أغلاط. صلّحه لحد ما يطبع `Flat in Hawally: 350 KWD`",
+    "en": "This code has 3 mistakes. Fix it until it prints `Flat in Hawally: 350 KWD`"
+   },
+   "starter": "ad = {\"title\": \"Flat\", \"area\": \"Hawally\", \"price\": 350}\n\nif ad[\"price\"] < 400\n    text = \"{ad['title']} in {ad['area']}: {ad['prise']} KWD\"\n    print(text)",
+   "checks": "T(\"النص مظبوط\", lambda: text == \"Flat in Hawally: 350 KWD\")\nT(\"اتطبع\", lambda: \"Flat in Hawally: 350 KWD\" in out)",
+   "checkLabels": {
+    "النص مظبوط": "The text is right",
+    "اتطبع": "It was printed"
+   },
+   "solution": "ad = {\"title\": \"Flat\", \"area\": \"Hawally\", \"price\": 350}\n\nif ad[\"price\"] < 400:\n    text = f\"{ad['title']} in {ad['area']}: {ad['price']} KWD\"\n    print(text)",
+   "verifiedOn": "cpython"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "إعلان حقيقي يطلع من الكود",
+   "en": "A real listing comes out of your code"
+  },
+  "why": {
+   "ar": "أول مرة الكود بتاعك يلمس شغلك الحقيقي.",
+   "en": "The first time your code touches your real work."
+  },
+  "steps": [
+   {
+    "ar": "افتح أي إعلان حقيقي موجود على صفحة مكتب في AqarFinder.",
+    "en": "Open any real listing on an office page in AqarFinder."
+   },
+   {
+    "ar": "في ملف جديد في المشروع، اكتب بياناته في قاموس `ad` وشغّل كود كارت الواتساب.",
+    "en": "In a new file in the project, write its details in a dictionary `ad` and run the WhatsApp card code."
+   },
+   {
+    "ar": "ابعت الرسالة لنفسك على واتساب وشوفها بعين العميل: ناقصها إيه؟",
+    "en": "Send the message to yourself on WhatsApp and read it as a customer: what is missing?"
+   },
+   {
+    "ar": "ضيف المعلومة الناقصة بشرط `if` عشان ماتظهرش لو فاضية.",
+    "en": "Add the missing detail with an `if` so it stays hidden when empty."
+   }
+  ],
+  "question": {
+   "ar": "إيه المعلومة اللي اكتشفت إنها ناقصة؟",
+   "en": "Which detail did you find missing?"
+  },
+  "snippets": []
+ },
+ "references": [
+  {
+   "title": "بايثون: البداية الرسمية",
+   "url": "https://docs.python.org/3/tutorial/introduction.html"
+  }
+ ]
+}

@@ -1,0 +1,703 @@
+{
+ "n": 7,
+ "title": {
+  "ar": "أول API",
+  "en": "First API"
+ },
+ "topics": {
+  "ar": "FastAPI: مسارات ونماذج وCRUD",
+  "en": "FastAPI: routes, models and CRUD"
+ },
+ "ships": {
+  "ar": "API إعلانات والموبايل بيعرضها",
+  "en": "A listings API shown on a phone"
+ },
+ "story": {
+  "ar": "الورشة جاهزة وبتفهم لغة السيرفرات. دلوقتي الهيكل بيطلع: أول API حقيقي. اللي بنيته بإيدك الأسبوع اللي فات في 30 سطر، FastAPI هيديهولك في سطر، ومعاه حاجات كانت هتاخد منك شهور.",
+  "en": "The workshop is ready and you speak the language of servers. Now the frame goes up: your first real API. What you built by hand last week in 30 lines, FastAPI gives you in one, along with things that would have taken you months."
+ },
+ "lessons": [
+  {
+   "id": "py-07-1",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "أول endpoint، وليه FastAPI",
+    "en": "First endpoint, and why FastAPI"
+   },
+   "goal": {
+    "ar": "سيرفر بيرد على الموبايل ببيانات حقيقية.",
+    "en": "A server that answers the phone with real data."
+   },
+   "explain": {
+    "ar": "اخترت لك **FastAPI** مش Django REST، والأسباب على مقاسك:\n\n- بيشتغل بالأنواع: تكتب `price: int` وهو يتحقق ويحوّل ويوثّق. أقرب إحساس لسويفت.\n- بيطلّع ملف **OpenAPI** لوحده، ومنه هتولّد عميل Swift جاهز في الأسبوع 23.\n- خفيف: خدمة صغيرة جنب موقعك الحالي من غير ما تعيد كتابته.\n\nDjango REST يكسب لو محتاج لوحة أدمن جاهزة من أول يوم. إنت عندك لوحاتك أصلًا.\n\nالـ endpoint دالة عليها ديكوريتور. ترجّع قاموس، وهو يحوّله JSON.",
+    "en": "I picked **FastAPI** for you rather than Django REST, for reasons that fit you:\n\n- It works from types: you write `price: int` and it checks, converts and documents. It is the closest thing to Swift.\n- It produces an **OpenAPI** file by itself, and from it you will generate a ready Swift client in week 23.\n- It is light: a small service next to your current website, with no need to rewrite it.\n\nDjango REST wins if you need a ready-made admin panel from day one. You already have your own.\n\nAn endpoint is a function with a decorator. You return a dictionary and it becomes JSON."
+   },
+   "compare": {
+    "swift": "let (data, _) = try await\n  URLSession.shared.data(from: url)\nlet ads = try JSONDecoder()\n  .decode([Listing].self, from: data)",
+    "python": "@app.get(\"/listings\")\ndef list_ads():\n    return [{\"id\": 1, \"title\": \"Flat\"}]"
+   },
+   "demo": {
+    "code": "from fastapi import FastAPI\n\napp = FastAPI(title=\"AqarFinder API\")\n\n@app.get(\"/\")\ndef home():\n    return {\"message\": \"The tower is up\"}\n\n@app.get(\"/listings\")\ndef list_ads():\n    return [\n        {\"id\": 1, \"title\": \"2-bedroom flat\", \"area\": \"Hawally\", \"price\": 350},\n        {\"id\": 2, \"title\": \"Full floor\", \"area\": \"Bayan\", \"price\": 750},\n    ]\n\nfor path, methods in app.openapi()[\"paths\"].items():\n    print(list(methods), path)",
+    "language": "python",
+    "steppable": true,
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/listings"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "اعمل `app` فيه مسارين: `GET /health` يرجّع `{\"status\": \"ok\"}`، و`GET /offices` يرجّع لستة من مكتبين، كل مكتب فيه `id` و`name` و`slug`.",
+     "en": "Create `app` with two routes: `GET /health` returns `{\"status\": \"ok\"}`, and `GET /offices` returns a list of two offices, each with `id`, `name` and `slug`."
+    },
+    "starter": "from fastapi import FastAPI\n\napp = FastAPI(title=\"AqarFinder API\")\n\n@app.get(\"/health\")\ndef health():\n    return {}",
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app)\nT(\"/health بيرد 200\", lambda: c.get(\"/health\").status_code == 200)\nT(\"جسم /health مظبوط\", lambda: c.get(\"/health\").json() == {\"status\": \"ok\"})\nT(\"/offices موجود\", lambda: c.get(\"/offices\").status_code == 200, \"دالة جديدة وفوقها @app.get(\\\"/offices\\\")\")\nT(\"مكتبين\", lambda: len(c.get(\"/offices\").json()) == 2)\nT(\"كل مكتب فيه id وname وslug\", lambda: all({\"id\", \"name\", \"slug\"} <= set(o) for o in c.get(\"/offices\").json()))",
+    "checkLabels": {
+     "/health بيرد 200": "/health answers 200",
+     "جسم /health مظبوط": "The /health body is right",
+     "/offices موجود": "/offices exists",
+     "دالة جديدة وفوقها @app.get(\"/offices\")": "A new function with @app.get(\"/offices\") above it",
+     "مكتبين": "Two offices",
+     "كل مكتب فيه id وname وslug": "Each office has id, name and slug"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/offices"
+    },
+    "solution": "from fastapi import FastAPI\n\napp = FastAPI(title=\"AqarFinder API\")\n\n@app.get(\"/health\")\ndef health():\n    return {\"status\": \"ok\"}\n\n@app.get(\"/offices\")\ndef list_offices():\n    return [\n        {\"id\": 1, \"name\": \"Almadar\", \"slug\": \"almadar\"},\n        {\"id\": 2, \"name\": \"Sedra\", \"slug\": \"sedra\"},\n    ]",
+    "hints": [
+     {
+      "ar": "`return {\"status\": \"ok\"}`",
+      "en": "`return {\"status\": \"ok\"}`"
+     },
+     {
+      "ar": "المسار التاني: `@app.get(\"/offices\")` وتحته دالة بترجّع لستة قواميس.",
+      "en": "The second route: `@app.get(\"/offices\")`, and under it a function that returns a list of dictionaries."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "الأسبوع اللي فات كتبت `app.get(path)` بإيدك وخزّنت الدالة في لستة. FastAPI بيعمل نفس الحاجة بالظبط، وزوّد عليها قارئ أنواع ومولّد توثيق. اللي فوق الدالة عنوان على باب، والدالة هي اللي بتفتح.",
+     "en": "Last week you wrote `app.get(path)` by hand and stored the function in a list. FastAPI does exactly the same, and adds a type reader and a documentation generator. The line above the function is the sign on a door, and the function is what opens it."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "الموبايل طلب `/ofices` بغلطة إملائية. الرد؟",
+     "en": "The phone asked for `/ofices` with a typo. What comes back?"
+    },
+    "options": [
+     {
+      "ar": "200 فاضي",
+      "en": "An empty 200"
+     },
+     {
+      "ar": "404",
+      "en": "404"
+     },
+     {
+      "ar": "500",
+      "en": "500"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "مفيش باب بالاسم ده.",
+     "en": "There is no door with that name."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "FastAPI وليه اخترناه، وأول مسارات.",
+     "en": "FastAPI, why we chose it, and your first routes."
+    },
+    "inYourProject": {
+     "ar": "صفحة المكتب العامة في AqarFinder هتقرا من `/offices/{slug}`.",
+     "en": "The public office page in AqarFinder will read from `/offices/{slug}`."
+    },
+    "next": {
+     "ar": "نستقبل قيم من المسار ومن الاستعلام.",
+     "en": "Next: taking values from the path and the query."
+    }
+   },
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-07-2",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "قيم من الرابط",
+    "en": "Values from the link"
+   },
+   "goal": {
+    "ar": "تقرا رقم الإعلان والفلاتر وترد 404 لو مش موجود.",
+    "en": "Read a listing number and filters, and answer 404 when it does not exist."
+   },
+   "explain": {
+    "ar": "أي اسم بين أقواس في المسار زي `{listing_id}` بيوصل للدالة بنفس الاسم. وأي مدخل **مش** في المسار بيتقري من الاستعلام بعد `?`.\n\nالنوع هو البوّاب: `listing_id: int` يعني `/listings/abc` بيترد بـ 422 من قبل ما الدالة تشتغل.\n\nالافتراضي `= None` بيخلي الفلتر اختياري، و`Query(ge=1, le=50)` بيحط حدود. ولما الحاجة مش موجودة: `raise HTTPException(404)`.",
+    "en": "Any name in brackets in the path, such as `{listing_id}`, reaches the function under the same name. Any parameter that is **not** in the path is read from the query after `?`.\n\nThe type is the doorman: `listing_id: int` means `/listings/abc` is answered with 422 before your function even runs.\n\nA default of `= None` makes a filter optional, and `Query(ge=1, le=50)` sets limits. When something does not exist: `raise HTTPException(404)`."
+   },
+   "compare": {
+    "swift": "var c = URLComponents(...)\nc.queryItems = [\n  .init(name: \"area\", value: \"Hawally\")]",
+    "python": "def list_ads(area: str | None = None,\n             limit: int = 10):"
+   },
+   "demo": {
+    "code": "from typing import Annotated\nfrom fastapi import FastAPI, HTTPException, Query\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\nADS = [\n    {\"id\": 1, \"title\": \"2-bedroom flat\", \"area\": \"Hawally\", \"price\": 350},\n    {\"id\": 2, \"title\": \"Full floor\", \"area\": \"Bayan\", \"price\": 750},\n    {\"id\": 3, \"title\": \"Studio\", \"area\": \"Hawally\", \"price\": 220},\n]\n\n@app.get(\"/listings\")\ndef list_ads(\n    area: str | None = None,\n    limit: Annotated[int, Query(ge=1, le=50)] = 10,\n):\n    found = [a for a in ADS if area is None or a[\"area\"] == area]\n    return found[:limit]\n\n@app.get(\"/listings/{listing_id}\")\ndef get_ad(listing_id: int):\n    for ad in ADS:\n        if ad[\"id\"] == listing_id:\n            return ad\n    raise HTTPException(404, \"Listing not found\")\n\nclient = TestClient(app)\nfor url in [\"/listings?area=Hawally\", \"/listings/2\", \"/listings/99\", \"/listings/abc\"]:\n    r = client.get(url)\n    print(r.status_code, url, \"->\", len(r.json()) if url.count(\"?\") else r.json())",
+    "language": "python",
+    "steppable": true,
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/listings?area=Hawally"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل `GET /listings`:\n- `max_price` اختياري ولازم أكبر من 0\n- `sort` اختياري: `price` أو `-price` بس، وأي قيمة تانية 422",
+     "en": "Complete `GET /listings`:\n- `max_price` is optional and must be greater than 0\n- `sort` is optional: only `price` or `-price`, and any other value is 422"
+    },
+    "starter": "from typing import Annotated, Literal\nfrom fastapi import FastAPI, Query\n\napp = FastAPI()\nADS = [\n    {\"id\": 1, \"title\": \"2-bedroom flat\", \"area\": \"Hawally\", \"price\": 350},\n    {\"id\": 2, \"title\": \"Full floor\", \"area\": \"Bayan\", \"price\": 750},\n    {\"id\": 3, \"title\": \"Studio\", \"area\": \"Hawally\", \"price\": 220},\n]\n\n@app.get(\"/listings\")\ndef list_ads():\n    found = list(ADS)\n    return found",
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app)\nids = lambda u: [a[\"id\"] for a in c.get(u).json()]\nT(\"من غير فلاتر: الكل\", lambda: ids(\"/listings\") == [1, 2, 3])\nT(\"max_price=400\", lambda: ids(\"/listings?max_price=400\") == [1, 3])\nT(\"max_price=0 مرفوض\", lambda: c.get(\"/listings?max_price=0\").status_code == 422, \"Annotated[int | None, Query(gt=0)] = None\")\nT(\"sort=price\", lambda: ids(\"/listings?sort=price\") == [3, 1, 2])\nT(\"sort=-price\", lambda: ids(\"/listings?sort=-price\") == [2, 1, 3])\nT(\"sort غريب مرفوض\", lambda: c.get(\"/listings?sort=password\").status_code == 422, \"Literal[\\\"price\\\", \\\"-price\\\"] | None = None\")",
+    "checkLabels": {
+     "من غير فلاتر: الكل": "No filters: everything",
+     "max_price=0 مرفوض": "max_price=0 is refused",
+     "sort غريب مرفوض": "An odd sort is refused"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/listings?max_price=400&sort=-price"
+    },
+    "solution": "from typing import Annotated, Literal\nfrom fastapi import FastAPI, Query\n\napp = FastAPI()\nADS = [\n    {\"id\": 1, \"title\": \"2-bedroom flat\", \"area\": \"Hawally\", \"price\": 350},\n    {\"id\": 2, \"title\": \"Full floor\", \"area\": \"Bayan\", \"price\": 750},\n    {\"id\": 3, \"title\": \"Studio\", \"area\": \"Hawally\", \"price\": 220},\n]\n\n@app.get(\"/listings\")\ndef list_ads(\n    max_price: Annotated[int | None, Query(gt=0)] = None,\n    sort: Literal[\"price\", \"-price\"] | None = None,\n):\n    found = [a for a in ADS if max_price is None or a[\"price\"] <= max_price]\n    if sort:\n        found.sort(key=lambda a: a[\"price\"], reverse=sort.startswith(\"-\"))\n    return found",
+    "hints": [
+     {
+      "ar": "المدخل الأول: `max_price: Annotated[int | None, Query(gt=0)] = None`",
+      "en": "The first parameter: `max_price: Annotated[int | None, Query(gt=0)] = None`"
+     },
+     {
+      "ar": "الترتيب: `reverse=sort.startswith(\"-\")`",
+      "en": "Sorting: `reverse=sort.startswith(\"-\")`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "فكّر في توقيع الدالة كاستمارة عند موظف: كل خانة ليها نوع وحدود. لو خانة غلط، الموظف يرجّع الورقة (422) ومكتبك مش بيتشغل أصلًا. إنت بتكتب الاستمارة بس، والموظف ببلاش.",
+     "en": "Think of the function signature as a form at a clerk's desk: every box has a type and limits. If a box is wrong the clerk hands the paper back (422) and your office never starts working. You only write the form, and the clerk is free."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "عندك `/listings/{listing_id}` و`/listings/latest`. مين يتكتب الأول؟",
+     "en": "You have `/listings/{listing_id}` and `/listings/latest`. Which one is written first?"
+    },
+    "options": [
+     {
+      "ar": "مش فارقة",
+      "en": "It makes no difference"
+     },
+     {
+      "ar": "`/listings/latest`",
+      "en": "`/listings/latest`"
+     },
+     {
+      "ar": "`/listings/{listing_id}`",
+      "en": "`/listings/{listing_id}`"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "FastAPI بيمشي بالترتيب، و\"latest\" كانت هتتفهم كرقم وترجّع 422.",
+     "en": "FastAPI goes in order, and \"latest\" would be read as a number and answered with 422."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "Path وQuery وHTTPException والحدود.",
+     "en": "Path, Query, HTTPException and limits."
+    },
+    "inYourProject": {
+     "ar": "فلاتر صفحة البحث في AqarFinder: المنطقة والسعر والترتيب بقيم محددة.",
+     "en": "Filters on AqarFinder's search page: area, price and sort with fixed values."
+    },
+    "next": {
+     "ar": "نستقبل بيانات في جسم الطلب.",
+     "en": "Next: receiving data in the request body."
+    }
+   },
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-07-3",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "استقبال البيانات بـ BaseModel",
+    "en": "Receiving data with BaseModel"
+   },
+   "goal": {
+    "ar": "POST بيرفض البيانات الغلط لوحده وبيشرح السبب.",
+    "en": "A POST that refuses bad data by itself and explains why."
+   },
+   "explain": {
+    "ar": "الـ `BaseModel` زي `Codable` بس بيتحقق كمان. تكتبه كنوع للمدخل، فـ FastAPI يقرا الـ JSON، يحوّله، ولو فيه غلط يرد 422 بكل الأخطاء مرة واحدة.\n\nالقاعدة: **نموذج للي داخل ونموذج للي خارج**. اللي داخل `ListingIn` مفيهوش `id` ولا `created_at`، لأن دي حاجات السيرفر هو اللي بيقررها، مش العميل.\n\n`model_dump()` بيحوّل النموذج لقاموس. و`status_code=201` عشان دي حاجة اتعملت.",
+    "en": "`BaseModel` is like `Codable`, but it also validates. Use it as a parameter type and FastAPI reads the JSON, converts it, and if something is wrong answers 422 with all the errors at once.\n\nThe rule: **one model for what comes in and one for what goes out**. The incoming `ListingIn` has no `id` and no `created_at`, because the server decides those, not the client.\n\n`model_dump()` turns the model into a dictionary. And `status_code=201` is there because something was created."
+   },
+   "compare": {
+    "swift": "struct ListingIn: Codable {\n  let title: String\n  let price: Int\n  var furnished = false\n}",
+    "python": "class ListingIn(BaseModel):\n    title: str\n    price: int\n    furnished: bool = False"
+   },
+   "demo": {
+    "code": "from fastapi import FastAPI\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel\n\napp = FastAPI()\nads: list[dict] = []\n\nclass ListingIn(BaseModel):\n    title: str\n    area: str\n    price: int\n    furnished: bool = False\n\n@app.post(\"/listings\", status_code=201)\ndef create(data: ListingIn):\n    ad = {\"id\": len(ads) + 1, **data.model_dump()}\n    ads.append(ad)\n    return ad\n\nclient = TestClient(app)\nr = client.post(\"/listings\", json={\"title\": \"Flat\", \"area\": \"Hawally\", \"price\": \"350\"})\nprint(r.status_code, r.json())\n\nr = client.post(\"/listings\", json={\"title\": \"Flat\", \"price\": \"expensive\"})\nprint(r.status_code)\nfor e in r.json()[\"detail\"]:\n    print(\"  \", e[\"loc\"], e[\"msg\"])",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اعمل `POST /leads` يستقبل `name` و`phone` نصوص، و`listing_id` رقم اختياري. يرجّع 201 وفيه البيانات ومعاها `id` (يبدأ من 1) و`status` بقيمة `new`. العميل **ما ينفعش** يحدد الـ status بنفسه.",
+     "en": "Create `POST /leads` that takes `name` and `phone` as text and an optional number `listing_id`. It returns 201 with the data plus `id` (starting at 1) and `status` set to `new`. The client **must not** be able to choose the status."
+    },
+    "starter": "from fastapi import FastAPI\nfrom pydantic import BaseModel\n\napp = FastAPI()\nleads: list[dict] = []\n\nclass LeadIn(BaseModel):\n    name: str\n\n@app.post(\"/leads\")\ndef create_lead(data: LeadIn):\n    return data",
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app)\nleads.clear()\nr = c.post(\"/leads\", json={\"name\": \"Sara\", \"phone\": \"55512345\", \"status\": \"won\"})\nT(\"بيرد 201\", lambda: r.status_code == 201, \"status_code=201 جوه الديكوريتور\")\nT(\"id بيبدأ من 1\", lambda: r.json()[\"id\"] == 1)\nT(\"status دايمًا new\", lambda: r.json()[\"status\"] == \"new\", \"حط status بعد **data.model_dump()\")\nT(\"listing_id اختياري\", lambda: r.json()[\"listing_id\"] is None)\nT(\"من غير تليفون 422\", lambda: c.post(\"/leads\", json={\"name\": \"Ali\"}).status_code == 422)\nT(\"listing_id لازم رقم\", lambda: c.post(\"/leads\", json={\"name\": \"Ali\", \"phone\": \"1\", \"listing_id\": \"Flat\"}).status_code == 422)\nT(\"بيتخزن\", lambda: len(leads) == 1, \"الطلبات الغلط متتخزنش\")",
+    "checkLabels": {
+     "بيرد 201": "Answers 201",
+     "status_code=201 جوه الديكوريتور": "status_code=201 inside the decorator",
+     "id بيبدأ من 1": "id starts at 1",
+     "status دايمًا new": "status is always new",
+     "حط status بعد **data.model_dump()": "Put status after **data.model_dump()",
+     "listing_id اختياري": "listing_id is optional",
+     "من غير تليفون 422": "No phone gives 422",
+     "listing_id لازم رقم": "listing_id must be a number",
+     "بيتخزن": "It is stored",
+     "الطلبات الغلط متتخزنش": "Bad requests are not stored"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "POST",
+     "path": "/leads",
+     "json": {
+      "name": "Sara",
+      "phone": "55512345"
+     }
+    },
+    "solution": "from fastapi import FastAPI\nfrom pydantic import BaseModel\n\napp = FastAPI()\nleads: list[dict] = []\n\nclass LeadIn(BaseModel):\n    name: str\n    phone: str\n    listing_id: int | None = None\n\n@app.post(\"/leads\", status_code=201)\ndef create_lead(data: LeadIn):\n    lead = {\"id\": len(leads) + 1, **data.model_dump(), \"status\": \"new\"}\n    leads.append(lead)\n    return lead",
+    "hints": [
+     {
+      "ar": "الاختياري: `listing_id: int | None = None`",
+      "en": "The optional one: `listing_id: int | None = None`"
+     },
+     {
+      "ar": "`{\"id\": ..., **data.model_dump(), \"status\": \"new\"}`",
+      "en": "`{\"id\": ..., **data.model_dump(), \"status\": \"new\"}`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "الـ BaseModel زي خرم المفتاح: المفتاح اللي شكله مظبوط يدخل، وأي زيادة بره الشكل بتقع. العميل بعت `status: won`؟ الخرم مفيهوش المكان ده، فما وصلتش أصلًا.",
+     "en": "A BaseModel is like a keyhole: a key with the right shape goes in, and anything outside that shape falls off. The client sent `status: won`? The keyhole has no place for it, so it never got through."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه `id` مش في النموذج اللي داخل؟",
+     "en": "Why is `id` missing from the incoming model?"
+    },
+    "options": [
+     {
+      "ar": "عشان أطول",
+      "en": "Because it is longer"
+     },
+     {
+      "ar": "السيرفر هو اللي بيحدده",
+      "en": "The server decides it"
+     },
+     {
+      "ar": "مش مسموح في JSON",
+      "en": "JSON does not allow it"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "أي حقل السيرفر يقرره ما يظهرش في نموذج الإدخال.",
+     "en": "Any field the server decides stays out of the input model."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "نماذج للإدخال، و201، و422 أوتوماتيك.",
+     "en": "Input models, 201, and automatic 422."
+    },
+    "inYourProject": {
+     "ar": "فورم \"تواصل مع المكتب\" في AqarFinder يبقى `LeadIn` واحد للويب والموبايل.",
+     "en": "The \"contact the office\" form in AqarFinder becomes one `LeadIn` for web and mobile."
+    },
+    "next": {
+     "ar": "نكمّل CRUD ونرتب الملفات.",
+     "en": "Next we finish CRUD and tidy the files."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-07-4",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "CRUD كامل وAPIRouter",
+    "en": "Full CRUD and APIRouter"
+   },
+   "goal": {
+    "ar": "تعديل ومسح، والكود مقسوم ملفات.",
+    "en": "Update and delete, with the code split into files."
+   },
+   "explain": {
+    "ar": "لو كل المسارات في `main.py` هتوصل 2000 سطر. الحل `APIRouter`: كل قسم في ملفه بـ `prefix` و`tags`، و`main.py` يجمعهم بـ `include_router`.\n\nشكل المشروع اللي هنمشي عليه:\n\n- `app/main.py`: التجميع بس\n- `app/routers/listings.py`: المسارات\n- `app/schemas.py`: النماذج\n- `app/services/`: القواعد\n\nالمسح يرجّع **204** من غير جسم. والمسح أو التعديل لحاجة مش موجودة 404.",
+    "en": "If every route lives in `main.py` you will reach 2000 lines. The answer is `APIRouter`: each section in its own file with a `prefix` and `tags`, and `main.py` joins them with `include_router`.\n\nThe project shape we will follow:\n\n- `app/main.py`: joining only\n- `app/routers/listings.py`: the routes\n- `app/schemas.py`: the models\n- `app/services/`: the rules\n\nA delete returns **204** with no body. Deleting or updating something that does not exist is 404."
+   },
+   "compare": {
+    "swift": "NavigationStack {\n  ListingsView()\n}\n// one file per screen",
+    "python": "router = APIRouter(prefix=\"/listings\",\n                   tags=[\"listings\"])\napp.include_router(router)"
+   },
+   "demo": {
+    "code": "from fastapi import APIRouter, FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\n\n# ---- app/routers/listings.py ----\nrouter = APIRouter(prefix=\"/listings\", tags=[\"listings\"])\nDB = {\n    1: {\"id\": 1, \"title\": \"2-bedroom flat\", \"price\": 350},\n    2: {\"id\": 2, \"title\": \"Full floor\", \"price\": 750},\n}\n\ndef find(listing_id: int) -> dict:\n    if listing_id not in DB:\n        raise HTTPException(404, \"Listing not found\")\n    return DB[listing_id]\n\n@router.get(\"/{listing_id}\")\ndef read(listing_id: int):\n    return find(listing_id)\n\n@router.delete(\"/{listing_id}\", status_code=204)\ndef remove(listing_id: int):\n    find(listing_id)\n    del DB[listing_id]\n\n# ---- app/main.py ----\napp = FastAPI()\napp.include_router(router)\n\nc = TestClient(app)\nprint(c.get(\"/listings/1\").json())\nprint(c.delete(\"/listings/1\").status_code)\nprint(c.delete(\"/listings/1\").status_code)",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "راوتر `/leads` جاهز فيه القراءة. ضيف:\n- `PATCH /leads/{lead_id}` يستقبل `status` من: `new` أو `contacted` أو `won` أو `lost`، ويرجّع الطلب بعد التعديل\n- `DELETE /leads/{lead_id}` يرجّع 204\n\nالاتنين 404 لو الطلب مش موجود. ووصّل الراوتر بالـ `app`.",
+     "en": "A `/leads` router is ready with reading. Add:\n- `PATCH /leads/{lead_id}` takes `status` as one of `new`, `contacted`, `won` or `lost`, and returns the request after the change\n- `DELETE /leads/{lead_id}` returns 204\n\nBoth give 404 if the request does not exist. Then connect the router to `app`."
+    },
+    "starter": "from typing import Literal\nfrom fastapi import APIRouter, FastAPI, HTTPException\nfrom pydantic import BaseModel\n\nrouter = APIRouter(prefix=\"/leads\", tags=[\"leads\"])\nDB = {1: {\"id\": 1, \"name\": \"Sara\", \"status\": \"new\"},\n      2: {\"id\": 2, \"name\": \"Ali\", \"status\": \"new\"}}\n\nclass LeadPatch(BaseModel):\n    status: str\n\ndef find(lead_id: int) -> dict:\n    if lead_id not in DB:\n        raise HTTPException(404, \"Lead not found\")\n    return DB[lead_id]\n\n@router.get(\"\")\ndef list_leads():\n    return list(DB.values())\n\napp = FastAPI()",
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app)\nT(\"الراوتر متوصل\", lambda: c.get(\"/leads\").status_code == 200, \"app.include_router(router)\")\nT(\"PATCH بيعدّل\", lambda: c.patch(\"/leads/1\", json={\"status\": \"contacted\"}).json()[\"status\"] == \"contacted\")\nT(\"التعديل اتحفظ\", lambda: c.get(\"/leads\").json()[0][\"status\"] == \"contacted\")\nT(\"حالة غريبة 422\", lambda: c.patch(\"/leads/1\", json={\"status\": \"interested\"}).status_code == 422, \"Literal[\\\"new\\\", \\\"contacted\\\", \\\"won\\\", \\\"lost\\\"]\")\nT(\"تعديل مش موجود 404\", lambda: c.patch(\"/leads/9\", json={\"status\": \"won\"}).status_code == 404)\nd = c.delete(\"/leads/2\")\nT(\"DELETE يرجّع 204 فاضي\", lambda: d.status_code == 204 and d.text == \"\")\nT(\"مسح تاني 404\", lambda: c.delete(\"/leads/2\").status_code == 404)",
+    "checkLabels": {
+     "الراوتر متوصل": "The router is connected",
+     "PATCH بيعدّل": "PATCH updates",
+     "التعديل اتحفظ": "The change was saved",
+     "حالة غريبة 422": "An odd status gives 422",
+     "تعديل مش موجود 404": "Updating something missing gives 404",
+     "DELETE يرجّع 204 فاضي": "DELETE returns an empty 204",
+     "مسح تاني 404": "A second delete gives 404"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/leads"
+    },
+    "solution": "from typing import Literal\nfrom fastapi import APIRouter, FastAPI, HTTPException\nfrom pydantic import BaseModel\n\nrouter = APIRouter(prefix=\"/leads\", tags=[\"leads\"])\nDB = {1: {\"id\": 1, \"name\": \"Sara\", \"status\": \"new\"},\n      2: {\"id\": 2, \"name\": \"Ali\", \"status\": \"new\"}}\n\nclass LeadPatch(BaseModel):\n    status: Literal[\"new\", \"contacted\", \"won\", \"lost\"]\n\ndef find(lead_id: int) -> dict:\n    if lead_id not in DB:\n        raise HTTPException(404, \"Lead not found\")\n    return DB[lead_id]\n\n@router.get(\"\")\ndef list_leads():\n    return list(DB.values())\n\n@router.patch(\"/{lead_id}\")\ndef update_lead(lead_id: int, data: LeadPatch):\n    lead = find(lead_id)\n    lead[\"status\"] = data.status\n    return lead\n\n@router.delete(\"/{lead_id}\", status_code=204)\ndef delete_lead(lead_id: int):\n    find(lead_id)\n    del DB[lead_id]\n\napp = FastAPI()\napp.include_router(router)",
+    "hints": [
+     {
+      "ar": "في PATCH الدالة بتاخد الاتنين: `lead_id: int, data: LeadPatch`",
+      "en": "In PATCH the function takes both: `lead_id: int, data: LeadPatch`"
+     },
+     {
+      "ar": "`app.include_router(router)` لازم بعد تعريف المسارات.",
+      "en": "`app.include_router(router)` must come after the routes are defined."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "عمارة فيها 40 شقة ومدخل واحد: البوّاب (`main.py`) مش بيعرف مين ساكن جوه كل دور، بيوصّلك للدور (`router`) والدور يكمّل. لما دور يتجدد، البوّاب مش بيتغير.",
+     "en": "A building with 40 flats and one entrance: the doorman (`main.py`) does not know who lives on each floor. He sends you to the floor (`router`) and the floor takes it from there. When a floor is renovated, the doorman stays the same."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه 204 مش 200 بعد المسح؟",
+     "en": "Why 204 and not 200 after a delete?"
+    },
+    "options": [
+     {
+      "ar": "أسرع",
+      "en": "Faster"
+     },
+     {
+      "ar": "مفيش محتوى يترجع، والكود بيقول كده",
+      "en": "There is no content to return, and the code says so"
+     },
+     {
+      "ar": "200 ممنوعة",
+      "en": "200 is forbidden"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "في سويفت متحاولش تفك JSON من رد 204.",
+     "en": "In Swift, do not try to decode JSON from a 204 response."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "PATCH وDELETE وAPIRouter وشكل المشروع.",
+     "en": "PATCH, DELETE, APIRouter and the project shape."
+    },
+    "inYourProject": {
+     "ar": "أقسام aqar-api: offices وlistings وleads وadmin، كل واحد في ملفه.",
+     "en": "The sections of aqar-api: offices, listings, leads and admin, each in its own file."
+    },
+    "next": {
+     "ar": "نجمع الكل في API المكاتب.",
+     "en": "Next we bring it all together in the offices API."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-07-5",
+   "kind": "code",
+   "minutes": 18,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: API المكاتب",
+    "en": "Project: offices API"
+   },
+   "goal": {
+    "ar": "الموبايل بيعرض مكتب وإعلاناته ويأجّر إعلان.",
+    "en": "The phone shows an office and its listings, and rents one out."
+   },
+   "explain": {
+    "ar": "هتبني خدمة صغيرة كاملة في الذاكرة. الجديد قاعدة **الحالة**: إعلان مأجّر ما يتأجرش تاني، ودي 409 مش 422، لأن الطلب شكله سليم بس حالة البيانات بترفضه.\n\nفكّر في كل مسار بـ 3 أسئلة: إيه اللي ممكن ما يكونش موجود؟ إيه اللي ممكن يبقى شكله غلط؟ إيه اللي القاعدة بتمنعه؟",
+    "en": "You will build a small complete service in memory. What is new is a **state** rule: a rented listing cannot be rented again, and that is 409, not 422, because the request is shaped correctly but the state of the data refuses it.\n\nThink about each route with 3 questions: what might not exist? What might have the wrong shape? What does a rule forbid?"
+   },
+   "demo": {
+    "code": "from fastapi import FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\nlights = {\"lobby\": False}\n\n@app.post(\"/lights/{name}/on\")\ndef turn_on(name: str):\n    if name not in lights:\n        raise HTTPException(404, \"No light with that name\")\n    if lights[name]:\n        raise HTTPException(409, \"Already on\")\n    lights[name] = True\n    return {\"name\": name, \"on\": True}\n\nc = TestClient(app)\nfor name in [\"lobby\", \"lobby\", \"roof\"]:\n    r = c.post(f\"/lights/{name}/on\")\n    print(r.status_code, r.json())",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "- `GET /offices/{slug}` المكتب، أو 404\n- `GET /offices/{slug}/listings` إعلانات المكتب، وبفلتر `status` اختياري\n- `POST /offices/{slug}/listings` إعلان جديد (`title` و`price`) يرجّع 201 وفيه `id` و`office` و`status: \"active\"`\n- `POST /listings/{listing_id}/rent` يأجّر: 404 لو مش موجود، و409 لو مأجّر",
+     "en": "- `GET /offices/{slug}` the office, or 404\n- `GET /offices/{slug}/listings` the office's listings, with an optional `status` filter\n- `POST /offices/{slug}/listings` a new listing (`title` and `price`) returns 201 with `id`, `office` and `status: \"active\"`\n- `POST /listings/{listing_id}/rent` rents it: 404 if it does not exist, 409 if it is already rented"
+    },
+    "starter": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\n\napp = FastAPI(title=\"AqarFinder API\")\nOFFICES = {\"almadar\": {\"slug\": \"almadar\", \"name\": \"Almadar\"},\n           \"sedra\": {\"slug\": \"sedra\", \"name\": \"Sedra\"}}\nADS = {1: {\"id\": 1, \"office\": \"almadar\", \"title\": \"2-bedroom flat\", \"price\": 350, \"status\": \"active\"},\n       2: {\"id\": 2, \"office\": \"almadar\", \"title\": \"Full floor\", \"price\": 750, \"status\": \"rented\"},\n       3: {\"id\": 3, \"office\": \"sedra\", \"title\": \"Studio\", \"price\": 220, \"status\": \"active\"}}\n\nclass ListingIn(BaseModel):\n    title: str\n    price: int\n\ndef find_office(slug: str) -> dict:\n    ...",
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app)\nT(\"المكتب\", lambda: c.get(\"/offices/sedra\").json()[\"name\"] == \"Sedra\")\nT(\"مكتب مش موجود 404\", lambda: c.get(\"/offices/x\").status_code == 404 and c.get(\"/offices/x/listings\").status_code == 404, \"نادي find_office في المسارين\")\nT(\"إعلانات المكتب بس\", lambda: [a[\"id\"] for a in c.get(\"/offices/almadar/listings\").json()] == [1, 2])\nT(\"فلتر الحالة\", lambda: [a[\"id\"] for a in c.get(\"/offices/almadar/listings?status=active\").json()] == [1])\nr = c.post(\"/offices/sedra/listings\", json={\"title\": \"Shop\", \"price\": 900})\nT(\"إعلان جديد 201\", lambda: r.status_code == 201 and r.json()[\"office\"] == \"sedra\" and r.json()[\"status\"] == \"active\")\nT(\"الرقم الجديد مش مستخدم\", lambda: r.json()[\"id\"] == 4)\nT(\"تأجير\", lambda: c.post(\"/listings/1/rent\").json()[\"status\"] == \"rented\")\nT(\"تأجير تاني 409\", lambda: c.post(\"/listings/1/rent\").status_code == 409)\nT(\"تأجير مش موجود 404\", lambda: c.post(\"/listings/99/rent\").status_code == 404)\nT(\"إضافة لمكتب وهمي 404\", lambda: c.post(\"/offices/x/listings\", json={\"title\": \"A\", \"price\": 1}).status_code == 404)",
+    "checkLabels": {
+     "المكتب": "The office",
+     "مكتب مش موجود 404": "An unknown office gives 404",
+     "نادي find_office في المسارين": "Call find_office in both routes",
+     "إعلانات المكتب بس": "Only the office's listings",
+     "فلتر الحالة": "The status filter",
+     "إعلان جديد 201": "A new listing gives 201",
+     "الرقم الجديد مش مستخدم": "The new number is not in use",
+     "تأجير": "Renting",
+     "تأجير تاني 409": "Renting again gives 409",
+     "تأجير مش موجود 404": "Renting something missing gives 404",
+     "إضافة لمكتب وهمي 404": "Adding to an unknown office gives 404"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/offices/almadar/listings"
+    },
+    "solution": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\n\napp = FastAPI(title=\"AqarFinder API\")\nOFFICES = {\"almadar\": {\"slug\": \"almadar\", \"name\": \"Almadar\"},\n           \"sedra\": {\"slug\": \"sedra\", \"name\": \"Sedra\"}}\nADS = {1: {\"id\": 1, \"office\": \"almadar\", \"title\": \"2-bedroom flat\", \"price\": 350, \"status\": \"active\"},\n       2: {\"id\": 2, \"office\": \"almadar\", \"title\": \"Full floor\", \"price\": 750, \"status\": \"rented\"},\n       3: {\"id\": 3, \"office\": \"sedra\", \"title\": \"Studio\", \"price\": 220, \"status\": \"active\"}}\n\nclass ListingIn(BaseModel):\n    title: str\n    price: int\n\ndef find_office(slug: str) -> dict:\n    if slug not in OFFICES:\n        raise HTTPException(404, \"Office not found\")\n    return OFFICES[slug]\n\n@app.get(\"/offices/{slug}\")\ndef read_office(slug: str):\n    return find_office(slug)\n\n@app.get(\"/offices/{slug}/listings\")\ndef office_listings(slug: str, status: str | None = None):\n    find_office(slug)\n    return [a for a in ADS.values()\n            if a[\"office\"] == slug and (status is None or a[\"status\"] == status)]\n\n@app.post(\"/offices/{slug}/listings\", status_code=201)\ndef add_listing(slug: str, data: ListingIn):\n    find_office(slug)\n    new_id = max(ADS, default=0) + 1\n    ADS[new_id] = {\"id\": new_id, \"office\": slug, **data.model_dump(), \"status\": \"active\"}\n    return ADS[new_id]\n\n@app.post(\"/listings/{listing_id}/rent\")\ndef rent(listing_id: int):\n    ad = ADS.get(listing_id)\n    if ad is None:\n        raise HTTPException(404, \"Listing not found\")\n    if ad[\"status\"] == \"rented\":\n        raise HTTPException(409, \"Listing is already rented\")\n    ad[\"status\"] = \"rented\"\n    return ad",
+    "hints": [
+     {
+      "ar": "`find_office` هي أول سطر في كل مسار بيبدأ بـ `/offices/{slug}`.",
+      "en": "`find_office` is the first line in every route that starts with `/offices/{slug}`."
+     },
+     {
+      "ar": "الرقم الجديد: `max(ADS, default=0) + 1`",
+      "en": "The new number: `max(ADS, default=0) + 1`"
+     },
+     {
+      "ar": "التأجير: افحص 404 الأول، بعده 409، بعده عدّل.",
+      "en": "Renting: check 404 first, then 409, then make the change."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "استقبال فندق: \"غرفة 99؟ مفيش عندنا\" (404). \"غرفة 2؟ محجوزة\" (409). \"غرفة قطة؟ ده مش رقم\" (422). التلات ردود دول هما 90% من شغل أي API.",
+     "en": "A hotel reception: \"Room 99? We do not have one\" (404). \"Room 2? It is taken\" (409). \"Room cat? That is not a number\" (422). Those three answers are 90% of the work in any API."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "إعلان مأجّر وحد طلب يأجّره. ليه مش 422؟",
+     "en": "A listing is rented and someone asks to rent it. Why not 422?"
+    },
+    "options": [
+     {
+      "ar": "422 للشكل الغلط، وده شكله سليم",
+      "en": "422 is for the wrong shape, and this shape is right"
+     },
+     {
+      "ar": "عشان 422 أبطأ",
+      "en": "Because 422 is slower"
+     },
+     {
+      "ar": "هما واحد",
+      "en": "They are the same"
+     }
+    ],
+    "answer": 0,
+    "why": {
+     "ar": "التعارض مع الحالة الحالية = 409.",
+     "en": "A clash with the current state = 409."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "خدمة كاملة: قراءة وإضافة وقاعدة حالة.",
+     "en": "A complete service: reading, adding and a state rule."
+    },
+    "inYourProject": {
+     "ar": "دي نفس مسارات صفحة المكتب العامة ولوحة المكتب.",
+     "en": "These are the same routes as the public office page and the office dashboard."
+    },
+    "next": {
+     "ar": "اختبار الدور السابع.",
+     "en": "The seventh floor test."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic"
+   ],
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-07-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "المفضلة",
+    "en": "Favourites"
+   },
+   "task": {
+    "ar": "ابنِ مفضلة المستخدم في الذاكرة (`favorites` لستة أرقام):\n- `GET /me/favorites` يرجّع اللستة\n- `POST /me/favorites` جسمه `{\"listing_id\": 3}`، يرجّع 201، ولو الإعلان مضاف قبل كده يرجّع 409\n- `DELETE /me/favorites/{listing_id}` يرجّع 204، ولو مش موجود 404",
+    "en": "Build a user's favourites in memory (`favorites` is a list of numbers):\n- `GET /me/favorites` returns the list\n- `POST /me/favorites` with the body `{\"listing_id\": 3}` returns 201, and 409 if the listing is already there\n- `DELETE /me/favorites/{listing_id}` returns 204, and 404 if it is not there"
+   },
+   "starter": "from fastapi import FastAPI\n\napp = FastAPI()\nfavorites: list[int] = []",
+   "checks": "from fastapi.testclient import TestClient\nc = TestClient(app)\nfavorites.clear()\nT(\"فاضية في الأول\", lambda: c.get(\"/me/favorites\").json() == [])\nT(\"إضافة 201\", lambda: c.post(\"/me/favorites\", json={\"listing_id\": 3}).status_code == 201)\nT(\"تكرار 409\", lambda: c.post(\"/me/favorites\", json={\"listing_id\": 3}).status_code == 409)\nT(\"اللستة فيها 3\", lambda: c.get(\"/me/favorites\").json() == [3])\nT(\"قيمة غلط 422\", lambda: c.post(\"/me/favorites\", json={\"listing_id\": \"x\"}).status_code == 422)\nT(\"مسح 204 ثم 404\", lambda: [c.delete(\"/me/favorites/3\").status_code for _ in range(2)] == [204, 404])",
+   "checkLabels": {
+    "فاضية في الأول": "Empty at first",
+    "إضافة 201": "Adding gives 201",
+    "تكرار 409": "A repeat gives 409",
+    "اللستة فيها 3": "The list has 3 in it",
+    "قيمة غلط 422": "A bad value gives 422",
+    "مسح 204 ثم 404": "Delete gives 204, then 404"
+   },
+   "solution": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\n\napp = FastAPI()\nfavorites: list[int] = []\n\nclass FavoriteIn(BaseModel):\n    listing_id: int\n\n@app.get(\"/me/favorites\")\ndef list_favorites():\n    return favorites\n\n@app.post(\"/me/favorites\", status_code=201)\ndef add(data: FavoriteIn):\n    if data.listing_id in favorites:\n        raise HTTPException(409, \"Already added\")\n    favorites.append(data.listing_id)\n    return data\n\n@app.delete(\"/me/favorites/{listing_id}\", status_code=204)\ndef remove(listing_id: int):\n    if listing_id not in favorites:\n        raise HTTPException(404, \"Not in favorites\")\n    favorites.remove(listing_id)",
+   "packages": [
+    "fastapi[standard]",
+    "pydantic"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-07-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "سيرفر فيه 4 أعطال",
+    "en": "A server with 4 bugs"
+   },
+   "task": {
+    "ar": "السيرفر ده شغال بس الموبايل بيشتكي:\n1. `/listings/latest` بيرجّع 422\n2. إعلان مش موجود بيرجّع 500\n3. الإضافة بترجّع 200 بدل 201\n4. العميل يقدر يحدد `id` بنفسه\n\nصلّحهم الأربعة.",
+    "en": "This server runs, but the phone complains:\n1. `/listings/latest` returns 422\n2. A listing that does not exist returns 500\n3. Creating returns 200 instead of 201\n4. The client can choose the `id`\n\nFix all four."
+   },
+   "starter": "from fastapi import FastAPI\nfrom pydantic import BaseModel\n\napp = FastAPI()\nDB = {1: {\"id\": 1, \"title\": \"Flat\", \"price\": 350}}\n\nclass ListingIn(BaseModel):\n    id: int | None = None\n    title: str\n    price: int\n\n@app.get(\"/listings/{listing_id}\")\ndef read(listing_id: int):\n    return DB[listing_id]\n\n@app.get(\"/listings/latest\")\ndef latest():\n    return DB[max(DB)]\n\n@app.post(\"/listings\")\ndef create(data: ListingIn):\n    new_id = data.id or len(DB) + 1\n    DB[new_id] = {**data.model_dump(), \"id\": new_id}\n    return DB[new_id]",
+   "checks": "from fastapi.testclient import TestClient\nc = TestClient(app, raise_server_exceptions=False)\nT(\"latest شغال\", lambda: c.get(\"/listings/latest\").json()[\"id\"] == 1)\nT(\"قراءة رقم 1\", lambda: c.get(\"/listings/1\").json()[\"title\"] == \"Flat\")\nT(\"مش موجود 404\", lambda: c.get(\"/listings/50\").status_code == 404)\nr = c.post(\"/listings\", json={\"id\": 1, \"title\": \"stolen\", \"price\": 1})\nT(\"الإضافة 201\", lambda: r.status_code == 201)\nT(\"الإعلان الأول ما اتمسحش\", lambda: DB[1][\"title\"] == \"Flat\")\nT(\"الرقم من السيرفر\", lambda: r.json()[\"id\"] == 2)",
+   "checkLabels": {
+    "latest شغال": "latest works",
+    "قراءة رقم 1": "Reading number 1",
+    "مش موجود 404": "Missing gives 404",
+    "الإضافة 201": "Creating gives 201",
+    "الإعلان الأول ما اتمسحش": "The first listing was not overwritten",
+    "الرقم من السيرفر": "The number comes from the server"
+   },
+   "solution": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\n\napp = FastAPI()\nDB = {1: {\"id\": 1, \"title\": \"Flat\", \"price\": 350}}\n\nclass ListingIn(BaseModel):\n    title: str\n    price: int\n\n@app.get(\"/listings/latest\")\ndef latest():\n    return DB[max(DB)]\n\n@app.get(\"/listings/{listing_id}\")\ndef read(listing_id: int):\n    if listing_id not in DB:\n        raise HTTPException(404, \"Listing not found\")\n    return DB[listing_id]\n\n@app.post(\"/listings\", status_code=201)\ndef create(data: ListingIn):\n    new_id = max(DB) + 1\n    DB[new_id] = {\"id\": new_id, **data.model_dump()}\n    return DB[new_id]",
+   "packages": [
+    "fastapi[standard]",
+    "pydantic"
+   ],
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "السيرفر بتاعك على شاشة الآيفون",
+   "en": "Your server on an iPhone screen"
+  },
+  "why": {
+   "ar": "أول مرة تطبيق iOS يكلّم باك-إند إنت كاتبه.",
+   "en": "The first time an iOS app talks to a backend you wrote."
+  },
+  "steps": [
+   {
+    "ar": "انقل كود مشروع الأسبوع لـ `app/main.py` في aqar-api وشغّله بـ `uv run fastapi dev`.",
+    "en": "Copy this week's project code into `app/main.py` in aqar-api and run it with `uv run fastapi dev`."
+   },
+   {
+    "ar": "افتح `http://127.0.0.1:8000/docs` وجرّب كل مسار من الصفحة. التوثيق ده اتولد لوحده.",
+    "en": "Open `http://127.0.0.1:8000/docs` and try every route from the page. This documentation created itself."
+   },
+   {
+    "ar": "اعمل مشروع SwiftUI صغير بالكود اللي تحت وشغّله على السيميوليتر.",
+    "en": "Make a small SwiftUI project with the code below and run it on the simulator."
+   },
+   {
+    "ar": "صوّر الشاشة، واعمل commit وPR.",
+    "en": "Take a screenshot, then commit and open a PR."
+   }
+  ],
+  "question": {
+   "ar": "إيه أول حاجة فرقت معاك لما شفت الطلب داخل على السيرفر؟",
+   "en": "What struck you first when you watched the request arrive at the server?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "تشغيل السيرفر",
+     "en": "Running the server"
+    },
+    "code": "uv run fastapi dev app/main.py",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "Info.plist: السماح بالشبكة المحلية وقت التطوير",
+     "en": "Info.plist: allow the local network during development"
+    },
+    "code": "<key>NSAppTransportSecurity</key>\n<dict>\n  <key>NSAllowsLocalNetworking</key>\n  <true/>\n</dict>",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "ContentView.swift",
+     "en": "ContentView.swift"
+    },
+    "code": "import SwiftUI\n\nstruct Listing: Codable, Identifiable {\n    let id: Int\n    let title: String\n    let price: Int\n    let status: String\n}\n\nstruct ContentView: View {\n    @State private var ads: [Listing] = []\n    @State private var error: String?\n\n    var body: some View {\n        List(ads) { ad in\n            LabeledContent(ad.title, value: \"\\(ad.price) KWD\")\n        }\n        .overlay { if let error { Text(error) } }\n        .task { await load() }\n    }\n\n    func load() async {\n        let url = URL(string: \"http://127.0.0.1:8000/offices/almadar/listings\")!\n        do {\n            let (data, _) = try await URLSession.shared.data(from: url)\n            ads = try JSONDecoder().decode([Listing].self, from: data)\n        } catch {\n            self.error = error.localizedDescription\n        }\n    }\n}",
+    "language": "swift"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "FastAPI: Tutorial",
+   "url": "https://fastapi.tiangolo.com/tutorial/"
+  }
+ ]
+}

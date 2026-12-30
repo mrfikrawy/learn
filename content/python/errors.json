@@ -1,0 +1,222 @@
+{
+ "note": "Plain words for an error. Take the first pattern that matches the message; $1 and $2 are its groups. If none matches, use types by the error type, then fallback.",
+ "messages": [
+  {
+   "pattern": "expected ':'",
+   "ar": "ناقص نقطتين `:` في آخر السطر. كل `if` و`for` و`def` و`class` بينتهوا بيها.",
+   "en": "A colon `:` is missing at the end of the line. Every `if`, `for`, `def` and `class` ends with one."
+  },
+  {
+   "pattern": "'(.)' was never closed",
+   "ar": "فتحت `$1` ومقفلتوش. عدّ الأقواس في السطر ده.",
+   "en": "You opened `$1` and never closed it. Count the brackets on this line."
+  },
+  {
+   "pattern": "unterminated (triple-quoted )?(f-)?string",
+   "ar": "فيه علامة تنصيص اتفتحت ومتقفلتش.",
+   "en": "A quote was opened and never closed."
+  },
+  {
+   "pattern": "Perhaps you forgot a comma",
+   "ar": "غالبًا فاصلة ناقصة بين عنصرين.",
+   "en": "Probably a missing comma between two items."
+  },
+  {
+   "pattern": "Maybe you meant '=='",
+   "ar": "علامة `=` واحدة بتخزّن. للمقارنة استخدم `==`.",
+   "en": "A single `=` stores a value. To compare, use `==`."
+  },
+  {
+   "pattern": "invalid character '(\\p{Nd})'",
+   "ar": "فيه رقم عربي في الكود. اكتب الأرقام 0-9.",
+   "en": "There is an Arabic digit in the code. Use 0-9."
+  },
+  {
+   "pattern": "invalid character '(.)'",
+   "ar": "الرمز `$1` مش من رموز بايثون. غالبًا الكيبورد بدّل علامة تنصيص أو فاصلة عربية.",
+   "en": "The character `$1` is not part of Python. The keyboard probably swapped a quote or a comma."
+  },
+  {
+   "pattern": "leading zeros",
+   "ar": "الرقم ما ينفعش يبدأ بصفر. لو ده تليفون خزّنه كنص بين علامتين تنصيص.",
+   "en": "A number cannot start with zero. If this is a phone number, store it as text in quotes."
+  },
+  {
+   "pattern": "cannot assign to",
+   "ar": "الناحية الشمال من `=` لازم تبقى اسم متغير.",
+   "en": "The left side of `=` must be a variable name."
+  },
+  {
+   "pattern": "Missing parentheses in call to 'print'",
+   "ar": "print محتاجة أقواس: `print(...)`",
+   "en": "print needs brackets: `print(...)`"
+  },
+  {
+   "pattern": "'await' outside async",
+   "ar": "await تتكتب جوه `async def` بس.",
+   "en": "await only works inside `async def`."
+  },
+  {
+   "pattern": "'return' outside function",
+   "ar": "return بره دالة. راجع المسافات.",
+   "en": "return is outside a function. Check the spaces."
+  },
+  {
+   "pattern": "expected an indented block",
+   "ar": "السطر ده لازم يتزحّ 4 مسافات عشان يبقى جوه اللي فوقه.",
+   "en": "This line needs 4 more spaces so it sits inside the one above it."
+  },
+  {
+   "pattern": "unexpected indent",
+   "ar": "فيه مسافات زيادة في أول السطر.",
+   "en": "There are extra spaces at the start of the line."
+  },
+  {
+   "pattern": "unindent does not match",
+   "ar": "المسافات مش متساوية مع السطور اللي في نفس المستوى.",
+   "en": "The spaces do not match the other lines at this level."
+  },
+  {
+   "pattern": "^name '(.+?)' is not defined",
+   "ar": "الاسم `$1` مش متعرّف لسه. يا إما مكتوب بشكل مختلف، يا إما بتستخدمه قبل ما تعمله.",
+   "en": "The name `$1` does not exist yet. It is either spelled differently or used before it is created."
+  },
+  {
+   "pattern": "cannot access local variable '(.+?)'",
+   "ar": "`$1` بيتقري جوه الدالة قبل ما ياخد قيمة.",
+   "en": "`$1` is read inside the function before it gets a value."
+  },
+  {
+   "pattern": "can only concatenate str",
+   "ar": "بتجمع نص على حاجة مش نص. استخدم f-string.",
+   "en": "You are adding text to something that is not text. Use an f-string."
+  },
+  {
+   "pattern": "missing \\d+ required .*argument.*?: (.+)",
+   "ar": "الدالة مستنية مدخل إنت ما بعتوش: $1",
+   "en": "The function expects a value you did not pass: $1"
+  },
+  {
+   "pattern": "takes .* positional arguments? but (\\d+)",
+   "ar": "بعتّ مدخلات أكتر من اللي الدالة بتاخدها.",
+   "en": "You passed more values than the function takes."
+  },
+  {
+   "pattern": "unexpected keyword argument '(.+?)'",
+   "ar": "الدالة مالهاش مدخل اسمه `$1`.",
+   "en": "The function has no parameter named `$1`."
+  },
+  {
+   "pattern": "'NoneType' object",
+   "ar": "القيمة هنا `None`. غالبًا دالة نسيت ترجّع ناتج، أو بحث ما لقاش حاجة.",
+   "en": "The value here is `None`. Usually a function forgot to return, or a search found nothing."
+  },
+  {
+   "pattern": "object is not callable",
+   "ar": "بتنادي بأقواس على حاجة مش دالة.",
+   "en": "You are calling something that is not a function."
+  },
+  {
+   "pattern": "not supported between instances of '(.+?)' and '(.+?)'",
+   "ar": "بتقارن `$1` بـ `$2`. حوّل واحد منهم الأول.",
+   "en": "You are comparing `$1` with `$2`. Convert one of them first."
+  },
+  {
+   "pattern": "unsupported operand type.*'(.+?)' and '(.+?)'",
+   "ar": "العملية دي مش بتتعمل بين `$1` و`$2`.",
+   "en": "This operation does not work between `$1` and `$2`."
+  },
+  {
+   "pattern": "has no attribute '(.+?)'",
+   "ar": "مفيش حاجة اسمها `$1` على الكائن ده. راجع الإملاء أو النوع.",
+   "en": "There is nothing called `$1` on this object. Check the spelling or the type."
+  },
+  {
+   "pattern": "invalid literal for int\\(\\)",
+   "ar": "النص ده مش رقم صحيح، فـ `int()` رفضته.",
+   "en": "This text is not a whole number, so `int()` refused it."
+  },
+  {
+   "pattern": "index out of range",
+   "ar": "بتطلب عنصر رقمه أكبر من طول اللستة. الترقيم بيبدأ من 0.",
+   "en": "You asked for an item past the end of the list. Counting starts at 0."
+  },
+  {
+   "pattern": "division by zero",
+   "ar": "قسمة على صفر. اتأكد إن اللستة مش فاضية قبل المتوسط.",
+   "en": "Division by zero. Make sure the list is not empty before taking an average."
+  },
+  {
+   "pattern": "No module named '(.+?)'",
+   "ar": "الوحدة `$1` مش متثبّتة هنا.",
+   "en": "The module `$1` is not installed here."
+  },
+  {
+   "pattern": "^(f-string: )?invalid syntax$",
+   "ar": "بايثون مش فاهمة السطر ده. راجع آخره: ممكن قيمة ناقصة بعد `=`، أو رمز زيادة، أو كلمة مكتوبة غلط.",
+   "en": "Python cannot read this line. Check the end of it: a missing value after `=`, an extra symbol, or a misspelled word."
+  },
+  {
+   "pattern": "never awaited",
+   "ar": "نسيت `await` قدام دالة async.",
+   "en": "You forgot `await` before an async function."
+  },
+  {
+   "pattern": "maximum recursion",
+   "ar": "الدالة بتنادي نفسها ومفيش شرط يوقفها.",
+   "en": "The function calls itself and nothing stops it."
+  },
+  {
+   "pattern": "syntax error at or near \"(.*?)\"",
+   "ar": "غلطة SQL قريبة من `$1`.",
+   "en": "SQL mistake near `$1`."
+  },
+  {
+   "pattern": "relation \"(.+?)\" does not exist",
+   "ar": "مفيش جدول اسمه `$1`.",
+   "en": "There is no table called `$1`."
+  },
+  {
+   "pattern": "column \"?(.+?)\"? does not exist",
+   "ar": "مفيش عمود اسمه `$1`.",
+   "en": "There is no column called `$1`."
+  },
+  {
+   "pattern": "violates foreign key",
+   "ar": "بتشاور على صف مش موجود في الجدول التاني.",
+   "en": "You point at a row that does not exist in the other table."
+  },
+  {
+   "pattern": "duplicate key",
+   "ar": "القيمة دي متكررة في عمود لازم يبقى فريد.",
+   "en": "This value repeats in a column that must be unique."
+  },
+  {
+   "pattern": "must appear in the GROUP BY",
+   "ar": "كل عمود في SELECT لازم يبقى في GROUP BY أو جوه دالة تجميع.",
+   "en": "Every column in SELECT must be in GROUP BY or inside an aggregate."
+  }
+ ],
+ "types": {
+  "KeyError": {
+   "ar": "المفتاح ده مش موجود في القاموس. جرّب `.get()` أو راجع الاسم.",
+   "en": "This key is not in the dictionary. Try `.get()` or check the name."
+  },
+  "TimeoutError": {
+   "ar": "الكود لف كتير ومخلصش، غالبًا لوب من غير نهاية. اتأكد إن الشرط بيتغير جوه اللوب.",
+   "en": "The code ran too long, most likely an endless loop. Make sure the condition changes inside the loop."
+  },
+  "ValidationError": {
+   "ar": "البيانات ما عدّتش التحقق. اسم الحقل والسبب مكتوبين تحت.",
+   "en": "The data did not pass validation. The field and the reason are written below."
+  },
+  "AssertionError": {
+   "ar": "شرط assert طلع غلط.",
+   "en": "An assert turned out false."
+  }
+ },
+ "fallback": {
+  "ar": "اقرا آخر سطر في رسالة الخطأ: بيقولك النوع والسبب.",
+  "en": "Read the last line of the error: it names the type and the reason."
+ }
+}

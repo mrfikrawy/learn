@@ -1,0 +1,947 @@
+{
+ "n": 10,
+ "title": {
+  "ar": "المترجم",
+  "en": "The translator"
+ },
+ "topics": {
+  "ar": "SQLAlchemy وAlembic",
+  "en": "SQLAlchemy and Alembic"
+ },
+ "ships": {
+  "ar": "الـ API انتقل للداتابيز",
+  "en": "The API moves to the database"
+ },
+ "story": {
+  "ar": "كتبت SQL بإيدك وعرفت بيفكر إزاي. دلوقتي هتاخد مترجم: تكتب كلاسات بايثون وهو يكتب SQL. بس المترجم الكسول ممكن يبعت 50 رسالة بدل واحدة، والمترجم المستعجل ممكن يمسح عمود. هتتعلم تراقبه في الحالتين.",
+  "en": "You wrote SQL by hand and know how it thinks. Now you get a translator: you write Python classes and it writes the SQL. But a lazy translator can send 50 messages instead of one, and a hasty one can delete a column. You will learn to watch it in both cases."
+ },
+ "lessons": [
+  {
+   "id": "py-10-1",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "الموديلات والجلسة",
+    "en": "Models and the session"
+   },
+   "goal": {
+    "ar": "تكتب جدول ككلاس، وتقرا وتكتب من غير SQL.",
+    "en": "Write a table as a class, and read and write without SQL."
+   },
+   "explain": {
+    "ar": "**SQLAlchemy** أشهر ORM في بايثون. الكلاس = جدول، والكائن = صف. `Mapped[int]` يعني عمود رقم إجباري، و`Mapped[int | None]` عمود ممكن يبقى فاضي.\n\nالـ `Session` زي `modelContext` في SwiftData: بتجمع التغييرات وتبعتها مع بعض في `commit()`. لحد الـ commit مفيش حاجة اتثبتت.\n\n- `session.get(Listing, 7)` بالرقم\n- `session.scalars(select(Listing).where(...)).all()` لستة\n- `session.scalar(...)` قيمة واحدة",
+    "en": "**SQLAlchemy** is Python's best-known ORM. A class is a table and an object is a row. `Mapped[int]` means a required number column, and `Mapped[int | None]` a column that can be empty.\n\nA `Session` is like `modelContext` in SwiftData: it collects changes and sends them together on `commit()`. Until the commit, nothing is final.\n\n- `session.get(Listing, 7)` by number\n- `session.scalars(select(Listing).where(...)).all()` a list\n- `session.scalar(...)` a single value"
+   },
+   "compare": {
+    "swift": "@Model class Listing { ... }\nmodelContext.insert(ad)\ntry modelContext.save()",
+    "python": "class Listing(Base): ...\nsession.add(ad)\nsession.commit()"
+   },
+   "demo": {
+    "code": "from sqlalchemy import String, create_engine, select\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n\n    id: Mapped[int] = mapped_column(primary_key=True)\n    title: Mapped[str] = mapped_column(String(120))\n    price: Mapped[int]\n    rooms: Mapped[int | None]\n    status: Mapped[str] = mapped_column(default=\"active\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\n\nwith Session(engine) as session:\n    session.add_all([\n        Listing(title=\"2-bedroom flat\", price=350, rooms=2),\n        Listing(title=\"Full floor\", price=750, rooms=5),\n        Listing(title=\"Studio\", price=220),\n    ])\n    session.commit()\n\n    query = select(Listing).where(Listing.price < 500).order_by(Listing.price)\n    print(query)\n    for ad in session.scalars(query):\n        print(ad.id, ad.title, ad.price, ad.rooms)\n\n    ad = session.get(Listing, 1)\n    ad.price = 330\n    session.commit()\n    print(session.get(Listing, 1).price)",
+    "language": "python",
+    "steppable": true,
+    "preview": {
+     "type": "tables"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "اعمل موديل `Lead` لجدول `leads`: `id`، و`name` حتى 60 حرف، و`phone` فريد `unique`، و`budget` رقم **ممكن يبقى فاضي**، و`status` افتراضيه `new`. وبعده دالة `hot(session, minimum)` ترجّع أسماء اللي ميزانيتهم >= الرقم، الأعلى الأول.",
+     "en": "Create a model `Lead` for the table `leads`: `id`, `name` up to 60 letters, `phone` that is `unique`, `budget` as a number that **can be empty**, and `status` that defaults to `new`. Then a function `hot(session, minimum)` that returns the names of those whose budget is >= the number, highest first."
+    },
+    "starter": "from sqlalchemy import String, create_engine, select\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Lead(Base):\n    __tablename__ = \"leads\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n\ndef hot(session, minimum):\n    return []\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\nwith Session(engine) as session:\n    session.add_all([Lead(name=\"Sara\", phone=\"1\", budget=600), Lead(name=\"Ali\", phone=\"2\"),\n                     Lead(name=\"Mona\", phone=\"3\", budget=900)])\n    session.commit()\n    print(hot(session, 500))",
+    "checks": "from sqlalchemy.exc import IntegrityError\nS = lambda: Session(engine)\nT(\"الترتيب بالميزانية\", lambda: hot(S(), 500) == [\"Mona\", \"Sara\"], \"order_by(Lead.budget.desc())\")\nT(\"الحد داخل\", lambda: hot(S(), 600) == [\"Mona\", \"Sara\"])\nT(\"status افتراضي new\", lambda: S().get(Lead, 1).status == \"new\")\nT(\"budget ممكن فاضي\", lambda: S().scalar(select(Lead).where(Lead.name == \"Ali\")).budget is None)\ndef dup():\n    with S() as s: s.add(Lead(name=\"x\", phone=\"1\")); s.commit()\nT(\"التليفون فريد\", lambda: raises(IntegrityError, dup), \"mapped_column(unique=True)\")",
+    "checkLabels": {
+     "الترتيب بالميزانية": "Sorted by budget",
+     "الحد داخل": "The limit is included",
+     "status افتراضي new": "status defaults to new",
+     "budget ممكن فاضي": "budget can be empty",
+     "التليفون فريد": "The phone is unique"
+    },
+    "preview": {
+     "type": "tables"
+    },
+    "solution": "from sqlalchemy import String, create_engine, select\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Lead(Base):\n    __tablename__ = \"leads\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    name: Mapped[str] = mapped_column(String(60))\n    phone: Mapped[str] = mapped_column(unique=True)\n    budget: Mapped[int | None]\n    status: Mapped[str] = mapped_column(default=\"new\")\n\ndef hot(session, minimum):\n    query = select(Lead.name).where(Lead.budget >= minimum).order_by(Lead.budget.desc())\n    return list(session.scalars(query))\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\nwith Session(engine) as session:\n    session.add_all([Lead(name=\"Sara\", phone=\"1\", budget=600), Lead(name=\"Ali\", phone=\"2\"),\n                     Lead(name=\"Mona\", phone=\"3\", budget=900)])\n    session.commit()\n    print(hot(session, 500))",
+    "hints": [
+     {
+      "ar": "الفاضي مسموح: `budget: Mapped[int | None]`",
+      "en": "Empty is allowed: `budget: Mapped[int | None]`"
+     },
+     {
+      "ar": "`select(Lead.name).where(Lead.budget >= minimum).order_by(Lead.budget.desc())`",
+      "en": "`select(Lead.name).where(Lead.budget >= minimum).order_by(Lead.budget.desc())`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "الجلسة عربية تسوق في سوبر ماركت: بتحط وتشيل وتبدّل براحتك (add, تعديل)، والكاشير (commit) هو اللحظة اللي كل حاجة بتبقى حقيقية. سبت العربية ومشيت؟ محصلش حاجة.",
+     "en": "The session is a shopping trolley: you add, remove and swap as you like (add, edit), and the checkout (commit) is the moment it all becomes real. You left the trolley and walked out? Nothing happened."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "عملت `ad.price = 330` ومن غير commit السيرفر وقع. السعر في الداتابيز؟",
+     "en": "You set `ad.price = 330` and the server went down with no commit. What is the price in the database?"
+    },
+    "options": [
+     {
+      "ar": "330",
+      "en": "330"
+     },
+     {
+      "ar": "القديم",
+      "en": "The old one"
+     },
+     {
+      "ar": "NULL",
+      "en": "NULL"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "التغييرات في الجلسة لحد ما تثبّتها.",
+     "en": "Changes stay in the session until you commit them."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "Mapped وSession وselect وcommit.",
+     "en": "Mapped, Session, select and commit."
+    },
+    "inYourProject": {
+     "ar": "جداول AqarFinder على Neon هتتكتب كموديلات في `app/models.py`.",
+     "en": "AqarFinder's tables on Neon get written as models in `app/models.py`."
+    },
+    "next": {
+     "ar": "العلاقات، والفخ الأشهر: N+1.",
+     "en": "Relationships, and the most famous trap: N+1."
+    }
+   },
+   "packages": [
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-10-2",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "العلاقات وفخ N+1",
+    "en": "Relationships and the N+1 trap"
+   },
+   "goal": {
+    "ar": "تنزّل من 4 استعلامات لـ 2 لنفس الصفحة.",
+    "en": "Go from 4 queries to 2 for the same page."
+   },
+   "explain": {
+    "ar": "`relationship` بتخليك تكتب `office.listings` كأنها لستة عادية. الجميل إنها بتتحمّل لوحدها، والمصيبة إنها بتتحمّل لوحدها **جوه اللوب**:\n\n- استعلام يجيب المكاتب (1)\n- وكل مكتب بيبعت استعلام لإعلاناته (N)\n\n100 مكتب = 101 رحلة للداتابيز. ده اسمه **N+1** وهو أشهر سبب لـ API بطيء.\n\nالحل تقول من الأول إنت محتاج إيه: `selectinload` للّستات، و`joinedload` للواحد زي `listing.office`.",
+    "en": "`relationship` lets you write `office.listings` as if it were a normal list. The lovely part is that it loads by itself. The awful part is that it loads by itself **inside the loop**:\n\n- one query gets the offices (1)\n- and each office sends a query for its listings (N)\n\n100 offices = 101 trips to the database. This is called **N+1**, and it is the most common reason for a slow API.\n\nThe answer is to say up front what you need: `selectinload` for lists, and `joinedload` for a single one such as `listing.office`."
+   },
+   "compare": {
+    "swift": "// like one request per cell\n// instead of one per page",
+    "python": "select(Office).options(\n    selectinload(Office.listings))"
+   },
+   "demo": {
+    "code": "from sqlalchemy import select\nfrom sqlalchemy.orm import Session, selectinload\nfrom app.models import Office, engine\nfrom lab import queries\n\ndef count(work):\n    before = len(queries())\n    with Session(engine) as session:\n        work(session)\n    return len(queries()) - before\n\ndef lazy(session):\n    for office in session.scalars(select(Office)):\n        print(office.name, len(office.listings))\n\ndef eager(session):\n    query = select(Office).options(selectinload(Office.listings))\n    for office in session.scalars(query):\n        print(office.name, len(office.listings))\n\nn_lazy, n_eager = count(lazy), count(eager)\nprint(\"lazy loading:\", n_lazy, \"| eager loading:\", n_eager)",
+    "language": "python",
+    "files": {
+     "app/models.py": "from datetime import datetime\nfrom sqlalchemy import CheckConstraint, ForeignKey, String, create_engine, func\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    name: Mapped[str]\n    slug: Mapped[str] = mapped_column(String(60), unique=True)\n    listings: Mapped[list[\"Listing\"]] = relationship(back_populates=\"office\", cascade=\"all, delete-orphan\")\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    __table_args__ = (CheckConstraint(\"price > 0\", name=\"price_positive\"),)\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\", ondelete=\"CASCADE\"), index=True)\n    title: Mapped[str] = mapped_column(String(120))\n    area: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime] = mapped_column(server_default=func.now())\n    office: Mapped[Office] = relationship(back_populates=\"listings\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\n\nwith Session(engine) as s:\n    for n, (name, slug) in enumerate([(\"Almadar\", \"almadar\"), (\"Sedra\", \"sedra\"), (\"Alshiraa\", \"alshiraa\")]):\n        s.add(Office(name=name, slug=slug, listings=[\n            Listing(title=f\"Flat {i}\", area=[\"Hawally\", \"Bayan\", \"Salmiya\"][i % 3], price=250 + 90 * i + n)\n            for i in range(1, 5 - n)\n        ]))\n    s.commit()\n"
+    },
+    "steppable": true,
+    "preview": {
+     "type": "bars",
+     "expression": "[(\"من غير تحضير\", n_lazy, \"استعلام\"), (\"selectinload\", n_eager, \"استعلام\")]"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "دالة `cards(session)` بترجّع لكل إعلان `{\"title\", \"office\"}` وبتعمل استعلام لكل إعلان. خليها استعلام واحد من غير ما تغيّر الناتج.",
+     "en": "The function `cards(session)` returns `{\"title\", \"office\"}` for each listing and runs a query per listing. Make it one query without changing the result."
+    },
+    "starter": "from sqlalchemy import select\nfrom sqlalchemy.orm import Session, joinedload\nfrom app.models import Listing, engine\nfrom lab import queries\n\ndef cards(session):\n    ads = session.scalars(select(Listing).order_by(Listing.id))\n    return [{\"title\": ad.title, \"office\": ad.office.name} for ad in ads]\n\nbefore = len(queries())\nwith Session(engine) as session:\n    result = cards(session)\nprint(len(result), \"listings in\", len(queries()) - before, \"queries\")",
+    "files": {
+     "app/models.py": "from datetime import datetime\nfrom sqlalchemy import CheckConstraint, ForeignKey, String, create_engine, func\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    name: Mapped[str]\n    slug: Mapped[str] = mapped_column(String(60), unique=True)\n    listings: Mapped[list[\"Listing\"]] = relationship(back_populates=\"office\", cascade=\"all, delete-orphan\")\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    __table_args__ = (CheckConstraint(\"price > 0\", name=\"price_positive\"),)\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\", ondelete=\"CASCADE\"), index=True)\n    title: Mapped[str] = mapped_column(String(120))\n    area: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime] = mapped_column(server_default=func.now())\n    office: Mapped[Office] = relationship(back_populates=\"listings\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\n\nwith Session(engine) as s:\n    for n, (name, slug) in enumerate([(\"Almadar\", \"almadar\"), (\"Sedra\", \"sedra\"), (\"Alshiraa\", \"alshiraa\")]):\n        s.add(Office(name=name, slug=slug, listings=[\n            Listing(title=f\"Flat {i}\", area=[\"Hawally\", \"Bayan\", \"Salmiya\"][i % 3], price=250 + 90 * i + n)\n            for i in range(1, 5 - n)\n        ]))\n    s.commit()\n"
+    },
+    "checks": "def used():\n    b = len(queries())\n    with Session(engine) as s: cards(s)\n    return len(queries()) - b\nT(\"استعلام واحد\", lambda: used() == 1, \"select(Listing).options(joinedload(Listing.office))\")\nT(\"نفس الناتج\", lambda: len(result) == 9 and result[0] == {\"title\": \"Flat 1\", \"office\": \"Almadar\"})\nT(\"كل إعلان بمكتبه\", lambda: result[-1][\"office\"] == \"Alshiraa\")",
+    "checkLabels": {
+     "استعلام واحد": "One query",
+     "نفس الناتج": "The same result",
+     "كل إعلان بمكتبه": "Each listing with its office"
+    },
+    "solution": "from sqlalchemy import select\nfrom sqlalchemy.orm import Session, joinedload\nfrom app.models import Listing, engine\nfrom lab import queries\n\ndef cards(session):\n    query = select(Listing).options(joinedload(Listing.office)).order_by(Listing.id)\n    return [{\"title\": ad.title, \"office\": ad.office.name} for ad in session.scalars(query)]\n\nbefore = len(queries())\nwith Session(engine) as session:\n    result = cards(session)\nprint(len(result), \"listings in\", len(queries()) - before, \"queries\")",
+    "hints": [
+     {
+      "ar": "`joinedload` لأن كل إعلان له مكتب **واحد**.",
+      "en": "`joinedload`, because each listing has **one** office."
+     },
+     {
+      "ar": "`select(Listing).options(joinedload(Listing.office)).order_by(...)`",
+      "en": "`select(Listing).options(joinedload(Listing.office)).order_by(...)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "رايح السوبر ماركت وفي إيدك لستة 20 حاجة. الكسول يجيب الجبنة ويرجع البيت، وبعدين يروح يجيب اللبن. الشاطر يقرا اللستة كلها قبل ما ينزل. `selectinload` هي \"اقرا اللستة الأول\".",
+     "en": "You go to the supermarket with a list of 20 things. The lazy way is to fetch the cheese, go home, and then go back for the milk. The smart way is to read the whole list before you leave. `selectinload` means \"read the list first\"."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "صفحة فيها 30 إعلان واسم مكتب كل إعلان، من غير تحضير. كام استعلام بحد أقصى؟",
+     "en": "A page with 30 listings and each listing's office name, with no preparing. How many queries at most?"
+    },
+    "options": [
+     {
+      "ar": "1",
+      "en": "1"
+     },
+     {
+      "ar": "2",
+      "en": "2"
+     },
+     {
+      "ar": "31",
+      "en": "31"
+     }
+    ],
+    "answer": 2,
+    "why": {
+     "ar": "1 للإعلانات و30 للمكاتب، لو كل واحد من مكتب مختلف.",
+     "en": "1 for the listings and 30 for the offices, if each is from a different office."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "relationship وselectinload وjoinedload وعدّ الاستعلامات.",
+     "en": "relationship, selectinload, joinedload and counting queries."
+    },
+    "inYourProject": {
+     "ar": "صفحة \"أحدث الإعلانات\" بأسماء المكاتب تبقى استعلام واحد.",
+     "en": "The \"latest listings\" page with office names becomes one query."
+    },
+    "next": {
+     "ar": "نوصّل الجلسة بـ FastAPI.",
+     "en": "Next we connect the session to FastAPI."
+    }
+   },
+   "packages": [
+    "sqlalchemy"
+   ],
+   "usesLab": true,
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-10-3",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "الجلسة جوه FastAPI",
+    "en": "The session inside FastAPI"
+   },
+   "goal": {
+    "ar": "كل طلب ياخد جلسة لوحده وتتقفل لوحدها.",
+    "en": "Every request gets its own session, and it closes by itself."
+   },
+   "explain": {
+    "ar": "الـ engine واحد للتطبيق كله، والجلسة **لكل طلب**. أنسب مكان ليها dependency بـ `yield`:\n\n`with Session(engine) as session: yield session`\n\nلو الطلب خلص أو وقع، الـ `with` بيقفلها. و`SessionDep` اسم مستعار تستخدمه في كل مسار.\n\nنموذج الخارج محتاج `from_attributes=True` عشان يقرا من كائن SQLAlchemy مش قاموس. وبعد `commit`، `session.refresh(ad)` بترجّع القيم اللي الداتابيز حطتها زي `created_at`.",
+    "en": "There is one engine for the whole app, and one session **per request**. The best place for it is a dependency with `yield`:\n\n`with Session(engine) as session: yield session`\n\nWhether the request ends well or fails, `with` closes it. And `SessionDep` is a short name you use in every route.\n\nThe output model needs `from_attributes=True` so it can read from a SQLAlchemy object and not a dictionary. After `commit`, `session.refresh(ad)` brings back the values the database filled in, such as `created_at`."
+   },
+   "compare": {
+    "swift": "@Environment(\\.modelContext) var context",
+    "python": "SessionDep = Annotated[Session, Depends(get_session)]\n\ndef create(data: ListingIn, db: SessionDep):"
+   },
+   "demo": {
+    "code": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom pydantic import BaseModel, ConfigDict\nfrom sqlalchemy import select\nfrom sqlalchemy.orm import Session\nfrom app.models import Listing, engine\n\ndef get_session():\n    with Session(engine) as session:\n        yield session\n\nSessionDep = Annotated[Session, Depends(get_session)]\napp = FastAPI()\n\nclass ListingOut(BaseModel):\n    model_config = ConfigDict(from_attributes=True)\n    id: int\n    title: str\n    area: str\n    price: int\n    status: str\n\n@app.get(\"/listings\")\ndef list_ads(db: SessionDep, max_price: int | None = None) -> list[ListingOut]:\n    query = select(Listing).order_by(Listing.id)\n    if max_price is not None:\n        query = query.where(Listing.price <= max_price)\n    return db.scalars(query).all()\n\n@app.get(\"/listings/{listing_id}\")\ndef read(listing_id: int, db: SessionDep) -> ListingOut:\n    ad = db.get(Listing, listing_id)\n    if ad is None:\n        raise HTTPException(404, \"Listing not found\")\n    return ad",
+    "language": "python",
+    "files": {
+     "app/models.py": "from datetime import datetime\nfrom sqlalchemy import CheckConstraint, ForeignKey, String, create_engine, func\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    name: Mapped[str]\n    slug: Mapped[str] = mapped_column(String(60), unique=True)\n    listings: Mapped[list[\"Listing\"]] = relationship(back_populates=\"office\", cascade=\"all, delete-orphan\")\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    __table_args__ = (CheckConstraint(\"price > 0\", name=\"price_positive\"),)\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\", ondelete=\"CASCADE\"), index=True)\n    title: Mapped[str] = mapped_column(String(120))\n    area: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime] = mapped_column(server_default=func.now())\n    office: Mapped[Office] = relationship(back_populates=\"listings\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\n\nwith Session(engine) as s:\n    for n, (name, slug) in enumerate([(\"Almadar\", \"almadar\"), (\"Sedra\", \"sedra\"), (\"Alshiraa\", \"alshiraa\")]):\n        s.add(Office(name=name, slug=slug, listings=[\n            Listing(title=f\"Flat {i}\", area=[\"Hawally\", \"Bayan\", \"Salmiya\"][i % 3], price=250 + 90 * i + n)\n            for i in range(1, 5 - n)\n        ]))\n    s.commit()\n"
+    },
+    "steppable": true,
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/listings?max_price=400"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "ضيف `POST /offices/{slug}/listings`: يدوّر على المكتب بالـ slug (404 لو مش موجود)، يضيف الإعلان، ويرجّع 201 بـ `ListingOut`. و`PATCH /listings/{listing_id}` يغيّر `price` بس.",
+     "en": "Add `POST /offices/{slug}/listings`: it finds the office by slug (404 if it does not exist), adds the listing, and returns 201 as `ListingOut`. And `PATCH /listings/{listing_id}` that changes only `price`."
+    },
+    "starter": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel, ConfigDict, Field\nfrom sqlalchemy import select\nfrom app.db import SessionDep\nfrom app.models import Listing, Office\n\napp = FastAPI()\n\nclass ListingIn(BaseModel):\n    title: str\n    area: str\n    price: int = Field(gt=0)\n\nclass PricePatch(BaseModel):\n    price: int = Field(gt=0)\n\nclass ListingOut(BaseModel):\n    model_config = ConfigDict(from_attributes=True)\n    id: int\n    title: str\n    area: str\n    price: int\n    status: str",
+    "files": {
+     "app/models.py": "from datetime import datetime\nfrom sqlalchemy import CheckConstraint, ForeignKey, String, create_engine, func\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    name: Mapped[str]\n    slug: Mapped[str] = mapped_column(String(60), unique=True)\n    listings: Mapped[list[\"Listing\"]] = relationship(back_populates=\"office\", cascade=\"all, delete-orphan\")\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    __table_args__ = (CheckConstraint(\"price > 0\", name=\"price_positive\"),)\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\", ondelete=\"CASCADE\"), index=True)\n    title: Mapped[str] = mapped_column(String(120))\n    area: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime] = mapped_column(server_default=func.now())\n    office: Mapped[Office] = relationship(back_populates=\"listings\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\n\nwith Session(engine) as s:\n    for n, (name, slug) in enumerate([(\"Almadar\", \"almadar\"), (\"Sedra\", \"sedra\"), (\"Alshiraa\", \"alshiraa\")]):\n        s.add(Office(name=name, slug=slug, listings=[\n            Listing(title=f\"Flat {i}\", area=[\"Hawally\", \"Bayan\", \"Salmiya\"][i % 3], price=250 + 90 * i + n)\n            for i in range(1, 5 - n)\n        ]))\n    s.commit()\n",
+     "app/db.py": "from typing import Annotated\nfrom fastapi import Depends\nfrom sqlalchemy.orm import Session\nfrom app.models import engine\n\ndef get_session():\n    with Session(engine) as session:\n        yield session\n\nSessionDep = Annotated[Session, Depends(get_session)]\n"
+    },
+    "checks": "from fastapi.testclient import TestClient\nfrom sqlalchemy.orm import Session\nfrom app.models import engine\nc = TestClient(app)\nr = c.post(\"/offices/sedra/listings\", json={\"title\": \"Shop\", \"area\": \"Bayan\", \"price\": 900})\nT(\"إضافة 201\", lambda: r.status_code == 201 and r.json()[\"title\"] == \"Shop\")\nT(\"status من الداتابيز\", lambda: r.json()[\"status\"] == \"active\")\nT(\"متسجل لسدرة\", lambda: Session(engine).get(Listing, r.json()[\"id\"]).office.slug == \"sedra\")\nT(\"مكتب وهمي 404\", lambda: c.post(\"/offices/zzz/listings\", json={\"title\": \"A\", \"area\": \"B\", \"price\": 1}).status_code == 404)\nT(\"سعر صفر 422\", lambda: c.post(\"/offices/sedra/listings\", json={\"title\": \"A\", \"area\": \"B\", \"price\": 0}).status_code == 422)\nT(\"تعديل السعر\", lambda: c.patch(\"/listings/1\", json={\"price\": 111}).json()[\"price\"] == 111)\nT(\"التعديل اتثبّت\", lambda: Session(engine).get(Listing, 1).price == 111, \"db.commit()\")\nT(\"تعديل وهمي 404\", lambda: c.patch(\"/listings/999\", json={\"price\": 5}).status_code == 404)",
+    "checkLabels": {
+     "إضافة 201": "Adding gives 201",
+     "status من الداتابيز": "status comes from the database",
+     "متسجل لسدرة": "Recorded under Sedra",
+     "مكتب وهمي 404": "An unknown office gives 404",
+     "سعر صفر 422": "A price of zero gives 422",
+     "تعديل السعر": "Updating the price",
+     "التعديل اتثبّت": "The change was committed",
+     "تعديل وهمي 404": "Updating something missing gives 404"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "POST",
+     "path": "/offices/sedra/listings",
+     "json": {
+      "title": "Shop",
+      "area": "Bayan",
+      "price": 900
+     }
+    },
+    "solution": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel, ConfigDict, Field\nfrom sqlalchemy import select\nfrom app.db import SessionDep\nfrom app.models import Listing, Office\n\napp = FastAPI()\n\nclass ListingIn(BaseModel):\n    title: str\n    area: str\n    price: int = Field(gt=0)\n\nclass PricePatch(BaseModel):\n    price: int = Field(gt=0)\n\nclass ListingOut(BaseModel):\n    model_config = ConfigDict(from_attributes=True)\n    id: int\n    title: str\n    area: str\n    price: int\n    status: str\n\n@app.post(\"/offices/{slug}/listings\", status_code=201)\ndef create(slug: str, data: ListingIn, db: SessionDep) -> ListingOut:\n    office = db.scalar(select(Office).where(Office.slug == slug))\n    if office is None:\n        raise HTTPException(404, \"Office not found\")\n    ad = Listing(office_id=office.id, **data.model_dump())\n    db.add(ad)\n    db.commit()\n    db.refresh(ad)\n    return ad\n\n@app.patch(\"/listings/{listing_id}\")\ndef set_price(listing_id: int, data: PricePatch, db: SessionDep) -> ListingOut:\n    ad = db.get(Listing, listing_id)\n    if ad is None:\n        raise HTTPException(404, \"Listing not found\")\n    ad.price = data.price\n    db.commit()\n    return ad",
+    "hints": [
+     {
+      "ar": "المكتب: `db.scalar(select(Office).where(Office.slug == slug))`",
+      "en": "The office: `db.scalar(select(Office).where(Office.slug == slug))`"
+     },
+     {
+      "ar": "الترتيب: `db.add(ad)` ثم `db.commit()` ثم `db.refresh(ad)`",
+      "en": "The order: `db.add(ad)`, then `db.commit()`, then `db.refresh(ad)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "كل زبون في المطعم ياخد جرسون لوحده من أول ما يقعد لحد ما يمشي. الجرسون مش بيشيل طلبات زبون للتاني، ولو الزبون قام فجأة، الجرسون بيرجع مكانه. ده `yield`.",
+     "en": "Every guest in a restaurant gets their own waiter from the moment they sit down until they leave. The waiter does not carry one guest's order to another, and if the guest suddenly gets up the waiter goes back to his place. That is `yield`."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "جلسة واحدة عامة لكل الطلبات. إيه المصيبة؟",
+     "en": "One global session for all requests. What is the disaster?"
+    },
+    "options": [
+     {
+      "ar": "مفيش",
+      "en": "There is none"
+     },
+     {
+      "ar": "تغييرات طلب تدخل في commit طلب تاني",
+      "en": "One request's changes end up in another request's commit"
+     },
+     {
+      "ar": "بتستهلك رام",
+      "en": "It uses more memory"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "كل طلب ليه جلسته.",
+     "en": "Each request has its own session."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "get_session وSessionDep وrefresh وfrom_attributes.",
+     "en": "get_session, SessionDep, refresh and from_attributes."
+    },
+    "inYourProject": {
+     "ar": "الـ endpoints بتاعة الأسبوع 7 هتقرا من Neon بنفس الشكل.",
+     "en": "The endpoints from week 7 will read from Neon in this same way."
+    },
+    "next": {
+     "ar": "إزاي نغيّر الجداول من غير ما نمسح بيانات؟",
+     "en": "How do we change tables without wiping data?"
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic",
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-10-4",
+   "kind": "terminal",
+   "minutes": 9,
+   "title": {
+    "ar": "Alembic: تاريخ الجداول",
+    "en": "Alembic: the history of your tables"
+   },
+   "goal": {
+    "ar": "كل تغيير في الجداول ملف بيتراجع زي الكود.",
+    "en": "Every table change is a file you can review and roll back, like code."
+   },
+   "explain": {
+    "ar": "`create_all` بيعمل الجداول أول مرة بس، ومش بيعدّلها. **Alembic** هو Git الجداول: كل تغيير **migration** ليه رقم، وفيه `upgrade` و`downgrade`.\n\n`--autogenerate` بيقارن الموديلات بالداتابيز ويكتب الفرق. **اقراه قبل ما تشغّله**: لو غيّرت اسم عمود هيفهمها \"امسح القديم واعمل جديد\" وتطير البيانات.\n\nفي `migrations/env.py` بتوصّل حاجتين: `target_metadata = Base.metadata`، والرابط من الـ Settings. على Neon استخدم الرابط **المباشر** (من غير `-pooler`) للـ migrations.",
+    "en": "`create_all` only creates tables the first time and never changes them. **Alembic** is Git for tables: every change is a **migration** with a number, and it has an `upgrade` and a `downgrade`.\n\n`--autogenerate` compares the models to the database and writes the difference. **Read it before you run it**: if you rename a column it understands \"delete the old one and create a new one\", and the data is gone.\n\nIn `migrations/env.py` you connect two things: `target_metadata = Base.metadata`, and the address from Settings. On Neon use the **direct** address (without `-pooler`) for migrations."
+   },
+   "demo": {
+    "language": "python",
+    "projectFiles": {
+     "migrations/versions/8f2c_add_rooms.py": "def upgrade():\n    op.add_column(\"listings\", sa.Column(\"rooms\", sa.Integer(), nullable=True))\n\ndef downgrade():\n    op.drop_column(\"listings\", \"rooms\")"
+    },
+    "steps": [
+     {
+      "say": {
+       "ar": "ضيف Alembic للمشروع",
+       "en": "Add Alembic to the project"
+      },
+      "command": "uv add alembic",
+      "accept": "^uv add alembic$",
+      "output": " + alembic"
+     },
+     {
+      "say": {
+       "ar": "اعمل فولدر الـ migrations",
+       "en": "Create the migrations folder"
+      },
+      "command": "uv run alembic init migrations",
+      "accept": "^uv run alembic init \\S+$",
+      "output": "Creating directory ~/aqar-api/migrations ... done\nPlease edit configuration in alembic.ini and migrations/env.py"
+     },
+     {
+      "say": {
+       "ar": "بعد ما وصّلت الموديلات في env.py، ولّد أول migration",
+       "en": "After connecting the models in env.py, generate the first migration"
+      },
+      "command": "uv run alembic revision --autogenerate -m \"create offices and listings\"",
+      "accept": "^uv run alembic revision --autogenerate -m [\"'].+[\"']$",
+      "output": "INFO  Detected added table 'offices'\nINFO  Detected added table 'listings'\nGenerating migrations/versions/3a1b_create_offices_and_listings.py ... done"
+     },
+     {
+      "say": {
+       "ar": "طبّقها على الداتابيز",
+       "en": "Apply it to the database"
+      },
+      "command": "uv run alembic upgrade head",
+      "accept": "^uv run alembic upgrade head$",
+      "output": "INFO  Running upgrade  -> 3a1b, create offices and listings"
+     },
+     {
+      "say": {
+       "ar": "إنت واقف على أنهي نسخة؟",
+       "en": "Which version are you on?"
+      },
+      "command": "uv run alembic current",
+      "accept": "^uv run alembic current$",
+      "output": "3a1b (head)"
+     }
+    ],
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "ضفت `rooms` للموديل. ولّد migration باسم واضح، **اقرا الملف**، طبّقه، وبعدين اتراجع خطوة وارجع طبّقه تاني عشان تتأكد إن الرجوع شغال.",
+     "en": "You added `rooms` to the model. Generate a migration with a clear name, **read the file**, apply it, then go back one step and apply it again to be sure the way back works."
+    },
+    "steps": [
+     {
+      "say": {
+       "ar": "ولّد migration (استخدم `--autogenerate` و`-m`)",
+       "en": "Generate a migration (use `--autogenerate` and `-m`)"
+      },
+      "command": "uv run alembic revision --autogenerate -m \"add rooms\"",
+      "accept": "^uv run alembic revision --autogenerate -m [\"'].+[\"']$",
+      "output": "INFO  Detected added column 'listings.rooms'\nGenerating migrations/versions/8f2c_add_rooms.py ... done"
+     },
+     {
+      "say": {
+       "ar": "اقرا الملف: `migrations/versions/8f2c_add_rooms.py`",
+       "en": "Read the file: `migrations/versions/8f2c_add_rooms.py`"
+      },
+      "command": "cat migrations/versions/8f2c_add_rooms.py",
+      "accept": "^cat migrations/versions/8f2c_add_rooms\\.py$",
+      "output": "def upgrade():\n    op.add_column(\"listings\", sa.Column(\"rooms\", sa.Integer(), nullable=True))\n\ndef downgrade():\n    op.drop_column(\"listings\", \"rooms\")",
+      "hint": {
+       "ar": "cat migrations/versions/8f2c_add_rooms.py",
+       "en": "cat migrations/versions/8f2c_add_rooms.py"
+      }
+     },
+     {
+      "say": {
+       "ar": "طبّق",
+       "en": "Apply it"
+      },
+      "command": "uv run alembic upgrade head",
+      "accept": "^uv run alembic upgrade (head|\\+1)$",
+      "output": "INFO  Running upgrade 3a1b -> 8f2c, add rooms"
+     },
+     {
+      "say": {
+       "ar": "اتراجع خطوة واحدة",
+       "en": "Go back one step"
+      },
+      "command": "uv run alembic downgrade -1",
+      "accept": "^uv run alembic downgrade (-1|3a1b)$",
+      "output": "INFO  Running downgrade 8f2c -> 3a1b, add rooms",
+      "hint": {
+       "ar": "uv run alembic downgrade -1",
+       "en": "uv run alembic downgrade -1"
+      }
+     },
+     {
+      "say": {
+       "ar": "طبّق تاني",
+       "en": "Apply it again"
+      },
+      "command": "uv run alembic upgrade head",
+      "accept": "^uv run alembic upgrade (head|\\+1)$",
+      "output": "INFO  Running upgrade 3a1b -> 8f2c, add rooms"
+     }
+    ],
+    "hints": [
+     {
+      "ar": "`upgrade head` لقدام، و`downgrade -1` خطوة لورا.",
+      "en": "`upgrade head` goes forward, and `downgrade -1` goes one step back."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "سجل تعديلات العمارة عند البلدية: \"دور 3: اتشال حيطة\". أي مهندس ييجي بعدك يعرف العمارة وصلت لشكلها إزاي، ويقدر يرجّع آخر تعديل. من غير السجل، كل نسخة من العمارة شكلها مختلف ومحدش فاهم ليه.",
+     "en": "The building's change log at the city office: \"floor 3: a wall was removed\". Any engineer who comes after you knows how the building got its shape and can undo the last change. Without the log every copy of the building looks different and nobody knows why."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "غيّرت اسم `area` لـ `district` في الموديل وولّدت migration. إيه الخطر؟",
+     "en": "You renamed `area` to `district` in the model and generated a migration. What is the risk?"
+    },
+    "options": [
+     {
+      "ar": "مفيش",
+      "en": "There is none"
+     },
+     {
+      "ar": "هيتكتب drop ثم add فالبيانات تضيع",
+      "en": "It writes a drop and then an add, so the data is lost"
+     },
+     {
+      "ar": "هيرفض يولّد",
+      "en": "It refuses to generate"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "بدّلها بإيدك بـ op.alter_column(..., new_column_name=...).",
+     "en": "Change it by hand to op.alter_column(..., new_column_name=...)."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "init وrevision وupgrade وdowngrade، وقاعدة \"اقرا قبل ما تطبّق\".",
+     "en": "init, revision, upgrade, downgrade, and the rule \"read before you apply\"."
+    },
+    "inYourProject": {
+     "ar": "أي تعديل على جداول Neon يعدّي بـ migration، ويتجرّب على فرع الأول.",
+     "en": "Any change to the Neon tables goes through a migration, and is tried on a branch first."
+    },
+    "next": {
+     "ar": "تغيير عمود والتطبيق شغال ومحدش يحس.",
+     "en": "Next: changing a column while the app is running and nobody notices."
+    }
+   }
+  },
+  {
+   "id": "py-10-5",
+   "kind": "order",
+   "minutes": 9,
+   "title": {
+    "ar": "تغيير من غير توقف",
+    "en": "Changes with no downtime"
+   },
+   "goal": {
+    "ar": "تغيّر عمود والموبايل القديم لسه شغال.",
+    "en": "Change a column while the old mobile app is still in use."
+   },
+   "explain": {
+    "ar": "في الويب بتنشر الكود والجداول مع بعض. في الموبايل فيه ناس على نسخة من 3 شهور. الطريقة الآمنة اسمها **Expand ثم Contract**:\n\n1. **وسّع**: ضيف الجديد جنب القديم\n2. **انقل**: اكتب في الاتنين، وانقل البيانات القديمة\n3. **ضيّق**: بعد ما الكل يتحول، شيل القديم\n\nمثال صغير تحت: عمود `NOT NULL` جديد على جدول فيه بيانات بيترفض. الحل 3 خطوات: ضيفه فاضي، املاه، وبعدين اقفله.",
+    "en": "On the web you ship code and tables together. On mobile there are people on a version from 3 months ago. The safe way is called **Expand, then Contract**:\n\n1. **Expand**: add the new next to the old\n2. **Move**: write to both, and copy the old data over\n3. **Contract**: once everyone has moved, remove the old\n\nA small example below: a new `NOT NULL` column on a table that has data is refused. The answer is 3 steps: add it empty, fill it, then lock it."
+   },
+   "demo": {
+    "code": "import psycopg\n\nwith psycopg.connect(\"postgresql:///lab\", autocommit=True) as conn:\n    try:\n        conn.execute(\"ALTER TABLE listings ADD COLUMN kind TEXT NOT NULL\")\n    except psycopg.Error as e:\n        print(\"rejected:\", str(e).split(\"\\n\")[0])\n\n    conn.execute(\"ALTER TABLE listings ADD COLUMN kind TEXT\")\n    conn.execute(\"UPDATE listings SET kind = CASE WHEN price > 700 THEN 'sale' ELSE 'rent' END\")\n    conn.execute(\"ALTER TABLE listings ALTER COLUMN kind SET NOT NULL\")\n\n    for row in conn.execute(\"SELECT id, title, kind FROM listings ORDER BY id LIMIT 3\").fetchall():\n        print(row)",
+    "language": "python",
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\n",
+    "steppable": false,
+    "preview": {
+     "type": "tables"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "عايز تغيّر `price` (دينار) لـ `price_fils` (فلس) والتطبيق القديم لسه بيقرا `price`. رتّب الخطوات.",
+     "en": "You want to change `price` (dinars) to `price_fils` (fils) while the old app still reads `price`. Put the steps in order."
+    },
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\n",
+    "correctOrder": [
+     {
+      "ar": "migration: ضيف عمود price_fils فاضي",
+      "en": "migration: add an empty price_fils column"
+     },
+     {
+      "ar": "انشر كود يكتب في العمودين مع بعض",
+      "en": "Ship code that writes to both columns"
+     },
+     {
+      "ar": "انقل البيانات القديمة على دفعات",
+      "en": "Copy the old data over in batches"
+     },
+     {
+      "ar": "migration: خلّي price_fils إجباري NOT NULL",
+      "en": "migration: make price_fils NOT NULL"
+     },
+     {
+      "ar": "انشر كود يقرا من price_fils، والـ API يفضل يبعت price للنسخ القديمة",
+      "en": "Ship code that reads from price_fils, while the API keeps sending price to old versions"
+     },
+     {
+      "ar": "بعد ما النسخ القديمة تختفي، وقّف كتابة price",
+      "en": "Once the old versions are gone, stop writing price"
+     },
+     {
+      "ar": "migration: امسح عمود price",
+      "en": "migration: delete the price column"
+     }
+    ],
+    "orderReasons": [
+     {
+      "ar": "العمود الجديد لازم يكون موجود قبل أي كود يستخدمه.",
+      "en": "The new column has to exist before any code uses it."
+     },
+     {
+      "ar": "لو نقلت البيانات قبل ما الكود يكتب في الاتنين، الإعلانات الجديدة هتفضل فاضية.",
+      "en": "If you copy the data before the code writes to both, new listings will stay empty."
+     },
+     {
+      "ar": "القفل NOT NULL بيفشل لو لسه فيه صفوف فاضية.",
+      "en": "Locking with NOT NULL fails if there are still empty rows."
+     },
+     {
+      "ar": "اقفل العمود قبل ما تعتمد عليه في القراية.",
+      "en": "Lock the column before you rely on it for reading."
+     },
+     {
+      "ar": "القراية من الجديد بعد ما نتأكد إنه مليان ومقفول.",
+      "en": "Read from the new one after you are sure it is full and locked."
+     },
+     {
+      "ar": "متوقّفش الكتابة طول ما فيه حد بيقرا القديم.",
+      "en": "Do not stop writing the old one while someone still reads it."
+     },
+     {
+      "ar": "المسح آخر خطوة ومالوش رجوع.",
+      "en": "Deleting is the last step, and there is no way back."
+     }
+    ],
+    "hints": [
+     {
+      "ar": "وسّع، انقل، ضيّق.",
+      "en": "Expand, move, contract."
+     },
+     {
+      "ar": "أي \"امسح\" في الآخر خالص.",
+      "en": "Anything called \"delete\" goes at the very end."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "بتجدّد كوبري والعربيات ماشية: بتبني حارة جديدة جنب القديمة، تحوّل العربيات واحدة واحدة، ولما القديمة تفضى خالص تهدّها. لو هدّيت الأول، البلد وقفت.",
+     "en": "You are renewing a bridge while cars are driving on it: you build a new lane next to the old one, move the cars over one by one, and once the old lane is completely empty you knock it down. Knock it down first and the city stops."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه بننقل البيانات على دفعات؟",
+     "en": "Why do we copy the data in batches?"
+    },
+    "options": [
+     {
+      "ar": "عشان UPDATE واحد كبير يقفل صفوف كتير ويبطّأ الكل",
+      "en": "Because one big UPDATE locks many rows and slows everyone down"
+     },
+     {
+      "ar": "SQL ما بيعدّلش أكتر من 100",
+      "en": "SQL cannot update more than 100"
+     },
+     {
+      "ar": "شكلها أحسن",
+      "en": "It looks better"
+     }
+    ],
+    "answer": 0,
+    "why": {
+     "ar": "1000 صف كل مرة مع راحة صغيرة.",
+     "en": "1000 rows at a time, with a short pause."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "Expand وContract وإضافة NOT NULL بأمان.",
+     "en": "Expand, Contract, and adding NOT NULL safely."
+    },
+    "inYourProject": {
+     "ar": "القيود الناقصة اللي كتبتها الأسبوع اللي فات تتضاف بالتلات خطوات دول.",
+     "en": "The missing constraints you wrote down last week are added in these three steps."
+    },
+    "next": {
+     "ar": "مشروع الأسبوع: الـ API على داتابيز.",
+     "en": "This week's project: the API on a database."
+    }
+   },
+   "packages": [
+    "psycopg[binary]"
+   ],
+   "needsPostgres": true
+  },
+  {
+   "id": "py-10-6",
+   "kind": "code",
+   "minutes": 19,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: الـ API على الداتابيز",
+    "en": "Project: the API on the database"
+   },
+   "goal": {
+    "ar": "إعلانات بتعيش بعد ما السيرفر يعيد التشغيل.",
+    "en": "Listings that survive a server restart."
+   },
+   "explain": {
+    "ar": "هتاخد مشروع الأسبوع 7 وتنقله على جداول. الجديد: القواعد بتتحرس من **مكانين**.\n\n- المكتب بـ slug مكرر: الداتابيز بترمي `IntegrityError`، وإنت تمسكه وتعمل `rollback()` وتحوّله 409. متفحصش قبلها بـ SELECT: سباق.\n- التأجير: `update(Listing).where(..., status == \"active\")` وتشوف `rowcount`.\n\nو`GET /offices/{slug}` يرجّع المكتب وإعلاناته باستعلامين بالكتير.",
+    "en": "You take week 7's project and move it onto tables. What is new: rules are guarded in **two places**.\n\n- An office with a repeated slug: the database raises `IntegrityError`, you catch it, call `rollback()` and turn it into 409. Do not check first with a SELECT: that is a race.\n- Renting: `update(Listing).where(..., status == \"active\")`, then look at `rowcount`.\n\nAnd `GET /offices/{slug}` returns the office and its listings in two queries at most."
+   },
+   "demo": {
+    "code": "from sqlalchemy import update\nfrom sqlalchemy.exc import IntegrityError\nfrom sqlalchemy.orm import Session\nfrom app.models import Listing, Office, engine\n\nwith Session(engine) as session:\n    try:\n        session.add(Office(name=\"Copy\", slug=\"almadar\"))\n        session.commit()\n    except IntegrityError:\n        session.rollback()\n        print(\"duplicate slug, and the session is clean again\")\n\n    for attempt in (1, 2):\n        done = session.execute(\n            update(Listing).where(Listing.id == 1, Listing.status == \"active\").values(status=\"rented\")\n        )\n        session.commit()\n        print(\"attempt\", attempt, \"rows:\", done.rowcount)",
+    "language": "python",
+    "files": {
+     "app/models.py": "from datetime import datetime\nfrom sqlalchemy import CheckConstraint, ForeignKey, String, create_engine, func\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    name: Mapped[str]\n    slug: Mapped[str] = mapped_column(String(60), unique=True)\n    listings: Mapped[list[\"Listing\"]] = relationship(back_populates=\"office\", cascade=\"all, delete-orphan\")\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    __table_args__ = (CheckConstraint(\"price > 0\", name=\"price_positive\"),)\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\", ondelete=\"CASCADE\"), index=True)\n    title: Mapped[str] = mapped_column(String(120))\n    area: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime] = mapped_column(server_default=func.now())\n    office: Mapped[Office] = relationship(back_populates=\"listings\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\n\nwith Session(engine) as s:\n    for n, (name, slug) in enumerate([(\"Almadar\", \"almadar\"), (\"Sedra\", \"sedra\"), (\"Alshiraa\", \"alshiraa\")]):\n        s.add(Office(name=name, slug=slug, listings=[\n            Listing(title=f\"Flat {i}\", area=[\"Hawally\", \"Bayan\", \"Salmiya\"][i % 3], price=250 + 90 * i + n)\n            for i in range(1, 5 - n)\n        ]))\n    s.commit()\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "- `POST /offices` (`name`, `slug`) يرجّع 201، و409 لو الـ slug متكرر\n- `GET /offices/{slug}` يرجّع `name` و`slug` و`listings`، أو 404، وباستعلامين بالكتير\n- `POST /listings/{listing_id}/rent` يرجّع الإعلان، و404 لو مش موجود، و409 لو مأجّر",
+     "en": "- `POST /offices` (`name`, `slug`) returns 201, and 409 if the slug is repeated\n- `GET /offices/{slug}` returns `name`, `slug` and `listings`, or 404, in two queries at most\n- `POST /listings/{listing_id}/rent` returns the listing, 404 if it does not exist, and 409 if it is rented"
+    },
+    "starter": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel, ConfigDict\nfrom sqlalchemy import select, update\nfrom sqlalchemy.exc import IntegrityError\nfrom sqlalchemy.orm import selectinload\nfrom app.db import SessionDep\nfrom app.models import Listing, Office\n\napp = FastAPI(title=\"AqarFinder API\")\n\nclass Out(BaseModel):\n    model_config = ConfigDict(from_attributes=True)\n\nclass ListingOut(Out):\n    id: int\n    title: str\n    price: int\n    status: str\n\nclass OfficeIn(BaseModel):\n    name: str\n    slug: str\n\nclass OfficeOut(Out):\n    name: str\n    slug: str\n    listings: list[ListingOut] = []",
+    "files": {
+     "app/models.py": "from datetime import datetime\nfrom sqlalchemy import CheckConstraint, ForeignKey, String, create_engine, func\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    name: Mapped[str]\n    slug: Mapped[str] = mapped_column(String(60), unique=True)\n    listings: Mapped[list[\"Listing\"]] = relationship(back_populates=\"office\", cascade=\"all, delete-orphan\")\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    __table_args__ = (CheckConstraint(\"price > 0\", name=\"price_positive\"),)\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\", ondelete=\"CASCADE\"), index=True)\n    title: Mapped[str] = mapped_column(String(120))\n    area: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime] = mapped_column(server_default=func.now())\n    office: Mapped[Office] = relationship(back_populates=\"listings\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\n\nwith Session(engine) as s:\n    for n, (name, slug) in enumerate([(\"Almadar\", \"almadar\"), (\"Sedra\", \"sedra\"), (\"Alshiraa\", \"alshiraa\")]):\n        s.add(Office(name=name, slug=slug, listings=[\n            Listing(title=f\"Flat {i}\", area=[\"Hawally\", \"Bayan\", \"Salmiya\"][i % 3], price=250 + 90 * i + n)\n            for i in range(1, 5 - n)\n        ]))\n    s.commit()\n",
+     "app/db.py": "from typing import Annotated\nfrom fastapi import Depends\nfrom sqlalchemy.orm import Session\nfrom app.models import engine\n\ndef get_session():\n    with Session(engine) as session:\n        yield session\n\nSessionDep = Annotated[Session, Depends(get_session)]\n"
+    },
+    "checks": "from fastapi.testclient import TestClient\nfrom lab import queries\nc = TestClient(app)\nr = c.post(\"/offices\", json={\"name\": \"Alwaha\", \"slug\": \"alwaha\"})\nT(\"مكتب جديد 201\", lambda: r.status_code == 201 and r.json()[\"slug\"] == \"alwaha\")\nT(\"slug مكرر 409\", lambda: c.post(\"/offices\", json={\"name\": \"x\", \"slug\": \"alwaha\"}).status_code == 409)\nT(\"السيرفر سليم بعد الخطأ\", lambda: c.post(\"/offices\", json={\"name\": \"y\", \"slug\": \"new-one\"}).status_code == 201, \"session.rollback()\")\ng = c.get(\"/offices/almadar\")\nT(\"المكتب بإعلاناته\", lambda: len(g.json()[\"listings\"]) == 4 and g.json()[\"name\"] == \"Almadar\")\ndef used():\n    b = len(queries()); c.get(\"/offices/almadar\"); return len(queries()) - b\nT(\"استعلامين بالكتير\", lambda: used() <= 2)\nT(\"مكتب وهمي 404\", lambda: c.get(\"/offices/zzz\").status_code == 404)\nT(\"تأجير\", lambda: c.post(\"/listings/1/rent\").json()[\"status\"] == \"rented\")\nT(\"تأجير تاني 409\", lambda: c.post(\"/listings/1/rent\").status_code == 409)\nT(\"تأجير وهمي 404\", lambda: c.post(\"/listings/999/rent\").status_code == 404)",
+    "checkLabels": {
+     "مكتب جديد 201": "A new office gives 201",
+     "slug مكرر 409": "A repeated slug gives 409",
+     "السيرفر سليم بعد الخطأ": "The server is healthy after the error",
+     "المكتب بإعلاناته": "The office with its listings",
+     "استعلامين بالكتير": "Two queries at most",
+     "مكتب وهمي 404": "An unknown office gives 404",
+     "تأجير": "Renting",
+     "تأجير تاني 409": "Renting again gives 409",
+     "تأجير وهمي 404": "Renting something missing gives 404"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/offices/almadar"
+    },
+    "solution": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel, ConfigDict\nfrom sqlalchemy import select, update\nfrom sqlalchemy.exc import IntegrityError\nfrom sqlalchemy.orm import selectinload\nfrom app.db import SessionDep\nfrom app.models import Listing, Office\n\napp = FastAPI(title=\"AqarFinder API\")\n\nclass Out(BaseModel):\n    model_config = ConfigDict(from_attributes=True)\n\nclass ListingOut(Out):\n    id: int\n    title: str\n    price: int\n    status: str\n\nclass OfficeIn(BaseModel):\n    name: str\n    slug: str\n\nclass OfficeOut(Out):\n    name: str\n    slug: str\n    listings: list[ListingOut] = []\n\n@app.post(\"/offices\", status_code=201)\ndef create_office(data: OfficeIn, db: SessionDep) -> OfficeOut:\n    office = Office(**data.model_dump())\n    db.add(office)\n    try:\n        db.commit()\n    except IntegrityError:\n        db.rollback()\n        raise HTTPException(409, \"Slug is taken\")\n    return office\n\n@app.get(\"/offices/{slug}\")\ndef read_office(slug: str, db: SessionDep) -> OfficeOut:\n    query = select(Office).where(Office.slug == slug).options(selectinload(Office.listings))\n    office = db.scalar(query)\n    if office is None:\n        raise HTTPException(404, \"Office not found\")\n    return office\n\n@app.post(\"/listings/{listing_id}/rent\")\ndef rent(listing_id: int, db: SessionDep) -> ListingOut:\n    ad = db.get(Listing, listing_id)\n    if ad is None:\n        raise HTTPException(404, \"Listing not found\")\n    done = db.execute(\n        update(Listing).where(Listing.id == listing_id, Listing.status == \"active\").values(status=\"rented\")\n    )\n    if done.rowcount == 0:\n        raise HTTPException(409, \"Already rented\")\n    db.commit()\n    db.refresh(ad)\n    return ad",
+    "hints": [
+     {
+      "ar": "`try: db.commit()` و`except IntegrityError:` جواها `db.rollback()` ثم `raise HTTPException(409, ...)`",
+      "en": "`try: db.commit()`, and inside `except IntegrityError:` call `db.rollback()`, then `raise HTTPException(409, ...)`"
+     },
+     {
+      "ar": "المكتب: `select(Office).where(...).options(selectinload(Office.listings))`",
+      "en": "The office: `select(Office).where(...).options(selectinload(Office.listings))`"
+     },
+     {
+      "ar": "بعد الـ update: `db.commit()` ثم `db.refresh(ad)`",
+      "en": "After the update: `db.commit()`, then `db.refresh(ad)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "نقلت من شقة إيجار لشقة ملك: نفس العفش (المسارات والنماذج)، بس الأرض تحتك ثابتة. المالك الجديد (الداتابيز) عنده قوانين، ولما تخالفها يرفض، وإنت تترجم رفضه للضيوف بأدب: 409.",
+     "en": "You moved from a rented flat to one you own: the same furniture (routes and models), but the ground under you is firm. The new landlord (the database) has rules, and when you break one he refuses, and you pass that refusal to your guests politely: 409."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه بنعمل `rollback()` بعد IntegrityError؟",
+     "en": "Why do we call `rollback()` after an IntegrityError?"
+    },
+    "options": [
+     {
+      "ar": "عادة",
+      "en": "Out of habit"
+     },
+     {
+      "ar": "الجلسة بتفضل في حالة فشل ومش هتقبل شغل تاني",
+      "en": "The session stays in a failed state and will not accept more work"
+     },
+     {
+      "ar": "عشان نمسح المكتب",
+      "en": "To delete the office"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "من غيره أي استعلام بعده هيقع.",
+     "en": "Without it, any query that follows will fail."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "API كامل على PostgreSQL بقواعد محروسة.",
+     "en": "A full API on PostgreSQL with guarded rules."
+    },
+    "inYourProject": {
+     "ar": "نفس الكود هيشتغل على Neon بتغيير الرابط بس.",
+     "en": "The same code runs on Neon by changing only the address."
+    },
+    "next": {
+     "ar": "اختبار المترجم.",
+     "en": "The translator test."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic",
+    "sqlalchemy"
+   ],
+   "usesLab": true,
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-10-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "صفحة أحدث الطلبات",
+    "en": "The latest requests page"
+   },
+   "task": {
+    "ar": "الدالة `inbox(session, office_slug)` شغالة بس بتبعت استعلام لكل طلب. رجّع نفس الناتج: طلبات المكتب ده بس، الأحدث (أكبر `id`) الأول، كل واحد `{\"lead\", \"listing\"}`، وفي **استعلام واحد**.",
+    "en": "The function `inbox(session, office_slug)` works, but it sends a query per request. Return the same result: only this office's requests, newest (largest `id`) first, each as `{\"lead\", \"listing\"}`, and in **one query**."
+   },
+   "starter": "from sqlalchemy import select\nfrom sqlalchemy.orm import Session\nfrom app.models import Lead, Listing, Office, engine\nfrom lab import queries\n\ndef inbox(session, office_slug):\n    result = []\n    for lead in session.scalars(select(Lead).order_by(Lead.id.desc())):\n        if lead.listing.office.slug == office_slug:\n            result.append({\"lead\": lead.name, \"listing\": lead.listing.title})\n    return result\n\nbefore = len(queries())\nwith Session(engine) as session:\n    print(inbox(session, \"almadar\"))\nprint(\"queries:\", len(queries()) - before)",
+   "files": {
+    "app/models.py": "from datetime import datetime\nfrom sqlalchemy import CheckConstraint, ForeignKey, String, create_engine, func\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    name: Mapped[str]\n    slug: Mapped[str] = mapped_column(String(60), unique=True)\n    listings: Mapped[list[\"Listing\"]] = relationship(back_populates=\"office\", cascade=\"all, delete-orphan\")\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    __table_args__ = (CheckConstraint(\"price > 0\", name=\"price_positive\"),)\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\", ondelete=\"CASCADE\"), index=True)\n    title: Mapped[str] = mapped_column(String(120))\n    area: Mapped[str]\n    price: Mapped[int]\n    status: Mapped[str] = mapped_column(default=\"active\")\n    created_at: Mapped[datetime] = mapped_column(server_default=func.now())\n    office: Mapped[Office] = relationship(back_populates=\"listings\")\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\n\nwith Session(engine) as s:\n    for n, (name, slug) in enumerate([(\"Almadar\", \"almadar\"), (\"Sedra\", \"sedra\"), (\"Alshiraa\", \"alshiraa\")]):\n        s.add(Office(name=name, slug=slug, listings=[\n            Listing(title=f\"Flat {i}\", area=[\"Hawally\", \"Bayan\", \"Salmiya\"][i % 3], price=250 + 90 * i + n)\n            for i in range(1, 5 - n)\n        ]))\n    s.commit()\n\nclass Lead(Base):\n    __tablename__ = \"leads\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    listing_id: Mapped[int] = mapped_column(ForeignKey(\"listings.id\"))\n    name: Mapped[str]\n    listing: Mapped[Listing] = relationship()\n\nBase.metadata.create_all(engine)\nwith Session(engine) as s:\n    s.add_all([Lead(listing_id=i, name=n) for i, n in [(1, \"Sara\"), (2, \"Ali\"), (5, \"Mona\"), (1, \"Huda\")]])\n    s.commit()\n"
+   },
+   "checks": "def run(slug):\n    b = len(queries())\n    with Session(engine) as s: r = inbox(s, slug)\n    return r, len(queries()) - b\nT(\"طلبات المدار\", lambda: run(\"almadar\")[0] == [{\"lead\": \"Huda\", \"listing\": \"Flat 1\"}, {\"lead\": \"Ali\", \"listing\": \"Flat 2\"}, {\"lead\": \"Sara\", \"listing\": \"Flat 1\"}])\nT(\"طلبات سدرة\", lambda: [r[\"lead\"] for r in run(\"sedra\")[0]] == [\"Mona\"])\nT(\"مكتب من غير طلبات\", lambda: run(\"alshiraa\")[0] == [])\nT(\"استعلام واحد\", lambda: run(\"almadar\")[1] == 1)",
+   "checkLabels": {
+    "طلبات المدار": "Almadar's requests",
+    "طلبات سدرة": "Sedra's requests",
+    "مكتب من غير طلبات": "An office with no requests",
+    "استعلام واحد": "One query"
+   },
+   "solution": "from sqlalchemy import select\nfrom sqlalchemy.orm import Session\nfrom app.models import Lead, Listing, Office, engine\nfrom lab import queries\n\ndef inbox(session, office_slug):\n    query = (\n        select(Lead.name, Listing.title)\n        .join(Listing, Listing.id == Lead.listing_id)\n        .join(Office, Office.id == Listing.office_id)\n        .where(Office.slug == office_slug)\n        .order_by(Lead.id.desc())\n    )\n    return [{\"lead\": name, \"listing\": title} for name, title in session.execute(query)]\n\nbefore = len(queries())\nwith Session(engine) as session:\n    print(inbox(session, \"almadar\"))\nprint(\"queries:\", len(queries()) - before)",
+   "packages": [
+    "sqlalchemy"
+   ],
+   "usesLab": true,
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-10-test-2",
+   "kind": "sql",
+   "title": {
+    "ar": "migration آمنة",
+    "en": "A safe migration"
+   },
+   "task": {
+    "ar": "اكتب SQL الـ migration دي على جدول فيه بيانات:\n- عمود `price_fils` من نوع BIGINT، قيمته للصفوف الموجودة `price * 1000`\n- بعدها يبقى إجباري NOT NULL\n- وما يقبلش غير الموجب (CHECK)\n- عمود `price` القديم **يفضل** زي ما هو",
+    "en": "Write the SQL for this migration on a table that has data:\n- a column `price_fils` of type BIGINT, whose value for existing rows is `price * 1000`\n- afterwards it becomes NOT NULL\n- and it only accepts positive values (CHECK)\n- the old column `price` **stays** as it is"
+   },
+   "starter": "ALTER TABLE listings ADD COLUMN price_fils BIGINT;",
+   "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\n",
+   "checks": "T(\"القيم اتنقلت\", lambda: q(\"SELECT price_fils FROM listings WHERE id = 1\") == [(350000,)])\nT(\"مفيش صف فاضي\", lambda: q(\"SELECT count(*) FROM listings WHERE price_fils IS NULL\") == [(0,)])\nT(\"العمود القديم موجود\", lambda: q(\"SELECT price FROM listings WHERE id = 1\") == [(350,)])\nT(\"إجباري\", lambda: err(\"INSERT INTO listings (office_id, title, area, price) VALUES (1, 'A', 'B', 5)\") == \"23502\", \"ALTER COLUMN price_fils SET NOT NULL\")\nT(\"السالب مرفوض\", lambda: err(\"INSERT INTO listings (office_id, title, area, price, price_fils) VALUES (1, 'A', 'B', 5, -1)\") == \"23514\")\nT(\"السليم مقبول\", lambda: err(\"INSERT INTO listings (office_id, title, area, price, price_fils) VALUES (1, 'A', 'B', 5, 5000)\") is None)",
+   "checkLabels": {
+    "القيم اتنقلت": "The values were copied",
+    "مفيش صف فاضي": "No empty rows",
+    "العمود القديم موجود": "The old column is still there",
+    "إجباري": "Required",
+    "السالب مرفوض": "Negative values are refused",
+    "السليم مقبول": "Valid values are accepted"
+   },
+   "solution": "ALTER TABLE listings ADD COLUMN price_fils BIGINT;\nUPDATE listings SET price_fils = price * 1000;\nALTER TABLE listings ALTER COLUMN price_fils SET NOT NULL;\nALTER TABLE listings ADD CONSTRAINT price_fils_positive CHECK (price_fils > 0);",
+   "needsPostgres": true
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "aqar-api على فرع Neon",
+   "en": "aqar-api on a Neon branch"
+  },
+  "why": {
+   "ar": "الـ API بتاعك يقرا بيانات AqarFinder الحقيقية، بس من نسخة التعلم.",
+   "en": "Your API reads AqarFinder's real data, but from the learning copy."
+  },
+  "steps": [
+   {
+    "ar": "اكتب موديلات للجداول الموجودة فعلًا عندك (المكاتب والإعلانات والطلبات) بنفس أسماء الأعمدة.",
+    "en": "Write models for the tables you already have (offices, listings and requests) with the same column names."
+   },
+   {
+    "ar": "وصّل `create_engine` برابط فرع `learn` من `.env` ومعاه `pool_pre_ping=True`.",
+    "en": "Connect `create_engine` to the address of the `learn` branch from `.env`, with `pool_pre_ping=True`."
+   },
+   {
+    "ar": "شغّل `alembic init` واربط `env.py`، وعلّم الوضع الحالي بـ `alembic stamp head` بدل ما تعيد إنشاء الجداول.",
+    "en": "Run `alembic init`, connect `env.py`, and mark the current state with `alembic stamp head` instead of creating the tables again."
+   },
+   {
+    "ar": "اعمل أول migration حقيقية: قيد واحد من لستة الأسبوع اللي فات، بالتلات خطوات، على الفرع بس.",
+    "en": "Create your first real migration: one constraint from last week's list, in the three steps, on the branch only."
+   }
+  ],
+  "question": {
+   "ar": "كام استعلام بتعمله صفحة المكتب عندك دلوقتي؟",
+   "en": "How many queries does your office page make now?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "app/db.py",
+     "en": "app/db.py"
+    },
+    "code": "from collections.abc import Generator\nfrom typing import Annotated\n\nfrom fastapi import Depends\nfrom sqlalchemy import create_engine\nfrom sqlalchemy.orm import Session\n\nfrom app.settings import settings\n\n# SQLAlchemy 2.0: postgresql+psycopg://  (from 2.1 a plain URL uses psycopg 3)\nengine = create_engine(\n    settings.database_url.get_secret_value(),\n    pool_pre_ping=True,\n)\n\ndef get_session() -> Generator[Session]:\n    with Session(engine) as session:\n        yield session\n\nSessionDep = Annotated[Session, Depends(get_session)]\n",
+    "language": "py"
+   },
+   {
+    "title": {
+     "ar": "التثبيت وتعليم الوضع الحالي",
+     "en": "Installing and marking the current state"
+    },
+    "code": "uv add sqlalchemy alembic \"psycopg[binary,pool]\"\nuv run alembic init migrations\nuv run alembic stamp head",
+    "language": "sh"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "SQLAlchemy 2: ORM Quick Start",
+   "url": "https://docs.sqlalchemy.org/en/20/orm/quickstart.html"
+  },
+  {
+   "title": "Alembic",
+   "url": "https://alembic.sqlalchemy.org/en/latest/tutorial.html"
+  },
+  {
+   "title": "Neon + SQLAlchemy",
+   "url": "https://neon.com/docs/guides/sqlalchemy"
+  }
+ ]
+}

@@ -1,0 +1,793 @@
+{
+ "n": 6,
+ "title": {
+  "ar": "لغة السيرفرات",
+  "en": "The language of servers"
+ },
+ "topics": {
+  "ar": "HTTP وREST وJSON",
+  "en": "HTTP, REST and JSON"
+ },
+ "ships": {
+  "ar": "فريمورك صغير بإيدك",
+  "en": "A tiny framework built by hand"
+ },
+ "story": {
+  "ar": "إنت قضيت سنين بتبعت طلبات بـ URLSession وبتستنى الرد. الأسبوع ده هتقف على الناحية التانية من الشباك: الطلب داخل عليك إنت، وإنت اللي بترد. ولما تفهم الحوار ده، FastAPI هيبقى مجرد اختصارات.",
+  "en": "You spent years sending requests with URLSession and waiting for the response. This week you stand on the other side of the counter: the request comes in to you, and you are the one who answers. Once you understand this conversation, FastAPI is just shortcuts."
+ },
+ "lessons": [
+  {
+   "id": "py-06-1",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "تشريح الطلب",
+    "en": "Anatomy of a request"
+   },
+   "goal": {
+    "ar": "تقرا طلب HTTP خام زي ما السيرفر بيشوفه.",
+    "en": "Read a raw HTTP request the way the server sees it."
+   },
+   "explain": {
+    "ar": "HTTP نص. أول سطر فيه 3 حاجات: **الطريقة** والمسار والنسخة. بعده هيدرز (اسم ونقطتين وقيمة)، وبعدين سطر فاضي، وبعده الجسم.\n\nكل `URLRequest` عملته في حياتك بيتحول للشكل ده بالظبط قبل ما يخرج من الآيفون.\n\nالمسار ممكن يبقى فيه `?` وبعدها استعلام: `area=حولي&max_price=400`، والعربي بيتشفّر لرموز `%D8`.",
+    "en": "HTTP is text. The first line has 3 things: the **method**, the path and the version. Then come the headers (name, colon, value), then an empty line, then the body.\n\nEvery `URLRequest` you ever made turns into exactly this shape before it leaves the iPhone.\n\nThe path can have a `?` followed by a query: `area=حولي&max_price=400`, and Arabic is encoded into codes like `%D8`."
+   },
+   "compare": {
+    "swift": "var r = URLRequest(url: url)\nr.httpMethod = \"POST\"\nr.setValue(\"application/json\",\n  forHTTPHeaderField: \"Content-Type\")",
+    "python": "POST /listings HTTP/1.1\nHost: api.example.com\nContent-Type: application/json\n\n{\"title\": \"Flat\"}"
+   },
+   "demo": {
+    "code": "from urllib.parse import urlsplit, parse_qs, quote\n\nraw = (\n    \"GET /listings?area=\" + quote(\"حولي\") + \"&max_price=400 HTTP/1.1\\r\\n\"\n    \"Host: api.example.com\\r\\n\"\n    \"Authorization: Bearer abc123\\r\\n\"\n    \"\\r\\n\"\n)\nprint(raw)\n\nfirst_line = raw.split(\"\\r\\n\")[0]\nmethod, target, version = first_line.split(\" \")\nurl = urlsplit(target)\nprint(method, \"|\", url.path, \"|\", parse_qs(url.query))",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `parse_request(raw)` ترجع قاموس: `method` و`path` (من غير الاستعلام) و`headers` (الأسماء lowercase) و`body`.",
+     "en": "Write `parse_request(raw)` that returns a dictionary with `method`, `path` (without the query), `headers` (names in lowercase) and `body`."
+    },
+    "starter": "raw = (\n    \"POST /leads?src=app HTTP/1.1\\r\\n\"\n    \"Host: api.example.com\\r\\n\"\n    \"Content-Type: application/json\\r\\n\"\n    \"\\r\\n\"\n    '{\"name\": \"Sara\"}'\n)\n\ndef parse_request(raw: str) -> dict:\n    head, _, body = raw.partition(\"\\r\\n\\r\\n\")\n    return {\"body\": body}\n\nprint(parse_request(raw))",
+    "checks": "r = parse_request(raw)\nT(\"الطريقة\", lambda: r[\"method\"] == \"POST\")\nT(\"المسار من غير الاستعلام\", lambda: r[\"path\"] == \"/leads\")\nT(\"الهيدرز بحروف صغيرة\", lambda: r[\"headers\"] == {\"host\": \"api.example.com\", \"content-type\": \"application/json\"})\nT(\"الجسم\", lambda: r[\"body\"] == '{\"name\": \"Sara\"}')\nT(\"قيمة هيدر فيها نقطتين\", lambda: parse_request(\"GET / HTTP/1.1\\r\\nHost: localhost:8000\\r\\n\\r\\n\")[\"headers\"][\"host\"] == \"localhost:8000\", \"استخدم partition(\\\": \\\") مش split(\\\":\\\")\")",
+    "checkLabels": {
+     "الطريقة": "The method",
+     "المسار من غير الاستعلام": "The path without the query",
+     "الهيدرز بحروف صغيرة": "Headers in lowercase",
+     "الجسم": "The body",
+     "قيمة هيدر فيها نقطتين": "A header value with a colon in it",
+     "استخدم partition(\": \") مش split(\":\")": "Use partition(\": \"), not split(\":\")"
+    },
+    "solution": "raw = (\n    \"POST /leads?src=app HTTP/1.1\\r\\n\"\n    \"Host: api.example.com\\r\\n\"\n    \"Content-Type: application/json\\r\\n\"\n    \"\\r\\n\"\n    '{\"name\": \"Sara\"}'\n)\n\ndef parse_request(raw: str) -> dict:\n    head, _, body = raw.partition(\"\\r\\n\\r\\n\")\n    first, *lines = head.split(\"\\r\\n\")\n    method, target, _version = first.split(\" \")\n    headers = {}\n    for line in lines:\n        name, _, value = line.partition(\": \")\n        headers[name.lower()] = value\n    return {\n        \"method\": method,\n        \"path\": target.split(\"?\")[0],\n        \"headers\": headers,\n        \"body\": body,\n    }\n\nprint(parse_request(raw))",
+    "hints": [
+     {
+      "ar": "افصل أول سطر عن الباقي: `first, *lines = head.split(\"\\r\\n\")`",
+      "en": "Separate the first line from the rest: `first, *lines = head.split(\"\\r\\n\")`"
+     },
+     {
+      "ar": "لكل هيدر: `name, _, value = line.partition(\": \")`",
+      "en": "For each header: `name, _, value = line.partition(\": \")`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "ظرف جواب: على وشه العنوان ونوع الخدمة (الطريقة والمسار)، وعليه أختام (الهيدرز)، وجواه الورقة (الجسم). السيرفر بيقرا الظرف الأول ويقرر يفتحه ولا لأ.",
+     "en": "An envelope: the address and type of service are on the front (method and path), it carries stamps (headers), and the sheet is inside (body). The server reads the envelope first and decides whether to open it."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "إيه اللي بيفصل الهيدرز عن الجسم؟",
+     "en": "What separates the headers from the body?"
+    },
+    "options": [
+     {
+      "ar": "فاصلة",
+      "en": "A comma"
+     },
+     {
+      "ar": "سطر فاضي",
+      "en": "An empty line"
+     },
+     {
+      "ar": "علامة ---",
+      "en": "A --- mark"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "عشان كده بنقسم على \\r\\n\\r\\n.",
+     "en": "That is why we split on \\r\\n\\r\\n."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "شكل الطلب الخام وأجزاؤه.",
+     "en": "The shape of a raw request and its parts."
+    },
+    "inYourProject": {
+     "ar": "لما طلب من تطبيقك يفشل، هتعرف تبص على الظرف قبل ما تلوم الكود.",
+     "en": "When a request from your app fails, you will know to look at the envelope before blaming the code."
+    },
+    "next": {
+     "ar": "الرد وأرقامه: 200 و404 وأخواتهم.",
+     "en": "The response and its numbers: 200, 404 and friends."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-06-2",
+   "kind": "quiz",
+   "minutes": 8,
+   "title": {
+    "ar": "الطرق وأكواد الرد",
+    "en": "Methods and status codes"
+   },
+   "goal": {
+    "ar": "تختار الكود الصح لكل موقف.",
+    "en": "Pick the right code for every situation."
+   },
+   "explain": {
+    "ar": "الطرق: **GET** يقرا، **POST** ينشئ، **PATCH** يعدّل جزء، **PUT** يستبدل الكل، **DELETE** يمسح. الـ GET **ممنوع** يغيّر حاجة.\n\nالأكواد عائلات: 2xx تمام، 4xx **إنت** غلطان (العميل)، 5xx **أنا** غلطان (السيرفر). الفرق ده مهم للموبايل: 5xx جرّب تاني، 4xx متجرّبش نفس الطلب.\n\n**Idempotent** يعني لو اتكرر النتيجة واحدة. DELETE كده، وPOST لأ: زرار اتداس مرتين = طلبين.",
+    "en": "Methods: **GET** reads, **POST** creates, **PATCH** changes a part, **PUT** replaces everything, **DELETE** removes. A GET **must never** change anything.\n\nCodes come in families: 2xx is fine, 4xx means **you** are wrong (the client), 5xx means **I** am wrong (the server). This matters on mobile: on 5xx try again, on 4xx do not repeat the same request.\n\n**Idempotent** means repeating it gives the same result. DELETE is, POST is not: a button pressed twice is two requests."
+   },
+   "demo": {
+    "code": "CODES = {\n    200: \"OK\",\n    201: \"Created (after POST)\",\n    204: \"OK, no content (after DELETE)\",\n    400: \"Bad request\",\n    401: \"Who are you? Log in\",\n    403: \"I know you, but you are not allowed\",\n    404: \"Not found\",\n    409: \"Conflict, like a phone already registered\",\n    422: \"The data has the wrong shape\",\n    429: \"Too many requests, wait\",\n    500: \"I crashed\",\n}\nfor code, meaning in CODES.items():\n    print(code, meaning)",
+    "language": "python",
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "خمس مواقف حقيقية من AqarFinder. اختار الرد الصح.",
+     "en": "Five real situations from AqarFinder. Pick the right response."
+    },
+    "questions": [
+     {
+      "question": {
+       "ar": "مكتب بعت إعلان وسعره \"حسب الاتفاق\" والمطلوب رقم",
+       "en": "An office sent a listing with the price \"by agreement\" where a number is required"
+      },
+      "options": [
+       {
+        "ar": "400",
+        "en": "400"
+       },
+       {
+        "ar": "422",
+        "en": "422"
+       },
+       {
+        "ar": "500",
+        "en": "500"
+       }
+      ],
+      "answer": 1,
+      "why": {
+       "ar": "422: الطلب مفهوم بس قيمة فيه مش مقبولة.",
+       "en": "422: the request is understood but one value in it is not acceptable."
+      }
+     },
+     {
+      "question": {
+       "ar": "مستخدم مش مسجّل دخول طلب صفحة الأدمن",
+       "en": "A user who is not signed in asked for the admin page"
+      },
+      "options": [
+       {
+        "ar": "401",
+        "en": "401"
+       },
+       {
+        "ar": "403",
+        "en": "403"
+       },
+       {
+        "ar": "404",
+        "en": "404"
+       }
+      ],
+      "answer": 0,
+      "why": {
+       "ar": "401 يعني عرّفني بنفسك الأول.",
+       "en": "401 means: tell me who you are first."
+      }
+     },
+     {
+      "question": {
+       "ar": "مكتب المدار بيحاول يمسح إعلان مكتب سدرة وهو مسجّل دخول",
+       "en": "The Almadar office is signed in and tries to delete a listing of the Sedra office"
+      },
+      "options": [
+       {
+        "ar": "401",
+        "en": "401"
+       },
+       {
+        "ar": "403",
+        "en": "403"
+       },
+       {
+        "ar": "422",
+        "en": "422"
+       }
+      ],
+      "answer": 1,
+      "why": {
+       "ar": "معروف مين، بس مش من حقه. وفي الأسبوع 13 هنشوف إمتى نرد 404.",
+       "en": "We know who it is, but it is not theirs. In week 13 we will see when to answer 404 instead."
+      }
+     },
+     {
+      "question": {
+       "ar": "عميل سجّل بتليفون موجود قبل كده",
+       "en": "A customer registered with a phone number that already exists"
+      },
+      "options": [
+       {
+        "ar": "201",
+        "en": "201"
+       },
+       {
+        "ar": "404",
+        "en": "404"
+       },
+       {
+        "ar": "409",
+        "en": "409"
+       }
+      ],
+      "answer": 2,
+      "why": {
+       "ar": "409 تعارض مع حالة موجودة.",
+       "en": "409: a conflict with something that is already there."
+      }
+     },
+     {
+      "question": {
+       "ar": "تطبيق الآيفون استلم 503. يعمل إيه؟",
+       "en": "The iPhone app received 503. What should it do?"
+      },
+      "options": [
+       {
+        "ar": "يعرض \"بياناتك غلط\"",
+        "en": "Show \"your details are wrong\""
+       },
+       {
+        "ar": "يستنى ويجرّب تاني",
+        "en": "Wait and try again"
+       },
+       {
+        "ar": "يسجّل خروج",
+        "en": "Sign out"
+       }
+      ],
+      "answer": 1,
+      "why": {
+       "ar": "5xx مشكلة سيرفر ممكن تروح لوحدها.",
+       "en": "5xx is a server problem that may go away by itself."
+      }
+     }
+    ],
+    "hints": [
+     {
+      "ar": "اسأل نفسك الأول: الغلط عند العميل (4xx) ولا عندي (5xx)؟",
+      "en": "Ask yourself first: is the mistake with the client (4xx) or with me (5xx)?"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "موظف شباك: \"مين حضرتك؟\" دي 401. \"أهلًا أستاذ محمد، بس ده مش قسمك\" دي 403. \"الورقة ناقصة توقيع\" دي 422. \"السيستم واقع\" دي 500. لو فاكر الموظف هتفتكر الأرقام.",
+     "en": "A clerk at a counter: \"Who are you?\" is 401. \"Welcome Mr Mohammed, but this is not your section\" is 403. \"The form is missing a signature\" is 422. \"The system is down\" is 500. Remember the clerk and you will remember the numbers."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "POST اتبعت مرتين بسبب نت ضعيف. إيه الخطر؟",
+     "en": "A POST was sent twice because of a weak connection. What is the risk?"
+    },
+    "options": [
+     {
+      "ar": "مفيش",
+      "en": "There is none"
+     },
+     {
+      "ar": "طلب مكرر، لأن POST مش idempotent",
+      "en": "A duplicate request, because POST is not idempotent"
+     },
+     {
+      "ar": "السيرفر يقع",
+      "en": "The server crashes"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الحل مفتاح idempotency أو قيد UNIQUE.",
+     "en": "The answer is an idempotency key or a UNIQUE constraint."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "الطرق وعائلات الأكواد وidempotency.",
+     "en": "Methods, code families and idempotency."
+    },
+    "inYourProject": {
+     "ar": "تطبيق الموبايل يعرض رسالة مختلفة لكل عائلة أكواد.",
+     "en": "The mobile app shows a different message for each family of codes."
+    },
+    "next": {
+     "ar": "نصمم المسارات نفسها.",
+     "en": "Next we design the routes themselves."
+    }
+   }
+  },
+  {
+   "id": "py-06-3",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "تصميم REST",
+    "en": "REST design"
+   },
+   "goal": {
+    "ar": "تصمم مسارات متوقعة أي مبرمج يفهمها من غير شرح.",
+    "en": "Design routes any programmer understands without an explanation."
+   },
+   "explain": {
+    "ar": "الفكرة: المسار **اسم** (جمع)، والطريقة هي **الفعل**. `GET /listings` مش `/getListings`.\n\n- المجموعة: `/listings`، والعنصر: `/listings/7`\n- التبعية: `/offices/almadar/listings`\n- الفلترة في الاستعلام: `/listings?area=hawally&sort=-price`\n- الأكشن اللي مالوش شكل CRUD: `POST /listings/7/publish`\n\nعشّش مستوى واحد بس. `/offices/1/listings/7/images/3` صداع.",
+    "en": "The idea: the path is a **noun** (plural) and the method is the **verb**. `GET /listings`, not `/getListings`.\n\n- The collection: `/listings`, and one item: `/listings/7`\n- Belonging: `/offices/almadar/listings`\n- Filters go in the query: `/listings?area=hawally&sort=-price`\n- An action that does not fit CRUD: `POST /listings/7/publish`\n\nNest one level only. `/offices/1/listings/7/images/3` is a headache."
+   },
+   "demo": {
+    "code": "good = [\n    (\"GET\", \"/listings\", \"all listings\"),\n    (\"POST\", \"/listings\", \"new listing\"),\n    (\"GET\", \"/listings/{id}\", \"one listing\"),\n    (\"PATCH\", \"/listings/{id}\", \"edit a part\"),\n    (\"DELETE\", \"/listings/{id}\", \"delete\"),\n    (\"GET\", \"/offices/{slug}/listings\", \"listings of one office\"),\n]\nfor method, path, what in good:\n    print(f\"{method:7}{path:28}{what}\")",
+    "language": "python",
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "املى `ROUTES`: كل عملية قيمتها `(method, path)`. استخدم `{id}` للعنصر و`{slug}` للمكتب.",
+     "en": "Fill in `ROUTES`: the value of each operation is `(method, path)`. Use `{id}` for an item and `{slug}` for an office."
+    },
+    "starter": "ROUTES = {\n    \"list offices\": (\"GET\", \"/offices\"),\n    \"one office\": (\"\", \"\"),\n    \"add lead\": (\"\", \"\"),\n    \"change lead status\": (\"\", \"\"),\n    \"delete listing\": (\"\", \"\"),\n    \"publish listing\": (\"\", \"\"),\n    \"listing images\": (\"\", \"\"),\n}\n\nfor name, (method, path) in ROUTES.items():\n    print(f\"{method:7}{path:30}{name}\")",
+    "checks": "T(\"مكتب واحد\", lambda: ROUTES[\"one office\"] == (\"GET\", \"/offices/{slug}\"))\nT(\"طلب عميل جديد\", lambda: ROUTES[\"add lead\"] == (\"POST\", \"/leads\"))\nT(\"تعديل حالة طلب\", lambda: ROUTES[\"change lead status\"] == (\"PATCH\", \"/leads/{id}\"), \"تعديل جزء = PATCH على العنصر\")\nT(\"مسح إعلان\", lambda: ROUTES[\"delete listing\"] == (\"DELETE\", \"/listings/{id}\"))\nT(\"نشر إعلان\", lambda: ROUTES[\"publish listing\"] == (\"POST\", \"/listings/{id}/publish\"), \"أكشن: POST على /listings/{id}/publish\")\nT(\"صور إعلان\", lambda: ROUTES[\"listing images\"] == (\"GET\", \"/listings/{id}/images\"))\nT(\"مفيش أفعال زي get أو create في المسارات\", lambda: not any(v in p.lower() for _, p in ROUTES.values() for v in (\"get\", \"create\", \"delete\", \"update\")))",
+    "checkLabels": {
+     "مكتب واحد": "One office",
+     "طلب عميل جديد": "A new customer request",
+     "تعديل حالة طلب": "Changing a request's status",
+     "تعديل جزء = PATCH على العنصر": "Changing a part = PATCH on the item",
+     "مسح إعلان": "Deleting a listing",
+     "نشر إعلان": "Publishing a listing",
+     "أكشن: POST على /listings/{id}/publish": "An action: POST to /listings/{id}/publish",
+     "صور إعلان": "A listing's images",
+     "مفيش أفعال زي get أو create في المسارات": "No verbs like get or create in the paths"
+    },
+    "solution": "ROUTES = {\n    \"list offices\": (\"GET\", \"/offices\"),\n    \"one office\": (\"GET\", \"/offices/{slug}\"),\n    \"add lead\": (\"POST\", \"/leads\"),\n    \"change lead status\": (\"PATCH\", \"/leads/{id}\"),\n    \"delete listing\": (\"DELETE\", \"/listings/{id}\"),\n    \"publish listing\": (\"POST\", \"/listings/{id}/publish\"),\n    \"listing images\": (\"GET\", \"/listings/{id}/images\"),\n}\n\nfor name, (method, path) in ROUTES.items():\n    print(f\"{method:7}{path:30}{name}\")",
+    "hints": [
+     {
+      "ar": "الاسم جمع، والعنصر بعده `/{id}`، والفعل هو الطريقة.",
+      "en": "The noun is plural, the item comes after it as `/{id}`, and the verb is the method."
+     },
+     {
+      "ar": "النشر مش تعديل عادي: `POST /listings/{id}/publish`",
+      "en": "Publishing is not a normal edit: `POST /listings/{id}/publish`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "عناوين شوارع: `/listings` الشارع و`/7` رقم العمارة. الطريقة هي سبب زيارتك: بتتفرج، بتبني، ولا بتهد؟ العنوان ما بيتغيرش عشان السبب اتغير.",
+     "en": "Street addresses: `/listings` is the street and `/7` is the building number. The method is why you came: to look, to build or to demolish? The address does not change because the reason did."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "أنهي أحسن؟",
+     "en": "Which is better?"
+    },
+    "options": [
+     {
+      "ar": "GET /getAds?type=all",
+      "en": "GET /getAds?type=all"
+     },
+     {
+      "ar": "GET /listings",
+      "en": "GET /listings"
+     },
+     {
+      "ar": "POST /listings/list",
+      "en": "POST /listings/list"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "اسم جمع، والفعل في الطريقة.",
+     "en": "A plural noun, with the verb in the method."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "مسارات متوقعة: أسماء جمع وطرق للأفعال.",
+     "en": "Predictable routes: plural nouns, and methods for the verbs."
+    },
+    "inYourProject": {
+     "ar": "جدول مسارات AqarFinder كله ممكن يتكتب في ورقة قبل سطر كود.",
+     "en": "AqarFinder's whole table of routes fits on one sheet of paper before a line of code."
+    },
+    "next": {
+     "ar": "الفلوس والتواريخ في JSON.",
+     "en": "Money and dates in JSON."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-06-4",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "JSON للفلوس والتواريخ",
+    "en": "JSON for money and dates"
+   },
+   "goal": {
+    "ar": "تبعت سعر ووقت من غير ما يتخرّبوا في السكة.",
+    "en": "Send a price and a time without damaging them on the way."
+   },
+   "explain": {
+    "ar": "JSON مش عارف تواريخ ولا `Decimal`. وده بيوقّع ناس كتير:\n\n- **الفلوس**: الـ float بيغلط (`0.1 + 0.2`). الدينار 1000 فلس، فاستخدم `Decimal` وابعتها نص، أو خزّن بالفلس كرقم صحيح.\n- **الوقت**: خزّن وابعت **UTC** بصيغة ISO 8601، والموبايل يحوّل لتوقيت الكويت.\n- **الأسماء**: السيرفر `snake_case`، وسويفت بتحوّلها بسطر واحد.",
+    "en": "JSON knows neither dates nor `Decimal`, and that trips up many people:\n\n- **Money**: floats make mistakes (`0.1 + 0.2`). A dinar is 1000 fils, so use `Decimal` and send it as text, or store it in fils as a whole number.\n- **Time**: store and send **UTC** in ISO 8601, and let the phone convert to Kuwait time.\n- **Names**: the server uses `snake_case`, and Swift converts it with one line."
+   },
+   "compare": {
+    "swift": "decoder.dateDecodingStrategy = .iso8601\ndecoder.keyDecodingStrategy =\n  .convertFromSnakeCase",
+    "python": "{\"price\": \"350.500\",\n \"created_at\": \"2040-01-05T09:00:00Z\"}"
+   },
+   "demo": {
+    "code": "import json\nfrom datetime import datetime, UTC\nfrom decimal import Decimal\n\nprint(0.1 + 0.2, Decimal(\"0.1\") + Decimal(\"0.2\"))\n\nnow = datetime(2040, 1, 5, 9, 0, tzinfo=UTC)\nprint(now.isoformat())\n\ndef encode(value):\n    if isinstance(value, Decimal):\n        return str(value)\n    if isinstance(value, datetime):\n        return value.isoformat().replace(\"+00:00\", \"Z\")\n    raise TypeError(type(value).__name__)\n\nad = {\"title\": \"Flat\", \"price\": Decimal(\"350.500\"), \"created_at\": now}\nprint(json.dumps(ad, default=encode, ensure_ascii=False))",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `to_kwd(fils)` تحوّل الفلس لنص بـ 3 منازل (`350500` تبقى `\"350.500\"`)، و`from_kwd(text)` العكس وترجع رقم صحيح. من غير أي float.",
+     "en": "Write `to_kwd(fils)` that turns fils into text with 3 decimals (`350500` becomes `\"350.500\"`), and `from_kwd(text)` that does the reverse and returns a whole number. No floats at all."
+    },
+    "starter": "from decimal import Decimal\n\ndef to_kwd(fils: int) -> str:\n    return \"\"\n\ndef from_kwd(text: str) -> int:\n    return 0\n\nprint(to_kwd(350500), from_kwd(\"350.5\"))",
+    "checks": "T(\"350500 فلس\", lambda: to_kwd(350500) == \"350.500\")\nT(\"مبلغ أقل من دينار\", lambda: to_kwd(75) == \"0.075\")\nT(\"من نص لفلس\", lambda: from_kwd(\"350.5\") == 350500)\nT(\"دقة كاملة\", lambda: from_kwd(\"0.29\") == 290 and from_kwd(\"1.005\") == 1005, \"استخدم Decimal مش float\")\nT(\"رايح جاي\", lambda: all(from_kwd(to_kwd(n)) == n for n in (1, 999, 1000, 123456)))\nT(\"النوع int\", lambda: type(from_kwd(\"2\")) is int)",
+    "checkLabels": {
+     "350500 فلس": "350500 fils",
+     "مبلغ أقل من دينار": "Less than one dinar",
+     "من نص لفلس": "From text to fils",
+     "دقة كاملة": "Full precision",
+     "استخدم Decimal مش float": "Use Decimal, not float",
+     "رايح جاي": "There and back",
+     "النوع int": "The type is int"
+    },
+    "solution": "from decimal import Decimal\n\ndef to_kwd(fils: int) -> str:\n    return f\"{fils // 1000}.{fils % 1000:03d}\"\n\ndef from_kwd(text: str) -> int:\n    return int(Decimal(text) * 1000)\n\nprint(to_kwd(350500), from_kwd(\"350.5\"))",
+    "hints": [
+     {
+      "ar": "`fils // 1000` الدنانير، و`fils % 1000` الباقي بصيغة `:03d`.",
+      "en": "`fils // 1000` gives the dinars, and `fils % 1000` the rest, formatted as `:03d`."
+     },
+     {
+      "ar": "العكس: `int(Decimal(text) * 1000)`",
+      "en": "The reverse: `int(Decimal(text) * 1000)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "الـ float مسطرة خشب متآكلة: كويسة للرسم، كارثة للجواهرجي. الفلوس عايزة ميزان بيعدّ حبة حبة: أرقام صحيحة أو Decimal.",
+     "en": "A float is a worn wooden ruler: fine for sketching, a disaster for a jeweller. Money needs a scale that counts grain by grain: whole numbers or Decimal."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "العميل في القاهرة والمكتب في الكويت. تخزّن وقت الطلب إزاي؟",
+     "en": "The customer is in Cairo and the office is in Kuwait. How do you store the request time?"
+    },
+    "options": [
+     {
+      "ar": "بتوقيت الكويت",
+      "en": "In Kuwait time"
+     },
+     {
+      "ar": "بتوقيت العميل",
+      "en": "In the customer's time"
+     },
+     {
+      "ar": "UTC",
+      "en": "UTC"
+     }
+    ],
+    "answer": 2,
+    "why": {
+     "ar": "وكل شاشة تحوّل لتوقيت اللي بيتفرج.",
+     "en": "And each screen converts it to the viewer's time."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "Decimal وISO 8601 وUTC وdefault في json.",
+     "en": "Decimal, ISO 8601, UTC and default in json."
+    },
+    "inYourProject": {
+     "ar": "أسعار AqarFinder numeric في Neon ونص في JSON.",
+     "en": "AqarFinder prices are numeric in Neon and text in JSON."
+    },
+    "next": {
+     "ar": "مشروع الأسبوع: فريمورك صغير.",
+     "en": "This week's project: a small framework."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-06-5",
+   "kind": "code",
+   "minutes": 17,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: فريمورك بإيدك",
+    "en": "Project: a framework by hand"
+   },
+   "goal": {
+    "ar": "راوتر بيسجّل مسارات ويرد 200 و404 و405.",
+    "en": "A router that records routes and answers 200, 404 and 405."
+   },
+   "explain": {
+    "ar": "هتبني قلب FastAPI في 30 سطر: ديكوريتور يسجّل الدالة، ومطابقة للمسار بتطلّع `{id}`، وموزّع يختار الدالة ويرجّع كود ورد.\n\nالفرق بين 404 و405: 404 المسار نفسه مش موجود، و405 المسار موجود بس بطريقة تانية.",
+    "en": "You will build the heart of FastAPI in 30 lines: a decorator that records the function, path matching that pulls out `{id}`, and a dispatcher that picks the function and returns a code and a response.\n\nThe difference between 404 and 405: with 404 the path itself does not exist, with 405 the path exists but for another method."
+   },
+   "demo": {
+    "code": "import re\n\ndef compile_path(path):\n    pattern = re.sub(r\"\\{(\\w+)\\}\", r\"(?P<\\1>[^/]+)\", path)\n    return re.compile(pattern)\n\nrx = compile_path(\"/listings/{id}\")\nprint(rx.pattern)\nprint(rx.fullmatch(\"/listings/7\").groupdict())\nprint(rx.fullmatch(\"/offices/7\"))",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل `App`:\n- `app.get(path)` و`app.post(path)` ديكوريتورز بتسجّل الدالة\n- `app.handle(method, path, body=None)` ترجع `(code, result)`\n- مفيش مسار: `(404, {\"detail\": \"Not Found\"})`، وموجود بطريقة تانية: `(405, {\"detail\": \"Method Not Allowed\"})`\n- نجاح GET يرجع 200 وPOST يرجع 201، والـ POST بيبعت `body` للدالة",
+     "en": "Complete `App`:\n- `app.get(path)` and `app.post(path)` are decorators that record the function\n- `app.handle(method, path, body=None)` returns `(code, result)`\n- no such path: `(404, {\"detail\": \"Not Found\"})`, and a path that exists for another method: `(405, {\"detail\": \"Method Not Allowed\"})`\n- a successful GET returns 200 and a POST returns 201, and POST passes `body` to the function"
+    },
+    "starter": "import re\n\nclass App:\n    def __init__(self):\n        self.routes = []   # (method, regex, func)\n\n    def _route(self, method, path):\n        def register(func):\n            # register here\n            return func\n        return register\n\n    def get(self, path):\n        return self._route(\"GET\", path)\n\n    def handle(self, method, path, body=None):\n        return 404, {\"detail\": \"Not Found\"}\n\napp = App()\n\n@app.get(\"/listings\")\ndef list_ads():\n    return [\"Flat\"]\n\nprint(app.handle(\"GET\", \"/listings\"))",
+    "checks": "a = App()\n@a.get(\"/x\")\ndef gx(): return \"g\"\n@a.post(\"/x\")\ndef px(body): return body\n@a.get(\"/x/{id}/y/{k}\")\ndef two(id, k): return [id, k]\nT(\"GET يرجع 200\", lambda: a.handle(\"GET\", \"/x\") == (200, \"g\"))\nT(\"POST يرجع 201 ومعاه الجسم\", lambda: a.handle(\"POST\", \"/x\", {\"n\": 1}) == (201, {\"n\": 1}))\nT(\"متغيرات المسار\", lambda: a.handle(\"GET\", \"/x/7/y/b\") == (200, [\"7\", \"b\"]))\nT(\"مسار مش موجود 404\", lambda: a.handle(\"GET\", \"/zzz\") == (404, {\"detail\": \"Not Found\"}))\nT(\"طريقة غلط 405\", lambda: a.handle(\"DELETE\", \"/x\") == (405, {\"detail\": \"Method Not Allowed\"}))\nT(\"المطابقة كاملة\", lambda: a.handle(\"GET\", \"/x/1\")[0] == 404, \"استخدم fullmatch\")\nT(\"الديكوريتور بيرجّع الدالة\", lambda: gx() == \"g\")",
+    "checkLabels": {
+     "GET يرجع 200": "GET returns 200",
+     "POST يرجع 201 ومعاه الجسم": "POST returns 201 with the body",
+     "متغيرات المسار": "Path variables",
+     "مسار مش موجود 404": "A path that does not exist gives 404",
+     "طريقة غلط 405": "The wrong method gives 405",
+     "المطابقة كاملة": "The match is complete",
+     "استخدم fullmatch": "Use fullmatch",
+     "الديكوريتور بيرجّع الدالة": "The decorator returns the function"
+    },
+    "solution": "import re\n\nclass App:\n    def __init__(self):\n        self.routes = []\n\n    def _route(self, method, path):\n        pattern = re.compile(re.sub(r\"\\{(\\w+)\\}\", r\"(?P<\\1>[^/]+)\", path))\n        def register(func):\n            self.routes.append((method, pattern, func))\n            return func\n        return register\n\n    def get(self, path):\n        return self._route(\"GET\", path)\n\n    def post(self, path):\n        return self._route(\"POST\", path)\n\n    def handle(self, method, path, body=None):\n        found = False\n        for route_method, pattern, func in self.routes:\n            match = pattern.fullmatch(path)\n            if match is None:\n                continue\n            found = True\n            if route_method != method:\n                continue\n            params = match.groupdict()\n            if method == \"POST\":\n                return 201, func(body=body, **params)\n            return 200, func(**params)\n        if found:\n            return 405, {\"detail\": \"Method Not Allowed\"}\n        return 404, {\"detail\": \"Not Found\"}\n\napp = App()\n\n@app.get(\"/listings\")\ndef list_ads():\n    return [\"Flat\"]\n\nprint(app.handle(\"GET\", \"/listings\"))",
+    "hints": [
+     {
+      "ar": "سجّل بـ `self.routes.append((method, pattern, func))`، والـ regex من المثال.",
+      "en": "Record with `self.routes.append((method, pattern, func))`, using the regex from the example."
+     },
+     {
+      "ar": "في handle: متغير `found` يبقى True لو المسار طابق بأي طريقة، وعلى أساسه 405 ولا 404.",
+      "en": "In handle: a variable `found` becomes True if the path matched with any method. It decides between 405 and 404."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "سنترال تليفونات قديم: قدامك لوحة أسلاك (routes)، بيجيلك طلب، تدوّر على الفيشة اللي رقمها مطابق، وتوصّل المتصل بالشخص الصح. مالقتش الرقم؟ 404. الرقم موجود بس مبيستقبلش النوع ده؟ 405.",
+     "en": "An old telephone exchange: a board of cables in front of you (routes), a call comes in, you find the socket with the matching number and connect the caller to the right person. No such number? 404. The number exists but does not take this kind of call? 405."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "إيه اللي FastAPI بيعمله زيادة عن اللي بنيته؟",
+     "en": "What does FastAPI do beyond what you built?"
+    },
+    "options": [
+     {
+      "ar": "ولا حاجة",
+      "en": "Nothing"
+     },
+     {
+      "ar": "بيقرا الأنواع ويتحقق من البيانات ويولّد توثيق",
+      "en": "It reads the types, checks the data and generates documentation"
+     },
+     {
+      "ar": "بيكتب الكود بدالك",
+      "en": "It writes the code for you"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "وده موضوع الأسبوعين الجايين.",
+     "en": "That is the topic of the next two weeks."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "بنيت راوتر حقيقي وفهمت 404 و405.",
+     "en": "You built a real router and understood 404 and 405."
+    },
+    "inYourProject": {
+     "ar": "مش هتستغرب أي سطر في FastAPI بعد كده.",
+     "en": "No line in FastAPI will look strange to you after this."
+    },
+    "next": {
+     "ar": "اختبار الدور السادس، وبعده الهيكل.",
+     "en": "The sixth floor test, then the frame."
+    }
+   },
+   "verifiedOn": "cpython"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-06-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "رد مظبوط",
+    "en": "A proper response"
+   },
+   "task": {
+    "ar": "اكتب `build_response(status, data)` ترجع نص HTTP: أول سطر `HTTP/1.1 201 Created`، وهيدر `Content-Type: application/json`، و`Content-Length` بعدد **البايتات** (مش الحروف)، وسطر فاضي، والجسم JSON بالعربي مقروء. ولو `data` بـ None: من غير جسم والطول 0.",
+    "en": "Write `build_response(status, data)` that returns HTTP text: the first line `HTTP/1.1 201 Created`, a header `Content-Type: application/json`, `Content-Length` with the number of **bytes** (not letters), an empty line, and a JSON body with readable Arabic. If `data` is None: no body and a length of 0."
+   },
+   "starter": "import json\n\nREASONS = {200: \"OK\", 201: \"Created\", 204: \"No Content\", 404: \"Not Found\"}\n\ndef build_response(status, data):\n    pass\n\nprint(build_response(201, {\"title\": \"شقة\"}))",
+   "checks": "r = build_response(201, {\"title\": \"شقة\"})\nhead, _, body = r.partition(\"\\r\\n\\r\\n\")\nT(\"أول سطر\", lambda: head.split(\"\\r\\n\")[0] == \"HTTP/1.1 201 Created\")\nT(\"نوع المحتوى\", lambda: \"Content-Type: application/json\" in head)\nT(\"الجسم عربي مقروء\", lambda: json.loads(body) == {\"title\": \"شقة\"} and \"شقة\" in body)\nT(\"الطول بالبايت\", lambda: f\"Content-Length: {len(body.encode())}\" in head)\nT(\"من غير جسم\", lambda: build_response(204, None).endswith(\"\\r\\n\\r\\n\") and \"Content-Length: 0\" in build_response(204, None))",
+   "checkLabels": {
+    "شقة": "شقة",
+    "أول سطر": "The first line",
+    "نوع المحتوى": "The content type",
+    "الجسم عربي مقروء": "The body has readable Arabic",
+    "الطول بالبايت": "The length in bytes",
+    "من غير جسم": "No body"
+   },
+   "solution": "import json\n\nREASONS = {200: \"OK\", 201: \"Created\", 204: \"No Content\", 404: \"Not Found\"}\n\ndef build_response(status, data):\n    body = \"\" if data is None else json.dumps(data, ensure_ascii=False)\n    lines = [\n        f\"HTTP/1.1 {status} {REASONS[status]}\",\n        \"Content-Type: application/json\",\n        f\"Content-Length: {len(body.encode())}\",\n    ]\n    return \"\\r\\n\".join(lines) + \"\\r\\n\\r\\n\" + body\n\nprint(build_response(201, {\"title\": \"شقة\"}))",
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-06-test-2",
+   "kind": "quiz",
+   "title": {
+    "ar": "مواقف",
+    "en": "Situations"
+   },
+   "task": {
+    "ar": "أربع أسئلة لازم تجاوبهم كلهم صح.",
+    "en": "Four questions, and all of them must be right."
+   },
+   "questions": [
+    {
+     "question": {
+      "ar": "مسح إعلان نجح ومفيش حاجة ترجّعها",
+      "en": "A listing was deleted and there is nothing to return"
+     },
+     "options": [
+      {
+       "ar": "200",
+       "en": "200"
+      },
+      {
+       "ar": "204",
+       "en": "204"
+      },
+      {
+       "ar": "404",
+       "en": "404"
+      }
+     ],
+     "answer": 1
+    },
+    {
+     "question": {
+      "ar": "مسار إضافة مفضلة لإعلان 7 للمستخدم الحالي",
+      "en": "The path for adding listing 7 to the current user's favourites"
+     },
+     "options": [
+      {
+       "ar": "POST /addFavorite/7",
+       "en": "POST /addFavorite/7"
+      },
+      {
+       "ar": "POST /me/favorites",
+       "en": "POST /me/favorites"
+      },
+      {
+       "ar": "GET /favorites/add?id=7",
+       "en": "GET /favorites/add?id=7"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "المفضلة مورد تابع للمستخدم، والـ GET ممنوع يغيّر.",
+      "en": "A favourite belongs to the user, and a GET must never change anything."
+     }
+    },
+    {
+     "question": {
+      "ar": "أنهي طريقة آمن تعيدها أوتوماتيك لو النت قطع؟",
+      "en": "Which method is safe to repeat automatically if the connection drops?"
+     },
+     "options": [
+      {
+       "ar": "POST",
+       "en": "POST"
+      },
+      {
+       "ar": "DELETE",
+       "en": "DELETE"
+      },
+      {
+       "ar": "ولا واحدة",
+       "en": "None of them"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "DELETE idempotent: مسح الممسوح ما بيغيّرش حاجة.",
+      "en": "DELETE is idempotent: deleting something already deleted changes nothing."
+     }
+    },
+    {
+     "question": {
+      "ar": "`{\"price\": 0.1}` كـ float وعملية جمع كتير. المشكلة؟",
+      "en": "`{\"price\": 0.1}` as a float, added many times. What is the problem?"
+     },
+     "options": [
+      {
+       "ar": "مفيش",
+       "en": "There is none"
+      },
+      {
+       "ar": "أخطاء تقريب صغيرة بتتراكم",
+       "en": "Small rounding errors pile up"
+      },
+      {
+       "ar": "JSON بيرفض الكسور",
+       "en": "JSON refuses decimals"
+      }
+     ],
+     "answer": 1
+    }
+   ]
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "اسمع حوار AqarFinder",
+   "en": "Listen in on AqarFinder"
+  },
+  "why": {
+   "ar": "قبل ما تبني API، اتفرج على اللي شغال عندك دلوقتي.",
+   "en": "Before you build an API, look at the one you already have running."
+  },
+  "steps": [
+   {
+    "ar": "افتح AqarFinder على الماك، ومن أدوات المطور افتح تبويب Network.",
+    "en": "Open AqarFinder on the Mac, and in the developer tools open the Network tab."
+   },
+   {
+    "ar": "سجّل 5 طلبات: الطريقة والمسار والكود والحجم والوقت.",
+    "en": "Write down 5 requests: method, path, code, size and time."
+   },
+   {
+    "ar": "دوّر على طلب شكله مش REST، واكتب شكله الأحسن.",
+    "en": "Find a request that does not look like REST and write a better shape for it."
+   },
+   {
+    "ar": "اكتب جدول المسارات الكامل لـ aqar-api (12 مسار تقريبًا) في ملف `docs/api.md` وارفعه.",
+    "en": "Write the full table of routes for aqar-api (about 12 routes) in a file `docs/api.md` and push it."
+   }
+  ],
+  "question": {
+   "ar": "إيه أبطأ طلب لقيته، وليه في رأيك؟",
+   "en": "What was the slowest request you found, and why do you think so?"
+  },
+  "snippets": []
+ },
+ "references": [
+  {
+   "title": "MDN: HTTP",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview"
+  }
+ ]
+}

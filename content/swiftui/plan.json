@@ -1,0 +1,2576 @@
+{
+ "schema": 1,
+ "id": "swiftui",
+ "language": "swift",
+ "status": "plan",
+ "title": {
+  "ar": "برج SwiftUI",
+  "en": "SwiftUI Tower"
+ },
+ "subtitle": {
+  "ar": "من أول شاشة لتطبيق بيكلّم سيرفرك",
+  "en": "From a first view to an app that talks to your own server"
+ },
+ "about": {
+  "what": "The plan of the tower: 20 floors, 100 lessons, 40 test tasks, 20 missions. The lessons themselves are not written yet, except floor 3 lesson 2 in floor-03-lesson-2.json, which sets the quality bar. Write finished floors as floor-01.json, floor-02.json and so on, in the same shape as the Python floors, with compare.uikit and compare.swiftui in place of compare.swift and compare.python.",
+  "learner": "Strong in Swift, UIKit and shipping iOS apps. New to SwiftUI. Never explain Swift itself; always start from the UIKit way he knows.",
+  "project": "Every floor adds a part to one app: Dar, the iPhone app of the real estate platform he builds on the server side in the Python tower.",
+  "known": "What he does today in UIKit. The left side of the comparison starts here.",
+  "trap": "The mistake that the starter code contains. It must compile, look reasonable and fail the checks for this reason only.",
+  "checks": "What the checks have to prove, in terms of behaviour.",
+  "apis": "Names to teach. Confirm each one, and its iOS version, in Apple's documentation before writing the lesson.",
+  "run": {
+   "canvas": "Runs in the simulator canvas; checks use Probe.",
+   "logic": "No screen: compiled and tested as a fast macOS binary.",
+   "tests": "He writes the tests; the checks run them against good code and against planted bugs.",
+   "order": "Put steps in the right order, then three questions."
+  }
+ },
+ "levels": [
+  {
+   "from": 0,
+   "title": {
+    "ar": "زائر الموقع",
+    "en": "Site visitor"
+   }
+  },
+  {
+   "from": 150,
+   "title": {
+    "ar": "متدرب",
+    "en": "Trainee"
+   }
+  },
+  {
+   "from": 600,
+   "title": {
+    "ar": "بنّاء شاشات",
+    "en": "Screen builder"
+   }
+  },
+  {
+   "from": 1400,
+   "title": {
+    "ar": "فني تخطيط",
+    "en": "Layout technician"
+   }
+  },
+  {
+   "from": 2400,
+   "title": {
+    "ar": "حارس الحالة",
+    "en": "Keeper of state"
+   }
+  },
+  {
+   "from": 3800,
+   "title": {
+    "ar": "مهندس شبكات",
+    "en": "Network engineer"
+   }
+  },
+  {
+   "from": 5400,
+   "title": {
+    "ar": "مهندس واجهات",
+    "en": "Interface engineer"
+   }
+  },
+  {
+   "from": 7200,
+   "title": {
+    "ar": "صنايعي",
+    "en": "Craftsman"
+   }
+  },
+  {
+   "from": 9000,
+   "title": {
+    "ar": "معماري",
+    "en": "Architect"
+   }
+  },
+  {
+   "from": 10600,
+   "title": {
+    "ar": "معلم البرج",
+    "en": "Master of the tower"
+   }
+  }
+ ],
+ "practiceServer": {
+  "what": "A small server, written as a Swift package, that plays the API of the Python tower until floor 20. It runs on 127.0.0.1 inside the Mac app, and inside Dar itself on the real iPhone. It has slow, failing and offline modes, counts requests for the checks, and is reset before every check.",
+  "rules": [
+   "JSON keys are snake_case.",
+   "Prices are whole Kuwaiti dinars.",
+   "Times are ISO 8601 in UTC with no fractions of a second.",
+   "Every error is {\"error\": {\"code\", \"message\", \"fields\"?}} with 401, 403, 404, 409, 422 invalid_input, 426 update_required, 429 or 5xx.",
+   "Signed-in routes take Authorization: Bearer. An access token lives 15 minutes on the lesson clock.",
+   "The app sends X-App-Version."
+  ],
+  "routes": {
+   "GET /v1/listings": "q, area, min_rooms, max_price, sort (new, price, -price), limit (1 to 50, default 20), cursor -> {items: [Listing], next: cursor or null, total: number or null}",
+   "GET /v1/listings/{id}": "Listing with description, facts, photos and office",
+   "GET /v1/map": "south, west, north, east, zoom -> [{lat, lng, count, from_price}]",
+   "GET /v1/offices/{slug}": "name, verified, colour, phone and active listings",
+   "POST /v1/leads": "listing_id, name, phone, with an Idempotency-Key header -> 201 {status: \"new\"}",
+   "POST /v1/auth/login, /v1/auth/refresh, /v1/auth/logout": "access and refresh tokens; a refresh token works once",
+   "GET /v1/home": "office dashboard: user, stats, latest",
+   "GET and PATCH /v1/office/leads": "the requests of this office only",
+   "POST, PATCH and DELETE /v1/office/listings, and POST .../publish": "staff may add and edit, only the owner may delete"
+  },
+  "listing": {
+   "id": 12,
+   "title": "2-bedroom flat near the co-op",
+   "title_ar": "شقة غرفتين جنب الجمعية",
+   "area": "Salmiya",
+   "area_ar": "السالمية",
+   "kind": "rent",
+   "price": 350,
+   "rooms": 2,
+   "baths": 2,
+   "size": 95,
+   "furnished": false,
+   "status": "active",
+   "lat": 29.334,
+   "lng": 48.076,
+   "photo_count": 4,
+   "office": "almadar",
+   "created_at": "2026-12-28T09:30:00Z"
+  },
+  "data": "500 listings from a fixed seed over Hawally, Salmiya, Jabriya, Bayan, Salwa, Farwaniya, Khaitan, Mahboula, Mangaf, Fintas, Ahmadi and Sabah Al Salem, in both languages, with the awkward cases included: very long titles, no photo, a sale at 485,000, one room, eleven rooms, a missing size.",
+  "ownServer": "His own server may answer in a slightly different shape. Settling that difference is the work of floor 20, on purpose."
+ },
+ "phases": [
+  {
+   "title": {
+    "ar": "الأرض",
+    "en": "Ground"
+   },
+   "floors": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "title": {
+    "ar": "الهيكل",
+    "en": "Frame"
+   },
+   "floors": [
+    5,
+    6,
+    7,
+    8
+   ]
+  },
+  {
+   "title": {
+    "ar": "الماكينة",
+    "en": "Engine"
+   },
+   "floors": [
+    9,
+    10,
+    11,
+    12
+   ]
+  },
+  {
+   "title": {
+    "ar": "الصنعة",
+    "en": "Craft"
+   },
+   "floors": [
+    13,
+    14,
+    15,
+    16
+   ]
+  },
+  {
+   "title": {
+    "ar": "الجودة",
+    "en": "Quality"
+   },
+   "floors": [
+    17,
+    18
+   ]
+  },
+  {
+   "title": {
+    "ar": "الافتتاح",
+    "en": "Opening"
+   },
+   "floors": [
+    19,
+    20
+   ]
+  }
+ ],
+ "floors": [
+  {
+   "n": 1,
+   "title": {
+    "ar": "أول شاشة",
+    "en": "First screen"
+   },
+   "ships": {
+    "ar": "كارت إعلان بيتغير مع بياناته",
+    "en": "A listing card that follows its data"
+   },
+   "lessons": [
+    {
+     "id": "sw-01-1",
+     "title": {
+      "ar": "الـ View وصف مش كائن",
+      "en": "A view is a description"
+     },
+     "goal": {
+      "ar": "تعمل View بتعرض أي إعلان تديهولها.",
+      "en": "Make a view that shows whatever listing it is given."
+     },
+     "run": "canvas",
+     "known": "UIView is an object you create once and keep changing.",
+     "apis": "View, body, Text, #Preview",
+     "trap": "The card shows fixed text instead of the values of its listing.",
+     "checks": "Create the card with two different listings: title, area and price on screen follow the data."
+    },
+    {
+     "id": "sw-01-2",
+     "title": {
+      "ar": "نصوص وصور ورموز",
+      "en": "Text, images and symbols"
+     },
+     "goal": {
+      "ar": "تكتب نص بيكبر مع حجم الخط اللي العميل مختاره.",
+      "en": "Write text that grows with the person's own text size."
+     },
+     "run": "canvas",
+     "known": "UILabel with preferredFont and adjustsFontForContentSizeCategory.",
+     "apis": "Text, Label, Image(systemName:), font, foregroundStyle",
+     "trap": "The title uses .system(size: 17), so it never grows.",
+     "checks": "At the largest accessibility size the title is taller than at the normal size, and the whole text is still there."
+    },
+    {
+     "id": "sw-01-3",
+     "title": {
+      "ar": "ترتيب الـ modifiers",
+      "en": "The order of modifiers"
+     },
+     "goal": {
+      "ar": "تظبط اللون والمسافة ومساحة الضغط بترتيب 3 سطور.",
+      "en": "Get the colour, the padding and the tap area right by ordering three lines."
+     },
+     "run": "canvas",
+     "known": "Setting layer.backgroundColor and contentInset in any order gives the same result.",
+     "apis": "padding, background, clipShape, contentShape",
+     "trap": "Padding comes after the background and outside the button label, so the box hugs the text and the tap area is tiny.",
+     "checks": "The Call button is at least 44 points high and a tap near its edge works."
+    },
+    {
+     "id": "sw-01-4",
+     "title": {
+      "ar": "Previews بتطلع الأغلاط",
+      "en": "Previews that find bugs"
+     },
+     "goal": {
+      "ar": "تشوف الحالات الصعبة جنب بعض قبل ما تشغّل حاجة.",
+      "en": "Show the hard cases beside each other before running anything."
+     },
+     "run": "canvas",
+     "known": "Building the app and tapping to the screen to see one change.",
+     "apis": "#Preview, @Previewable, PreviewModifier, sizeThatFitsLayout",
+     "trap": "One preview with a short, perfect listing hides a title that is cut.",
+     "checks": "A syntax rule finds at least three previews (long Arabic title, no photo, large text), and each one renders with nothing cut."
+    },
+    {
+     "id": "sw-01-5",
+     "title": {
+      "ar": "تقسيم الـ View",
+      "en": "Splitting a view"
+     },
+     "goal": {
+      "ar": "تكسّر body طويل لـ Views صغيرة كل واحدة مدخلاتها واضحة.",
+      "en": "Break one long body into small views with clear inputs."
+     },
+     "run": "canvas",
+     "known": "Moving code from a view controller into UIView subclasses.",
+     "apis": "View structs with let properties, computed views",
+     "trap": "The price is formatted in two places and one of them forgets the thousands separator.",
+     "checks": "The price reads the same on the card and in the header, and a syntax rule keeps every body under 25 lines."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-01-test-1",
+     "title": {
+      "ar": "علامة التوثيق",
+      "en": "Verified badge"
+     },
+     "task": "An office badge: name plus a verified symbol that is absent for an unverified office and has one VoiceOver label."
+    },
+    {
+     "id": "sw-01-test-2",
+     "title": {
+      "ar": "3 ترتيبات غلط",
+      "en": "Three wrong orders"
+     },
+     "task": "Repair a card that has three modifier-order mistakes without adding any new modifier."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "كارت حقيقي على موبايلك",
+     "en": "A real card on your own iPhone"
+    },
+    "brief": "Rebuild the card of a real listing from AqarFinder, open the floor folder in the real Xcode and run it on his iPhone. Question: what looked different on the device?"
+   }
+  },
+  {
+   "n": 2,
+   "title": {
+    "ar": "تخطيط من غير Constraints",
+    "en": "Layout without constraints"
+   },
+   "ships": {
+    "ar": "رأس صفحة الإعلان",
+    "en": "The header of the details screen"
+   },
+   "lessons": [
+    {
+     "id": "sw-02-1",
+     "title": {
+      "ar": "الـ Stacks ومين يوسّع لمين",
+      "en": "Stacks and who gives way"
+     },
+     "goal": {
+      "ar": "تعمل صف السعر فيه عمره ما يتزق بره الشاشة.",
+      "en": "Build a row where the price is never pushed off the screen."
+     },
+     "run": "canvas",
+     "known": "Hugging and compression resistance priorities.",
+     "apis": "HStack, VStack, Spacer, layoutPriority, fixedSize, lineLimit",
+     "trap": "A long title takes all the width and the price is squeezed to \"3…\".",
+     "checks": "With a 90-character title the full price is visible and inside the screen at 375 points."
+    },
+    {
+     "id": "sw-02-2",
+     "title": {
+      "ar": "مقاسات بتتمدد",
+      "en": "Frames that stretch"
+     },
+     "goal": {
+      "ar": "تملى العرض من غير ما تكتب رقم.",
+      "en": "Fill the width without writing a number."
+     },
+     "run": "canvas",
+     "known": "Leading and trailing anchors pinned to the superview.",
+     "apis": "frame(maxWidth:alignment:), padding, containerRelativeFrame",
+     "trap": "The card has .frame(width: 361), right for one iPhone only.",
+     "checks": "The card touches both margins at 375 and at 440 points, and its text starts at the leading edge."
+    },
+    {
+     "id": "sw-02-3",
+     "title": {
+      "ar": "الطبقات والمنطقة الآمنة",
+      "en": "Layers and the safe area"
+     },
+     "goal": {
+      "ar": "تحط شريط تواصل تحت من غير ما يغطي المحتوى.",
+      "en": "Put a contact bar at the bottom that never hides content."
+     },
+     "run": "canvas",
+     "known": "additionalSafeAreaInsets and pinning to safeAreaLayoutGuide.",
+     "apis": "overlay(alignment:), background, safeAreaInset, safeAreaBar, ignoresSafeArea",
+     "trap": "The bar sits in a ZStack and covers the last row.",
+     "checks": "After scrolling to the end, the last row ends above the bar."
+    },
+    {
+     "id": "sw-02-4",
+     "title": {
+      "ar": "شبكات بتعيد ترتيب نفسها",
+      "en": "Grids that rearrange"
+     },
+     "goal": {
+      "ar": "تعرض 6 معلومات في أعمدة بتبقى عمود واحد لو الخط كبير.",
+      "en": "Show six facts in columns that become one column when text is large."
+     },
+     "run": "canvas",
+     "known": "UICollectionViewCompositionalLayout with an environment check.",
+     "apis": "Grid, GridRow, LazyVGrid with adaptive columns, ViewThatFits",
+     "trap": "Three fixed columns cut words at large text sizes.",
+     "checks": "At normal size there are two or three columns, at an accessibility size one, and all six facts are complete in both."
+    },
+    {
+     "id": "sw-02-5",
+     "title": {
+      "ar": "العربي والخط الكبير",
+      "en": "Arabic and large text"
+     },
+     "goal": {
+      "ar": "تخلّي نفس التخطيط يشتغل من الاتجاهين.",
+      "en": "Make one layout work from both directions."
+     },
+     "run": "canvas",
+     "known": "semanticContentAttribute and leading/trailing anchors.",
+     "apis": "layoutDirection, leading and trailing, chevron.forward, @ScaledMetric",
+     "trap": "The row uses offset(x:) and chevron.right, so in Arabic the arrow points the wrong way and the photo overlaps the text.",
+     "checks": "In right-to-left the photo is on the right, nothing overlaps, and the arrow points to the left."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-02-test-1",
+     "title": {
+      "ar": "الصف اللي ما بيتكسرش",
+      "en": "The row that never breaks"
+     },
+     "task": "A listing row that stays readable with the longest title, the highest price and the largest text."
+    },
+    {
+     "id": "sw-02-test-2",
+     "title": {
+      "ar": "من صورة لتخطيط",
+      "en": "From picture to layout"
+     },
+     "task": "Build a facts block from a given picture. Checks compare positions, not pixels."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "أول صفحة التفاصيل",
+     "en": "The top of the details screen"
+    },
+    "brief": "Build the header of the details screen: photo area, title, price, facts, contact bar. Compare it with the same listing on the AqarFinder site and note one thing the app does better."
+   }
+  },
+  {
+   "n": 3,
+   "title": {
+    "ar": "الحالة",
+    "en": "State"
+   },
+   "ships": {
+    "ar": "شاشة الفلاتر",
+    "en": "A filter sheet"
+   },
+   "lessons": [
+    {
+     "id": "sw-03-1",
+     "title": {
+      "ar": "View ليها ذاكرة",
+      "en": "A view with a memory"
+     },
+     "goal": {
+      "ar": "تغيّر الشاشة بإنك تغيّر قيمة.",
+      "en": "Change the screen by changing a value."
+     },
+     "run": "canvas",
+     "known": "A stored property, then setting label.text by hand.",
+     "apis": "@State, Button",
+     "trap": "The number lives in a plain class, so it changes and the screen does not.",
+     "checks": "Three taps on + show 3. The number never goes below 0."
+    },
+    {
+     "id": "sw-03-2",
+     "title": {
+      "ar": "حقيقة واحدة لشاشتين",
+      "en": "One truth, two views"
+     },
+     "goal": {
+      "ar": "تخلّي View جوه View تغيّر قيمة عند اللي فوقها.",
+      "en": "Let a child view change its parent's value."
+     },
+     "run": "canvas",
+     "known": "A delegate or a closure that reports the new value up.",
+     "apis": "@Binding, $",
+     "trap": "The child has its own @State copy of the value.",
+     "checks": "Written in full in floor-03-lesson-2.json."
+    },
+    {
+     "id": "sw-03-3",
+     "title": {
+      "ar": "عناصر التحكم الجاهزة",
+      "en": "Ready controls"
+     },
+     "goal": {
+      "ar": "توصّل زرار تشغيل وقايمة وشريط وخانة كتابة ببياناتك.",
+      "en": "Connect a toggle, a picker, a slider and a text field to your data."
+     },
+     "run": "canvas",
+     "known": "UISwitch, UISegmentedControl and target-action.",
+     "apis": "Toggle, Picker, tag, Slider, Stepper, TextField",
+     "trap": "The picker tags are strings and the selection is an Int, so nothing is ever selected.",
+     "checks": "Choosing \"3 rooms\" makes it selected, turning on \"Furnished\" changes the summary, and typing changes the area."
+    },
+    {
+     "id": "sw-03-4",
+     "title": {
+      "ar": "احسب ما تخزّنش",
+      "en": "Compute, do not store"
+     },
+     "goal": {
+      "ar": "تخزّن بس اللي ما ينفعش يتحسب.",
+      "en": "Keep only what cannot be worked out."
+     },
+     "run": "canvas",
+     "known": "Updating totalLabel in five different places.",
+     "apis": "Computed properties, onChange and when not to use it",
+     "trap": "The total is a second @State that one path forgets to update.",
+     "checks": "Changing the rent or the commission changes the total in the same step, in any order."
+    },
+    {
+     "id": "sw-03-5",
+     "title": {
+      "ar": "الهوية: إمتى الحالة تضيع",
+      "en": "Identity: when state is lost"
+     },
+     "goal": {
+      "ar": "تعرف ليه خانة بتفضى لوحدها، وتستخدم ده بمزاجك.",
+      "en": "Know why a field empties itself, and use it on purpose."
+     },
+     "run": "canvas",
+     "known": "Replacing a view controller loses what was typed in it.",
+     "apis": "Structural identity, id(_:), if/else versus a changing value",
+     "trap": "Two branches build the same form, so switching the mode throws away the typed name.",
+     "checks": "The typed name survives switching between Rent and Sale, and the Clear button empties everything."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-03-test-1",
+     "title": {
+      "ar": "مدى سعر منطقي",
+      "en": "A price range that makes sense"
+     },
+     "task": "Minimum and maximum sliders that can never cross, with one line of text that describes the range."
+    },
+    {
+     "id": "sw-03-test-2",
+     "title": {
+      "ar": "اختيار المناطق",
+      "en": "Choosing areas"
+     },
+     "task": "A multiple-choice list of areas with a live count and a \"Clear\" that appears only when something is chosen."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "شاشة الفلاتر",
+     "en": "The filter sheet"
+    },
+    "brief": "All the filters of the AqarFinder search page on one sheet, driven by a single Filter value that can be compared, reset and printed."
+   }
+  },
+  {
+   "n": 4,
+   "title": {
+    "ar": "القوايم",
+    "en": "Lists"
+   },
+   "ships": {
+    "ar": "قايمة الإعلانات",
+    "en": "The listings feed"
+   },
+   "lessons": [
+    {
+     "id": "sw-04-1",
+     "title": {
+      "ar": "List بدل UITableView",
+      "en": "List, not UITableView"
+     },
+     "goal": {
+      "ar": "تعرض مجموعة بتزيد وتنقص من غير مشاكل.",
+      "en": "Show a collection that grows and shrinks safely."
+     },
+     "run": "canvas",
+     "known": "numberOfRowsInSection and cellForRowAt.",
+     "apis": "List, ForEach, Identifiable",
+     "trap": "ForEach(0..<listings.count) shows the wrong rows after a delete.",
+     "checks": "After removing the second listing four rows remain and they are the right four."
+    },
+    {
+     "id": "sw-04-2",
+     "title": {
+      "ar": "هوية ثابتة",
+      "en": "An identity that stays"
+     },
+     "goal": {
+      "ar": "تحافظ على حالة الصف لما القايمة تتغير حواليه.",
+      "en": "Keep a row's own state when the list changes around it."
+     },
+     "run": "canvas",
+     "known": "Cell reuse and prepareForReuse.",
+     "apis": "id, Identifiable, Hashable",
+     "trap": "The id is a new UUID on every read, so each refresh makes new rows.",
+     "checks": "A row that is expanded stays expanded after a refresh that adds a listing above it."
+    },
+    {
+     "id": "sw-04-3",
+     "title": {
+      "ar": "أقسام وسحب وقوايم",
+      "en": "Sections, swipes and menus"
+     },
+     "goal": {
+      "ar": "تدّي كل صف أفعاله من غير ما تلمس صف غيره.",
+      "en": "Give each row its actions without touching the wrong one."
+     },
+     "run": "canvas",
+     "known": "trailingSwipeActionsConfigurationForRowAt and index paths.",
+     "apis": "Section, swipeActions, contextMenu, reorderable lists",
+     "trap": "Delete uses the offset inside the section on the whole array, so it removes someone else's listing.",
+     "checks": "Deleting the second row of \"Rented\" removes exactly that listing."
+    },
+    {
+     "id": "sw-04-4",
+     "title": {
+      "ar": "بحث وتحديث ومفيش نتايج",
+      "en": "Search, refresh and nothing found"
+     },
+     "goal": {
+      "ar": "بحث بالطريقة اللي الناس بتكتب بيها فعلًا.",
+      "en": "Search the way people in Kuwait really type."
+     },
+     "run": "canvas",
+     "known": "UISearchController and UIRefreshControl.",
+     "apis": "searchable, refreshable, ContentUnavailableView.search",
+     "trap": "The search compares raw text, so \"احمدي\" does not find \"الأحمدي\".",
+     "checks": "\"احمدي\" finds \"الأحمدي\", \"HAWALLY\" finds \"Hawally\", and a search with no result says what was searched."
+    },
+    {
+     "id": "sw-04-5",
+     "title": {
+      "ar": "قايمة طويلة",
+      "en": "A long feed"
+     },
+     "goal": {
+      "ar": "تمرّر آلاف الصفوف وتجيب الصفحة الجاية في وقتها.",
+      "en": "Scroll thousands of rows and load the next page at the right moment."
+     },
+     "run": "canvas",
+     "known": "Prefetching and willDisplay cell.",
+     "apis": "ScrollView, LazyVStack, scrollPosition, onScrollTargetVisibilityChange",
+     "trap": "A VStack builds all 5,000 rows at once, and the last row asks for the same page three times.",
+     "checks": "Fewer than 40 rows are built at the start, and reaching the end asks for page 2 exactly once."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-04-test-1",
+     "title": {
+      "ar": "اسحب عشان تحفظ",
+      "en": "Swipe to save"
+     },
+     "task": "A swipe that saves and un-saves, with the right word and symbol for each state."
+    },
+    {
+     "id": "sw-04-test-2",
+     "title": {
+      "ar": "الصفحة اللي جت مرتين",
+      "en": "The page that came twice"
+     },
+     "task": "Find and fix a feed that shows duplicates after fast scrolling."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "500 إعلان",
+     "en": "Five hundred listings"
+    },
+    "brief": "A feed over the 500 sample listings with search, sections by area and swipe to save. Question: what feels slower than UITableView, if anything?"
+   }
+  },
+  {
+   "n": 5,
+   "title": {
+    "ar": "التنقل بين الشاشات",
+    "en": "Moving between screens"
+   },
+   "ships": {
+    "ar": "هيكل التطبيق: 4 تابات وشاشاتهم",
+    "en": "The app shell: four tabs and their screens"
+   },
+   "lessons": [
+    {
+     "id": "sw-05-1",
+     "title": {
+      "ar": "ابعت قيمة مش شاشة",
+      "en": "Push a value, not a screen"
+     },
+     "goal": {
+      "ar": "تفتح التفاصيل الصح من غير ما تبني كل الشاشات مقدمًا.",
+      "en": "Open the right details without building every screen in advance."
+     },
+     "run": "canvas",
+     "known": "pushViewController(_:animated:).",
+     "apis": "NavigationStack, NavigationLink(value:), navigationDestination(for:)",
+     "trap": "NavigationLink with a destination view starts loading 20 details screens at once.",
+     "checks": "Opening the feed builds no details screen, and tapping the third row opens the third listing."
+    },
+    {
+     "id": "sw-05-2",
+     "title": {
+      "ar": "امسك الطريق بإيدك",
+      "en": "Own the path"
+     },
+     "goal": {
+      "ar": "ترجع شاشتين، أو تروح أي مكان، من الكود.",
+      "en": "Go two screens back, or anywhere, from code."
+     },
+     "run": "canvas",
+     "known": "popToRootViewController and setViewControllers.",
+     "apis": "NavigationPath, an enum of routes, navigationDestination",
+     "trap": "The path is @State in a child, so the parent cannot reset it.",
+     "checks": "\"Back to results\" from the third screen shows the feed, at the same row as before."
+    },
+    {
+     "id": "sw-05-3",
+     "title": {
+      "ar": "تابات بتفتكر",
+      "en": "Tabs that remember"
+     },
+     "goal": {
+      "ar": "كل تاب ليه تاريخه لوحده.",
+      "en": "Give every tab its own history."
+     },
+     "run": "canvas",
+     "known": "UITabBarController with one UINavigationController per tab.",
+     "apis": "TabView, Tab(value:role:), selection, sidebarAdaptable",
+     "trap": "One NavigationStack around the whole TabView loses the place when the tab changes.",
+     "checks": "Open details in Home, go to Saved and back: the details are still open. Tapping Home again returns to the feed."
+    },
+    {
+     "id": "sw-05-4",
+     "title": {
+      "ar": "شاشات منبثقة من البيانات",
+      "en": "Sheets and alerts from data"
+     },
+     "goal": {
+      "ar": "تعرض شاشة منبثقة مستحيل تطلع فاضية.",
+      "en": "Show a sheet that can never be empty."
+     },
+     "run": "canvas",
+     "known": "present(_:animated:) and a delegate to get the answer back.",
+     "apis": "sheet(item:), alert and dialogs from an item, presentationDetents, dismiss",
+     "trap": "isPresented plus a separate selection shows an empty sheet on the first tap.",
+     "checks": "The sheet always shows the tapped listing, and nothing is deleted before the alert is confirmed."
+    },
+    {
+     "id": "sw-05-5",
+     "title": {
+      "ar": "روابط بتفتح المكان الصح",
+      "en": "Links that open the right place"
+     },
+     "goal": {
+      "ar": "تحوّل لينك لتاب وطريق، حتى لو التطبيق كان مقفول.",
+      "en": "Turn a link into tab plus path, even when the app was closed."
+     },
+     "run": "logic + canvas",
+     "known": "scene(_:openURLContexts:) and walking the view hierarchy.",
+     "apis": "onOpenURL, a pure function from URL to Route",
+     "trap": "The link changes the path but not the tab, so nothing seems to happen.",
+     "checks": "dar://listing/12 opens details 12 from any tab, dar://office/almadar opens the office, and an unknown link changes nothing."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-05-test-1",
+     "title": {
+      "ar": "مترجم الروابط",
+      "en": "The route parser"
+     },
+     "task": "A pure function with 12 links to translate, including broken ones."
+    },
+    {
+     "id": "sw-05-test-2",
+     "title": {
+      "ar": "تغييرات ما اتحفظتش",
+      "en": "Unsaved changes"
+     },
+     "task": "A sheet that asks before throwing away what was typed, and closes freely when nothing changed."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "خريطة التطبيق",
+     "en": "The map of the app"
+    },
+    "brief": "Write the Route enum for the whole app, build the four tabs with empty screens and reach every screen from a link."
+   }
+  },
+  {
+   "n": 6,
+   "title": {
+    "ar": "بيانات مشتركة",
+    "en": "Shared data"
+   },
+   "ships": {
+    "ar": "مفضلة كل الشاشات متفقة عليها",
+    "en": "Favourites that every screen agrees on"
+   },
+   "lessons": [
+    {
+     "id": "sw-06-1",
+     "title": {
+      "ar": "كائنات الشاشة شايفاها",
+      "en": "Objects the screen can watch"
+     },
+     "goal": {
+      "ar": "تغيّر كائن في مكان وتشوفه في كل مكان.",
+      "en": "Change an object in one place and see it everywhere."
+     },
+     "run": "canvas",
+     "known": "NotificationCenter, delegates, or ObservableObject with @Published.",
+     "apis": "@Observable, class",
+     "trap": "The store is a plain class, so the badge never moves.",
+     "checks": "Saving a listing in the feed changes the badge on the Saved tab."
+    },
+    {
+     "id": "sw-06-2",
+     "title": {
+      "ar": "مين صاحب الكائن",
+      "en": "Who keeps it alive"
+     },
+     "goal": {
+      "ar": "تعمل الكائن مرة واحدة وفي الـ View الصح.",
+      "en": "Create the object once, in the right view."
+     },
+     "run": "canvas",
+     "known": "A strong reference in the coordinator or in the app delegate.",
+     "apis": "@State with an object, App, let",
+     "trap": "let store = FavouritesStore() inside a child is created again at every parent update.",
+     "checks": "Save two listings, change something in the parent: both are still saved."
+    },
+    {
+     "id": "sw-06-3",
+     "title": {
+      "ar": "تعديل كائن",
+      "en": "Editing an object"
+     },
+     "goal": {
+      "ar": "توصّل خانة كتابة بخاصية جوه كائن.",
+      "en": "Give a text field a direct line to an object's property."
+     },
+     "run": "canvas",
+     "known": "textFieldDidChange that writes back to the model.",
+     "apis": "@Bindable, $",
+     "trap": "The screen copies the title into @State and never writes it back.",
+     "checks": "Typing in the editor changes the title in the feed behind it."
+    },
+    {
+     "id": "sw-06-4",
+     "title": {
+      "ar": "البيئة",
+      "en": "The environment"
+     },
+     "goal": {
+      "ar": "توصل للمخزن من شاشة بعيدة من غير ما تمرّره على 6 قبلها.",
+      "en": "Reach the store from a deep screen without passing it through six others."
+     },
+     "run": "canvas",
+     "known": "A shared singleton or long initialisers.",
+     "apis": "environment(_:), @Environment, @Entry",
+     "trap": "The sheet does not get the store and the app stops with \"No Observable object of type\".",
+     "checks": "The sheet saves a listing, and a preview works with a small fake store."
+    },
+    {
+     "id": "sw-06-5",
+     "title": {
+      "ar": "منطق من غير شاشة",
+      "en": "Logic without a screen"
+     },
+     "goal": {
+      "ar": "تقرر إمتى موديل منفصل يستاهل.",
+      "en": "Decide when a separate model earns its place."
+     },
+     "run": "logic",
+     "known": "MVVM with one view model per view controller, by habit.",
+     "apis": "@Observable model, pure functions",
+     "trap": "One 200-line model serves four screens and cannot be tested without them.",
+     "checks": "The compare rules (three listings at most, no repeats, same type) pass as plain tests with no view."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-06-test-1",
+     "title": {
+      "ar": "قارن 3 إعلانات",
+      "en": "Compare three listings"
+     },
+     "task": "A shared compare list with a limit, a bar that appears when it is not empty, and a clear message at the limit."
+    },
+    {
+     "id": "sw-06-test-2",
+     "title": {
+      "ar": "الـ View اللي بتتحدث زيادة",
+      "en": "The view that updates too much"
+     },
+     "task": "Use the View Updates tab to find which view reads more than it needs, and fix it."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "المفضلة في كل مكان",
+     "en": "Favourites everywhere"
+    },
+    "brief": "Save from the feed, the details and the compare bar. All three agree without a single notification."
+   }
+  },
+  {
+   "n": 7,
+   "title": {
+    "ar": "الشبكة",
+    "en": "The network"
+   },
+   "ships": {
+    "ar": "قايمة حية من سيرفر التدريب",
+    "en": "A live feed from the practice server"
+   },
+   "lessons": [
+    {
+     "id": "sw-07-1",
+     "title": {
+      "ar": "شغل بيبدأ ويقف مع الشاشة",
+      "en": "Work that starts and stops with the screen"
+     },
+     "goal": {
+      "ar": "تجيب البيانات لما الشاشة تظهر وتقف لما تمشي.",
+      "en": "Load data when a screen appears and stop when it leaves."
+     },
+     "run": "canvas",
+     "known": "viewDidLoad, URLSession with a completion handler, and cancelling in viewWillDisappear.",
+     "apis": "task, async/await, URLSession",
+     "trap": "Task { } inside onAppear loads again on every return and never stops.",
+     "checks": "The practice server counts one request for one visit, and leaving early cancels it."
+    },
+    {
+     "id": "sw-07-2",
+     "title": {
+      "ar": "قراية اللي السيرفر بيبعته فعلًا",
+      "en": "Reading what the server really sends"
+     },
+     "goal": {
+      "ar": "تقرا ردود حقيقية، حتى اللي ما كنتش متوقعها.",
+      "en": "Decode real answers, including the ones you did not expect."
+     },
+     "run": "logic",
+     "known": "Codable with a custom decoder.",
+     "apis": "Codable, JSONDecoder, keyDecodingStrategy, dates, enums with a fallback",
+     "trap": "One listing with the new status \"paused\" makes the whole list fail.",
+     "checks": "Three recorded answers decode. The unknown status becomes .unknown and the other listings stay."
+    },
+    {
+     "id": "sw-07-3",
+     "title": {
+      "ar": "بيحمّل، وصل، فشل",
+      "en": "Loading, loaded, failed"
+     },
+     "goal": {
+      "ar": "توصف الشاشة بقيمة واحدة ما تناقضش نفسها.",
+      "en": "Describe a screen with one value that cannot contradict itself."
+     },
+     "run": "canvas",
+     "known": "isLoading, error and items as three separate properties.",
+     "apis": "enum with associated values, switch in body, ContentUnavailableView",
+     "trap": "Three booleans allow a spinner and an error at the same time.",
+     "checks": "Slow, failed and good answers each show exactly one state, and Try again works."
+    },
+    {
+     "id": "sw-07-4",
+     "title": {
+      "ar": "كتابة من غير سيل طلبات",
+      "en": "Typing without a flood of requests"
+     },
+     "goal": {
+      "ar": "بحث أثناء الكتابة بطلب واحد وعمره ما يعرض رد قديم.",
+      "en": "Search while typing with one request and never an old answer."
+     },
+     "run": "canvas",
+     "known": "A Timer or DispatchWorkItem you cancel by hand.",
+     "apis": "task(id:), Task.sleep, cancellation",
+     "trap": "Every letter sends a request, and the slow first answer replaces the newer one.",
+     "checks": "Typing \"salmiya\" sends one request, and a late answer to \"sal\" never appears."
+    },
+    {
+     "id": "sw-07-5",
+     "title": {
+      "ar": "مهام كتير ومخزن واحد",
+      "en": "Many tasks, one cache"
+     },
+     "goal": {
+      "ar": "20 صف يستنوا نفس التحميل.",
+      "en": "Share one download between twenty rows."
+     },
+     "run": "logic",
+     "known": "A serial DispatchQueue around a dictionary.",
+     "apis": "actor, @MainActor, Sendable, storing a Task",
+     "trap": "The actor stores finished results only, so 20 rows start 20 downloads.",
+     "checks": "Twenty calls at once make one request, and a failure is not remembered."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-07-test-1",
+     "title": {
+      "ar": "جرّب تاني بأدب",
+      "en": "Try again, politely"
+     },
+     "task": "Retry only on 5xx and lost connections, with growing waits and a limit. A test clock moves time."
+    },
+    {
+     "id": "sw-07-test-2",
+     "title": {
+      "ar": "الصفحة الجاية",
+      "en": "The next page"
+     },
+     "task": "Load pages with a cursor until the server says there are no more."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "القايمة بقت حية",
+     "en": "The feed goes live"
+    },
+    "brief": "Replace the sample data with the practice server, switch on its slow and failing modes, and use the app for five minutes. Question: which screen annoyed you?"
+   }
+  },
+  {
+   "n": 8,
+   "title": {
+    "ar": "UIKit وSwiftUI مع بعض",
+    "en": "UIKit and SwiftUI together"
+   },
+   "ships": {
+    "ar": "شاشة SwiftUI عايشة جوه تطبيق UIKit",
+    "en": "A SwiftUI screen living inside a UIKit app"
+   },
+   "lessons": [
+    {
+     "id": "sw-08-1",
+     "title": {
+      "ar": "SwiftUI جوه View Controller",
+      "en": "SwiftUI inside a view controller"
+     },
+     "goal": {
+      "ar": "تضيف كارت حديث لشاشة قديمة.",
+      "en": "Add one modern card to an old screen."
+     },
+     "run": "canvas",
+     "known": "addChild, didMove(toParent:) and constraints.",
+     "apis": "UIHostingController, sizingOptions, rootView",
+     "trap": "Only the view is added, not the controller, and the card keeps its first height.",
+     "checks": "The card grows when its text grows, and the screen still turns its events on and off correctly."
+    },
+    {
+     "id": "sw-08-2",
+     "title": {
+      "ar": "خلايا SwiftUI",
+      "en": "SwiftUI cells"
+     },
+     "goal": {
+      "ar": "تبدّل خلية واحدة وتسيب الباقي.",
+      "en": "Replace one cell of a collection view and keep the rest."
+     },
+     "run": "canvas",
+     "known": "Cell registration and content configurations.",
+     "apis": "UIHostingConfiguration, UICollectionView.CellRegistration",
+     "trap": "State stored inside the cell shows up on the wrong listing after scrolling.",
+     "checks": "Save row 3, scroll far away and back: only row 3 is saved."
+    },
+    {
+     "id": "sw-08-3",
+     "title": {
+      "ar": "UIKit جوه SwiftUI",
+      "en": "UIKit inside SwiftUI"
+     },
+     "goal": {
+      "ar": "تستخدم View قديمة كأنها جديدة.",
+      "en": "Use an old view as if it were a new one."
+     },
+     "run": "canvas",
+     "known": "Adding a custom UIView with a frame.",
+     "apis": "UIViewRepresentable, makeUIView, updateUIView, sizeThatFits",
+     "trap": "The value is set in makeUIView only, so it never changes again.",
+     "checks": "Changing the rating in SwiftUI changes the UIKit stars, and the reverse works without a loop."
+    },
+    {
+     "id": "sw-08-4",
+     "title": {
+      "ar": "الـ Coordinator",
+      "en": "The coordinator"
+     },
+     "goal": {
+      "ar": "ترجّع أحداث الـ delegate لحالة SwiftUI.",
+      "en": "Send events from a UIKit delegate back into SwiftUI state."
+     },
+     "run": "canvas",
+     "known": "The view controller is the delegate.",
+     "apis": "Coordinator, Context, Binding",
+     "trap": "The coordinator keeps the first copy of the view, so it writes into an old binding.",
+     "checks": "After the parent changes, typing still lands in the right place."
+    },
+    {
+     "id": "sw-08-5",
+     "title": {
+      "ar": "نقل تطبيق قديم شاشة شاشة",
+      "en": "Moving an old app, one screen at a time"
+     },
+     "goal": {
+      "ar": "تختار تنقل إيه الأول وإيه تسيبه في حاله.",
+      "en": "Choose what to move first and what to leave alone."
+     },
+     "run": "order",
+     "known": "A rewrite that never ships.",
+     "apis": "updateProperties and Observation in UIKit, hosting, shared models",
+     "trap": "Not a code lesson: ten steps in the wrong order.",
+     "checks": "The order is right, and three short questions explain why."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-08-test-1",
+     "title": {
+      "ar": "عنصر النجوم",
+      "en": "The star control"
+     },
+     "task": "Wrap a UIControl with a value, an action and an accessibility value."
+    },
+    {
+     "id": "sw-08-test-2",
+     "title": {
+      "ar": "مين الصاحب؟",
+      "en": "Which side owns it?"
+     },
+     "task": "Eight situations: SwiftUI, UIKit or a mix, with the reason."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "خلية قديمة بقلب جديد",
+     "en": "One old cell, new inside"
+    },
+    "brief": "Replace one cell in an old personal or sample UIKit project with SwiftUI. Never the bank's code or data. Question: how many lines went away?"
+   }
+  },
+  {
+   "n": 9,
+   "title": {
+    "ar": "البنية والاختبارات",
+    "en": "Structure and tests"
+   },
+   "ships": {
+    "ar": "اختبارات بتمسك 6 أعطال مزروعة",
+    "en": "A test suite that catches six planted bugs"
+   },
+   "lessons": [
+    {
+     "id": "sw-09-1",
+     "title": {
+      "ar": "طبقات تستاهل مكانها",
+      "en": "Layers that earn their place"
+     },
+     "goal": {
+      "ar": "تفصل اللي التطبيق يعرفه عن شكله.",
+      "en": "Separate what the app knows from how it looks."
+     },
+     "run": "canvas",
+     "known": "Massive view controllers, or five layers for one button.",
+     "apis": "View, model, client; packages; access control",
+     "trap": "The view builds a URLRequest inside a button.",
+     "checks": "The same screen works with the practice server and with a fake, and a syntax rule finds no URLSession in any view."
+    },
+    {
+     "id": "sw-09-2",
+     "title": {
+      "ar": "تبديل الحقيقي بنسخة تجريب",
+      "en": "Swapping the real thing for a fake"
+     },
+     "goal": {
+      "ar": "تختبر شاشة من غير إنترنت.",
+      "en": "Test a screen without the internet."
+     },
+     "run": "logic",
+     "known": "Protocol mocks and shared singletons.",
+     "apis": "A struct of async closures, or a small protocol; environment",
+     "trap": "API.shared is used everywhere, so tests affect each other.",
+     "checks": "Three tests with three different fakes run at the same time and stay independent."
+    },
+    {
+     "id": "sw-09-3",
+     "title": {
+      "ar": "Swift Testing",
+      "en": "Swift Testing"
+     },
+     "goal": {
+      "ar": "تكتب اختبارات بتقول إيه اللي اتكسر.",
+      "en": "Write tests that say what broke."
+     },
+     "run": "tests",
+     "known": "XCTestCase and XCTAssertEqual.",
+     "apis": "@Test, #expect, #require, arguments, @Suite",
+     "trap": "One test with ten assertions stops at the first failure.",
+     "checks": "His tests pass on good code and catch three planted bugs, one of them only through a parameterised case."
+    },
+    {
+     "id": "sw-09-4",
+     "title": {
+      "ar": "اختبار كود بيستنى",
+      "en": "Testing code that waits"
+     },
+     "goal": {
+      "ar": "تختبر الوقت والترتيب والإلغاء في أجزاء من الثانية.",
+      "en": "Test time, order and cancellation in milliseconds."
+     },
+     "run": "tests",
+     "known": "XCTestExpectation and sleep(2).",
+     "apis": "async tests, confirmation, an injected Clock",
+     "trap": "The tests really wait three seconds and sometimes fail.",
+     "checks": "The suite ends in under 0.3 s and catches a missing cancel and a wrong retry count."
+    },
+    {
+     "id": "sw-09-5",
+     "title": {
+      "ar": "اختبار واجهة واحد يستاهل",
+      "en": "One interface test that pays"
+     },
+     "goal": {
+      "ar": "تحمي الرحلة اللي بتجيب فلوس وبس.",
+      "en": "Protect the journey that earns money, and nothing more."
+     },
+     "run": "tests",
+     "known": "Dozens of slow, fragile XCUITest cases.",
+     "apis": "XCUIApplication, accessibilityIdentifier, launch arguments",
+     "trap": "The test looks for Arabic text, so it fails in English.",
+     "checks": "Sign in, search and send a request pass in both languages with a fake server."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-09-test-1",
+     "title": {
+      "ar": "دوّر على الاختبار الناقص",
+      "en": "Find the missing test"
+     },
+     "task": "Four planted bugs, three existing tests. Add the test that catches the fourth."
+    },
+    {
+     "id": "sw-09-test-2",
+     "title": {
+      "ar": "اختبارات مدى السعر",
+      "en": "Tests for the price range"
+     },
+     "task": "Parameterised tests for the range from floor 3, including equal values and swapped ends."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "شبكة أمان لتطبيقك",
+     "en": "A net for your app"
+    },
+    "brief": "Add tests to three rules of the app that would cost an office money if they broke. Plant a bug in each and see the test fail."
+   }
+  },
+  {
+   "n": 10,
+   "title": {
+    "ar": "حفظ البيانات",
+    "en": "Saving data"
+   },
+   "ships": {
+    "ar": "التطبيق يفتح ويشتغل من غير إنترنت",
+    "en": "The app opens and works without internet"
+   },
+   "lessons": [
+    {
+     "id": "sw-10-1",
+     "title": {
+      "ar": "إعدادات صغيرة",
+      "en": "Small settings"
+     },
+     "goal": {
+      "ar": "تفتكر اختيار بعد ما التطبيق يتقفل.",
+      "en": "Remember a choice after the app is closed."
+     },
+     "run": "canvas",
+     "known": "UserDefaults.standard and string keys.",
+     "apis": "@AppStorage, @SceneStorage",
+     "trap": "The same key is spelled two ways, so the choice is lost.",
+     "checks": "After a restart the language and the last tab are the same, and the key exists once."
+    },
+    {
+     "id": "sw-10-2",
+     "title": {
+      "ar": "داتابيز صغيرة",
+      "en": "A small database"
+     },
+     "goal": {
+      "ar": "تحفظ إعلانات على الموبايل من غير تكرار.",
+      "en": "Save listings on the phone without duplicates."
+     },
+     "run": "canvas",
+     "known": "NSPersistentContainer and fetched results controllers.",
+     "apis": "@Model, @Query, ModelContainer, #Unique",
+     "trap": "Saving the same listing twice makes two rows.",
+     "checks": "Saving twice keeps one row with the newer price, and the list follows by itself."
+    },
+    {
+     "id": "sw-10-3",
+     "title": {
+      "ar": "العلاقات",
+      "en": "Relationships"
+     },
+     "goal": {
+      "ar": "تربط المكاتب بالإعلانات والصور وتمسح بأمان.",
+      "en": "Connect offices, listings and photos, and delete safely."
+     },
+     "run": "logic",
+     "known": "Core Data relationships and delete rules.",
+     "apis": "@Relationship, deleteRule, inverse",
+     "trap": "Deleting an office leaves listings that belong to nobody.",
+     "checks": "Deleting an office removes its listings and photos, and the photos keep their order."
+    },
+    {
+     "id": "sw-10-4",
+     "title": {
+      "ar": "شغل كبير في الخلفية",
+      "en": "Big work in the background"
+     },
+     "goal": {
+      "ar": "تستورد 5000 إعلان والشاشة لسه شغالة.",
+      "en": "Import 5,000 listings while the screen stays alive."
+     },
+     "run": "logic + canvas",
+     "known": "performBackgroundTask and merging contexts.",
+     "apis": "@ModelActor, PersistentIdentifier, batches",
+     "trap": "The import runs on the main context and the screen freezes.",
+     "checks": "A counter on screen keeps moving during the import, and only identifiers cross between actors."
+    },
+    {
+     "id": "sw-10-5",
+     "title": {
+      "ar": "الأوفلاين الأول والنسخ الجديدة",
+      "en": "Offline first, and new versions"
+     },
+     "goal": {
+      "ar": "تعرض المحفوظ فورًا، وتغيّر الموديل من غير ما يضيع.",
+      "en": "Show saved data at once, and change the model without losing it."
+     },
+     "run": "logic",
+     "known": "Lightweight migration.",
+     "apis": "VersionedSchema, SchemaMigrationPlan, cache then refresh",
+     "trap": "Renaming a property empties the saved favourites.",
+     "checks": "A store made by version 1 opens in version 2 with its three favourites."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-10-test-1",
+     "title": {
+      "ar": "البحث المحفوظ",
+      "en": "The saved search"
+     },
+     "task": "Save, rename and delete searches, sorted by last use."
+    },
+    {
+     "id": "sw-10-test-2",
+     "title": {
+      "ar": "إيه يتحفظ فين؟",
+      "en": "What is saved where?"
+     },
+     "task": "Ten kinds of data: settings, database, Keychain, files, cache or nowhere."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "وضع الطيران",
+     "en": "Airplane mode"
+    },
+    "brief": "Turn on airplane mode and use the app for a day's commute. Write down every screen that says something useless, then fix the worst one."
+   }
+  },
+  {
+   "n": 11,
+   "title": {
+    "ar": "النماذج",
+    "en": "Forms"
+   },
+   "ships": {
+    "ar": "شاشة إضافة إعلان",
+    "en": "The \"Add listing\" screen"
+   },
+   "lessons": [
+    {
+     "id": "sw-11-1",
+     "title": {
+      "ar": "خانات بتفهم القيم",
+      "en": "Fields that understand values"
+     },
+     "goal": {
+      "ar": "تقرا السعر كرقم، حتى لو مكتوب بأرقام عربي.",
+      "en": "Read a price as a number, also in Arabic digits."
+     },
+     "run": "canvas",
+     "known": "UITextField and Int(text).",
+     "apis": "Form, LabeledContent, TextField(value:format:), keyboardType",
+     "trap": "Int(text)! stops the app when he types ٣٥٠.",
+     "checks": "٣٥٠ and 350 both give 350, and an empty field is \"no price\", not zero."
+    },
+    {
+     "id": "sw-11-2",
+     "title": {
+      "ar": "التركيز",
+      "en": "Focus"
+     },
+     "goal": {
+      "ar": "تتنقل في النموذج من غير ما تلمس الشاشة.",
+      "en": "Move through a form without touching the screen."
+     },
+     "run": "canvas",
+     "known": "becomeFirstResponder and textFieldShouldReturn.",
+     "apis": "@FocusState, submitLabel, onSubmit",
+     "trap": "One Bool per field: two are true and the keyboard flickers.",
+     "checks": "Return goes title, area, price, then hides the keyboard. A failed save focuses the first wrong field."
+    },
+    {
+     "id": "sw-11-3",
+     "title": {
+      "ar": "تحقق بلطف",
+      "en": "Kind validation"
+     },
+     "goal": {
+      "ar": "تقول الغلط في وقته ومكانه.",
+      "en": "Say what is wrong at the right time, in the right place."
+     },
+     "run": "canvas",
+     "known": "An alert with \"Invalid input\".",
+     "apis": "A pure validation function, per-field messages, server field errors",
+     "trap": "All fields are red before he types a letter.",
+     "checks": "A message appears after leaving a field, disappears while fixing it, and a server error shows under its own field."
+    },
+    {
+     "id": "sw-11-4",
+     "title": {
+      "ar": "الصور",
+      "en": "Photos"
+     },
+     "goal": {
+      "ar": "تختار صور من غير ما تملى الذاكرة أو تكشف العنوان.",
+      "en": "Pick photos without filling the memory or giving away the address."
+     },
+     "run": "logic + canvas",
+     "known": "PHPickerViewController and UIImage.",
+     "apis": "PhotosPicker, Transferable, ImageIO downsampling",
+     "trap": "Twelve full-size images are decoded at once, with their GPS position inside.",
+     "checks": "Each prepared photo is at most 2,048 pixels, under 500 KB, and has no location data."
+    },
+    {
+     "id": "sw-11-5",
+     "title": {
+      "ar": "رفع ما بيضيعش",
+      "en": "Uploads that survive"
+     },
+     "goal": {
+      "ar": "توري التقدم وتعيد اللي فشل بس.",
+      "en": "Show progress and retry only what failed."
+     },
+     "run": "canvas",
+     "known": "URLSessionTaskDelegate and progress callbacks.",
+     "apis": "URLSession upload, AsyncStream, task groups",
+     "trap": "One failed photo throws away the whole form.",
+     "checks": "Photo 3 of 5 fails: four are done, Retry sends one, and the text of the form is untouched."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-11-test-1",
+     "title": {
+      "ar": "طلب معاينة",
+      "en": "The viewing request"
+     },
+     "task": "A short form with name, Kuwaiti phone and time, which cannot be sent twice."
+    },
+    {
+     "id": "sw-11-test-2",
+     "title": {
+      "ar": "المسودات",
+      "en": "Drafts"
+     },
+     "task": "Close the form in the middle, open it again, and continue from the same field."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "إعلان في دقيقة",
+     "en": "Add a listing in one minute"
+    },
+    "brief": "Build the whole \"Add listing\" screen and time himself adding a real flat with three photos. Remove one field and time it again."
+   }
+  },
+  {
+   "n": 12,
+   "title": {
+    "ar": "الدخول",
+    "en": "Signing in"
+   },
+   "ships": {
+    "ar": "دخول المكتب بتوكن الـ API بتاعك",
+    "en": "Office login with the tokens of your own API"
+   },
+   "lessons": [
+    {
+     "id": "sw-12-1",
+     "title": {
+      "ar": "مفتاح واحد للتطبيق كله",
+      "en": "One switch for the whole app"
+     },
+     "goal": {
+      "ar": "توري العالم الصح للي داخل واللي بره.",
+      "en": "Show the right world for signed-in and signed-out people."
+     },
+     "run": "canvas",
+     "known": "Replacing window.rootViewController.",
+     "apis": "A session enum at the root, transitions, clearing state",
+     "trap": "Login is pushed on top of the feed, and the old office's data is still there after signing out.",
+     "checks": "Signing out shows login at once and nothing of the last office remains. No flash of the feed at launch."
+    },
+    {
+     "id": "sw-12-2",
+     "title": {
+      "ar": "الـ Keychain",
+      "en": "Keychain"
+     },
+     "goal": {
+      "ar": "تحط التوكن في مكانه.",
+      "en": "Keep tokens where they belong."
+     },
+     "run": "logic",
+     "known": "SecItemAdd wrapped once, years ago.",
+     "apis": "Security framework, a small Keychain type",
+     "trap": "The token is in @AppStorage, in plain text.",
+     "checks": "After a restart he is still signed in, and UserDefaults contains no token."
+    },
+    {
+     "id": "sw-12-3",
+     "title": {
+      "ar": "تجديد مرة واحدة",
+      "en": "Refreshing once"
+     },
+     "goal": {
+      "ar": "تجدد التوكن مرة واحدة لكل اللي مستني.",
+      "en": "Renew an expired token exactly once, for everyone who is waiting."
+     },
+     "run": "logic",
+     "known": "A lock and an array of waiting completion handlers.",
+     "apis": "actor, a shared Task, retry after 401",
+     "trap": "Five requests get 401 together, five refreshes run, and the server signs him out.",
+     "checks": "Five parallel 401s cause one refresh and five good answers. A refused refresh signs out once."
+    },
+    {
+     "id": "sw-12-4",
+     "title": {
+      "ar": "Face ID والمحتوى المخفي",
+      "en": "Face ID and hidden content"
+     },
+     "goal": {
+      "ar": "تقفل شاشات المكتب من غير ما تقفل على نفسك.",
+      "en": "Lock the office screens without locking yourself out."
+     },
+     "run": "canvas",
+     "known": "LAContext in the app delegate.",
+     "apis": "LocalAuthentication, scenePhase, privacySensitive, redacted",
+     "trap": "Cancelling Face ID leaves an empty white screen.",
+     "checks": "Success opens, cancel offers a retry, no biometrics falls back to the passcode, and the app switcher shows no customer names."
+    },
+    {
+     "id": "sw-12-5",
+     "title": {
+      "ar": "مين يشوف إيه",
+      "en": "Who sees what"
+     },
+     "goal": {
+      "ar": "كل دور يشوف اللي مسموح له، والكلمة الأخيرة للسيرفر.",
+      "en": "Show each role only what it may do, and still trust the server alone."
+     },
+     "run": "canvas",
+     "known": "if user.isAdmin scattered over the code.",
+     "apis": "A permission type, environment, handling 403",
+     "trap": "Delete is hidden on one screen and visible on another.",
+     "checks": "An agent finds no Delete on three screens, and a 403 from the server is explained in words."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-12-test-1",
+     "title": {
+      "ar": "الجلسة اللي خلصت",
+      "en": "The session that ended"
+     },
+     "task": "A refused refresh in the middle of filling a form: sign in again and keep the form."
+    },
+    {
+     "id": "sw-12-test-2",
+     "title": {
+      "ar": "جدول الصلاحيات",
+      "en": "Permissions table"
+     },
+     "task": "One function answers 12 role and action questions. The same table as floor 24 of the Python tower."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "ادخل على سيرفرك",
+     "en": "Sign in to your own server"
+    },
+    "brief": "If floor 12 of the Python tower is done, sign in against his own FastAPI login. If not, use the practice server and leave a note for floor 20."
+   }
+  },
+  {
+   "n": 13,
+   "title": {
+    "ar": "الحركة",
+    "en": "Motion"
+   },
+   "ships": {
+    "ar": "قايمة فيها روح",
+    "en": "A feed that feels alive"
+   },
+   "lessons": [
+    {
+     "id": "sw-13-1",
+     "title": {
+      "ar": "حرّك التغيير مش الـ View",
+      "en": "Animate the change, not the view"
+     },
+     "goal": {
+      "ar": "تحرّك قيمة واحدة والباقي ثابت.",
+      "en": "Animate one value and leave everything else still."
+     },
+     "run": "canvas",
+     "known": "UIView.animate with end values.",
+     "apis": "withAnimation, animation(_:value:), Animatable",
+     "trap": "animation without a value makes unrelated things slide around.",
+     "checks": "The heart animates when tapped and the price does not. A recorder sees the counter pass through values in between."
+    },
+    {
+     "id": "sw-13-2",
+     "title": {
+      "ar": "الدخول والخروج",
+      "en": "Coming and going"
+     },
+     "goal": {
+      "ar": "تدّي الـ Views دخلة وخروجة محترمين.",
+      "en": "Give views a proper entrance and exit."
+     },
+     "run": "canvas",
+     "known": "Alpha animations and removeFromSuperview in the completion.",
+     "apis": "transition, contentTransition, asymmetric transitions",
+     "trap": "The view disappears at once because its parent is what gets removed.",
+     "checks": "A removed row is still there shortly after the tap and gone after the animation."
+    },
+    {
+     "id": "sw-13-3",
+     "title": {
+      "ar": "من الكارت للتفاصيل",
+      "en": "From card to details"
+     },
+     "goal": {
+      "ar": "تخلّي الصورة تكبر وتبقى الشاشة الجاية.",
+      "en": "Make the photo grow into the next screen."
+     },
+     "run": "canvas",
+     "known": "UIViewControllerAnimatedTransitioning, about 150 lines.",
+     "apis": "matchedTransitionSource, navigationTransition(.zoom), matchedGeometryEffect",
+     "trap": "The same source id is used by every card, so the wrong one grows.",
+     "checks": "Ids are unique per listing, and the opened details match the tapped card."
+    },
+    {
+     "id": "sw-13-4",
+     "title": {
+      "ar": "الإيماءات",
+      "en": "Gestures"
+     },
+     "goal": {
+      "ar": "تسحب الصور بالعرض من غير ما تكسر التمرير.",
+      "en": "Drag photos sideways without breaking the scroll."
+     },
+     "run": "canvas",
+     "known": "UIPanGestureRecognizer and its delegate.",
+     "apis": "DragGesture, @GestureState, simultaneousGesture, highPriorityGesture",
+     "trap": "The drag takes every touch, so the page no longer scrolls.",
+     "checks": "A sideways drag changes the photo, a vertical drag scrolls, and letting go half way springs back."
+    },
+    {
+     "id": "sw-13-5",
+     "title": {
+      "ar": "مراحل واهتزاز وهدوء",
+      "en": "Phases, haptics and calm"
+     },
+     "goal": {
+      "ar": "تحتفل بالحفظ، وبهدوء للي مش عايز حركة.",
+      "en": "Celebrate a saved listing, quietly for those who want less motion."
+     },
+     "run": "canvas",
+     "known": "CAKeyframeAnimation and UIImpactFeedbackGenerator.",
+     "apis": "PhaseAnimator, KeyframeAnimator, sensoryFeedback, accessibilityReduceMotion",
+     "trap": "The effect runs again at every update of the view.",
+     "checks": "One save gives one haptic, and with Reduce Motion on nothing moves but the result still shows."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-13-test-1",
+     "title": {
+      "ar": "زرار الحفظ",
+      "en": "The save button"
+     },
+     "task": "A heart with a phase animation, a haptic and a version for Reduce Motion."
+    },
+    {
+     "id": "sw-13-test-2",
+     "title": {
+      "ar": "حركة زيادة",
+      "en": "Too much motion"
+     },
+     "task": "Remove five animations from a busy screen and keep the two that explain something."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "حركة ليها سبب",
+     "en": "Motion with a reason"
+    },
+    "brief": "Pick three moments in the app that deserve motion and write one sentence for each on what the motion explains. Build them, and nothing else."
+   }
+  },
+  {
+   "n": 14,
+   "title": {
+    "ar": "مكوّناتك إنت",
+    "en": "Your own components"
+   },
+   "ships": {
+    "ar": "DarUI: نظام تصميم صغير",
+    "en": "DarUI: a small design system"
+   },
+   "lessons": [
+    {
+     "id": "sw-14-1",
+     "title": {
+      "ar": "ستايل بدل النسخ",
+      "en": "Styles instead of copies"
+     },
+     "goal": {
+      "ar": "تكتب الزرار الأساسي مرة واحدة.",
+      "en": "Write the main button once."
+     },
+     "run": "canvas",
+     "known": "A UIButton subclass used everywhere.",
+     "apis": "ButtonStyle, ViewModifier, isEnabled, configuration.isPressed",
+     "trap": "Nine modifiers are copied onto twelve buttons, and two of them differ.",
+     "checks": "The button is at least 44 points high, does nothing while loading or disabled, and says so to VoiceOver."
+    },
+    {
+     "id": "sw-14-2",
+     "title": {
+      "ar": "ثيم من فوق",
+      "en": "A theme from above"
+     },
+     "goal": {
+      "ar": "تلوّن فرع كامل بلون المكتب.",
+      "en": "Colour a whole branch with the office's brand."
+     },
+     "run": "canvas",
+     "known": "UIAppearance.",
+     "apis": "@Entry, environment, ShapeStyle",
+     "trap": "Every view takes a colour parameter.",
+     "checks": "Changing one value recolours the subtree, and text on it stays readable."
+    },
+    {
+     "id": "sw-14-3",
+     "title": {
+      "ar": "Views بتاخد Views",
+      "en": "Views that take views"
+     },
+     "goal": {
+      "ar": "تعمل كارت بيقبل أي محتوى.",
+      "en": "Build a card that accepts any content."
+     },
+     "run": "canvas",
+     "known": "A container view with addArrangedSubview.",
+     "apis": "@ViewBuilder, generics, Group(subviews:)",
+     "trap": "AnyView everywhere.",
+     "checks": "The card works with and without a footer, and a syntax rule finds no AnyView."
+    },
+    {
+     "id": "sw-14-4",
+     "title": {
+      "ar": "لما الابن يتكلم",
+      "en": "When the child speaks"
+     },
+     "goal": {
+      "ar": "تعرف مقاس الابن من غير ما تكسر التخطيط.",
+      "en": "Read a child's size without breaking the layout."
+     },
+     "run": "canvas",
+     "known": "layoutSubviews and systemLayoutSizeFitting.",
+     "apis": "onGeometryChange, PreferenceKey, anchors",
+     "trap": "A GeometryReader inside the card makes it fill the whole height.",
+     "checks": "The card is as tall as its content, and three buttons are as wide as the widest one."
+    },
+    {
+     "id": "sw-14-5",
+     "title": {
+      "ar": "تخطيط من عندك",
+      "en": "Your own layout"
+     },
+     "goal": {
+      "ar": "تلف التاجات زي الكلام في سطر.",
+      "en": "Wrap tags like words in a sentence."
+     },
+     "run": "canvas + logic",
+     "known": "A custom UICollectionViewLayout.",
+     "apis": "Layout, sizeThatFits, placeSubviews, layoutValue",
+     "trap": "A fixed number per row leaves holes and cuts long words.",
+     "checks": "Eight tags take three rows at 320 points, nothing is cut, and in Arabic they start on the right."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-14-test-1",
+     "title": {
+      "ar": "الحالة الفاضية",
+      "en": "The empty state"
+     },
+     "task": "One component for \"nothing here\" with a symbol, a sentence and an optional action."
+    },
+    {
+     "id": "sw-14-test-2",
+     "title": {
+      "ar": "الهيكل المؤقت",
+      "en": "Skeleton"
+     },
+     "task": "A placeholder card that has the exact size of the real one."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "كتالوج القطع",
+     "en": "A catalogue of parts"
+    },
+    "brief": "Move the shared parts into a package called DarUI with one preview each, then delete every copy in the app."
+   }
+  },
+  {
+   "n": 15,
+   "title": {
+    "ar": "الشكل الحديث",
+    "en": "The modern look"
+   },
+   "ships": {
+    "ar": "لوحة المكتب",
+    "en": "The office dashboard"
+   },
+   "lessons": [
+    {
+     "id": "sw-15-1",
+     "title": {
+      "ar": "Liquid Glass في مكانه",
+      "en": "Liquid Glass, used well"
+     },
+     "goal": {
+      "ar": "تستخدم الزجاج للأزرار وتسيب المحتوى واضح.",
+      "en": "Use glass for controls and leave content clear."
+     },
+     "run": "canvas",
+     "known": "UIVisualEffectView.",
+     "apis": "glassEffect, GlassEffectContainer, buttonStyle(.glass), tint",
+     "trap": "Glass on top of glass, over text that can no longer be read.",
+     "checks": "A syntax rule finds glass only on controls and one container around neighbours. A picture check gives a hint about contrast."
+    },
+    {
+     "id": "sw-15-2",
+     "title": {
+      "ar": "تولبار بيتأقلم",
+      "en": "Toolbars that adapt"
+     },
+     "goal": {
+      "ar": "تفضّل أهم زرار ظاهر على أضيق موبايل.",
+      "en": "Keep the main action visible on the narrowest phone."
+     },
+     "run": "canvas",
+     "known": "rightBarButtonItems that fall off the edge.",
+     "apis": "toolbar, ToolbarItem, ToolbarSpacer, overflow menus, visibility priority",
+     "trap": "Six buttons fight for the same space.",
+     "checks": "At 375 points the main action is visible and the others are in the overflow menu. All six work."
+    },
+    {
+     "id": "sw-15-3",
+     "title": {
+      "ar": "الرسم",
+      "en": "Drawing"
+     },
+     "goal": {
+      "ar": "ترسم تيكت سعر وخلفية فيها 2000 نقطة.",
+      "en": "Draw a price tag and a light background with two thousand dots."
+     },
+     "run": "canvas + logic",
+     "known": "draw(_:) with Core Graphics.",
+     "apis": "Shape, Path, Canvas, TimelineView",
+     "trap": "Two thousand Circle views make scrolling stick.",
+     "checks": "The tag contains the right points in both directions, and the background is one view."
+    },
+    {
+     "id": "sw-15-4",
+     "title": {
+      "ar": "الرسوم البيانية",
+      "en": "Charts"
+     },
+     "goal": {
+      "ar": "توري المكتب أسبوعه.",
+      "en": "Show an office its week."
+     },
+     "run": "canvas",
+     "known": "A third-party chart library.",
+     "apis": "Chart, BarMark, LineMark, chartXSelection, AxisMarks",
+     "trap": "Months are strings, so they are sorted by alphabet.",
+     "checks": "The bars are in date order, selecting one shows its number, and VoiceOver reads every value."
+    },
+    {
+     "id": "sw-15-5",
+     "title": {
+      "ar": "أي مقاس",
+      "en": "Any size"
+     },
+     "goal": {
+      "ar": "شاشة واحدة من موبايل ضيق لنافذة آيباد عريضة.",
+      "en": "One screen from a narrow phone to a wide iPad window."
+     },
+     "run": "canvas",
+     "known": "Trait collections and UIScreen.main.bounds.",
+     "apis": "horizontalSizeClass, NavigationSplitView, containerRelativeFrame",
+     "trap": "UIScreen.main.bounds decides the columns, so a resized window looks wrong.",
+     "checks": "At 375, 700 and 1,100 points there are one, two and three columns, and the selection survives resizing."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-15-test-1",
+     "title": {
+      "ar": "عداد الباقة",
+      "en": "The plan meter"
+     },
+     "task": "A ring that shows used and remaining listings, readable without colour."
+    },
+    {
+     "id": "sw-15-test-2",
+     "title": {
+      "ar": "رتّب اللوحة",
+      "en": "Rearrange the dashboard"
+     },
+     "task": "Four cards that rearrange for three widths with one layout."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "المكتب بيبدأ يومه",
+     "en": "The office opens its morning"
+    },
+    "brief": "Build the dashboard: new requests, active listings, views this week, plan. Question: what can an owner decide from it in ten seconds?"
+   }
+  },
+  {
+   "n": 16,
+   "title": {
+    "ar": "خرايط وفيديو وصور",
+    "en": "Maps, video and images"
+   },
+   "ships": {
+    "ar": "بحث على الخريطة وجولات فيديو",
+    "en": "Map search and video tours"
+   },
+   "lessons": [
+    {
+     "id": "sw-16-1",
+     "title": {
+      "ar": "خريطة بالأسعار",
+      "en": "A map with prices"
+     },
+     "goal": {
+      "ar": "تعرض اللي السيرفر جمّعه مش 4000 دبوس.",
+      "en": "Show what the server grouped, not four thousand pins."
+     },
+     "run": "canvas",
+     "known": "MKMapView, its delegate and annotation reuse.",
+     "apis": "Map, Annotation, selection, MapCameraPosition",
+     "trap": "Every listing is an annotation and the map stops moving.",
+     "checks": "Only the server's groups are drawn, and tapping one opens its card or zooms in."
+    },
+    {
+     "id": "sw-16-2",
+     "title": {
+      "ar": "ابحث هنا",
+      "en": "Search this area"
+     },
+     "goal": {
+      "ar": "تحوّل الجزء الظاهر لطلب واحد.",
+      "en": "Turn the visible map into one request."
+     },
+     "run": "logic + canvas",
+     "known": "regionDidChangeAnimated.",
+     "apis": "onMapCameraChange(frequency:), MKCoordinateRegion",
+     "trap": "A request is sent for every frame of the movement.",
+     "checks": "Three quick moves send one request when the map rests, and south is always below north."
+    },
+    {
+     "id": "sw-16-3",
+     "title": {
+      "ar": "فيديو لكل صفحة",
+      "en": "One video per page"
+     },
+     "goal": {
+      "ar": "تقلّب الجولات زي الستوري.",
+      "en": "Swipe through tours like a story."
+     },
+     "run": "canvas",
+     "known": "UIPageViewController or a paging collection view.",
+     "apis": "ScrollView, scrollTargetBehavior(.paging), scrollPosition(id:), containerRelativeFrame",
+     "trap": "All the videos play together.",
+     "checks": "After each swipe exactly one page is playing: the visible one."
+    },
+    {
+     "id": "sw-16-4",
+     "title": {
+      "ar": "مشغلين لـ 100 فيديو",
+      "en": "Two players for a hundred videos"
+     },
+     "goal": {
+      "ar": "تعيد استخدام المشغل وتجهّز اللي بعده وتقف في الخلفية.",
+      "en": "Reuse players, prepare the next, and stop in the background."
+     },
+     "run": "logic + canvas",
+     "known": "AVPlayerLayer in a reused cell.",
+     "apis": "AVPlayer, AVPlayerItem, scenePhase, an observable player pool",
+     "trap": "body creates a new AVPlayer at every update.",
+     "checks": "Twenty pages use at most two players, and leaving the app pauses."
+    },
+    {
+     "id": "sw-16-5",
+     "title": {
+      "ar": "صور على المقاس",
+      "en": "Images that fit"
+     },
+     "goal": {
+      "ar": "تنزّل مرة واحدة وتفك الصورة على مقاس العرض.",
+      "en": "Download once and decode at the size you show."
+     },
+     "run": "logic + canvas",
+     "known": "A third-party image library.",
+     "apis": "AsyncImage and its limits, ImageIO, an actor cache",
+     "trap": "A 12-megapixel photo is decoded for a 100-point cell.",
+     "checks": "Decoded images are at most three pixels per point of the cell, and scrolling back sends no request."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-16-test-1",
+     "title": {
+      "ar": "امشي مع الاختيار",
+      "en": "Follow the selection"
+     },
+     "task": "A card strip below the map that follows the selected pin, and the reverse."
+    },
+    {
+     "id": "sw-16-test-2",
+     "title": {
+      "ar": "كتم وافتكر",
+      "en": "Mute and remember"
+     },
+     "task": "A mute button whose choice holds for all videos and after a restart."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "جولة في شقة حقيقية",
+     "en": "A tour of a real flat"
+    },
+    "brief": "Record a 20-second tour of any room, add it to the feed and watch it between two others. Question: is the first frame there when the page arrives?"
+   }
+  },
+  {
+   "n": 17,
+   "title": {
+    "ar": "للكل",
+    "en": "For everyone"
+   },
+   "ships": {
+    "ar": "التطبيق بالعربي وبالسمع وبالخط الكبير",
+    "en": "The app in Arabic, by ear and in large text"
+   },
+   "lessons": [
+    {
+     "id": "sw-17-1",
+     "title": {
+      "ar": "تطبيق تقدر تسمعه",
+      "en": "An app you can hear"
+     },
+     "goal": {
+      "ar": "تخلّي الكارت جملة واحدة واضحة ومعاها أفعاله.",
+      "en": "Make a card one clear sentence with its actions."
+     },
+     "run": "canvas",
+     "known": "isAccessibilityElement and accessibilityLabel.",
+     "apis": "accessibilityElement(children:), accessibilityLabel, accessibilityAction, traits",
+     "trap": "The card is read as seven pieces, and the heart as \"heart\".",
+     "checks": "One element reads title, area, price and rooms, and it has the action Save."
+    },
+    {
+     "id": "sw-17-2",
+     "title": {
+      "ar": "الخط الكبير بجد",
+      "en": "Large text, for real"
+     },
+     "goal": {
+      "ar": "تعيد ترتيب الشاشة على أكبر خط.",
+      "en": "Reflow a screen at the largest size."
+     },
+     "run": "canvas",
+     "known": "A maximum font size, to protect the design.",
+     "apis": "dynamicTypeSize, @ScaledMetric, ViewThatFits",
+     "trap": "dynamicTypeSize is limited to xLarge.",
+     "checks": "At the largest size nothing is cut, nothing overlaps, and the main button is reachable."
+    },
+    {
+     "id": "sw-17-3",
+     "title": {
+      "ar": "الكلام والعدد",
+      "en": "Words and counts"
+     },
+     "goal": {
+      "ar": "تقول غرفة وغرفتين و11 غرفة صح.",
+      "en": "Say \"one room\", \"two rooms\" and \"eleven rooms\" properly in Arabic."
+     },
+     "run": "logic",
+     "known": "Localizable.strings and .stringsdict.",
+     "apis": "String Catalogs, plural variations, LocalizedStringResource",
+     "trap": "\"\\(n) rooms\" with a special case for 1.",
+     "checks": "0, 1, 2, 3, 11 and 100 rooms are right in Arabic and in English."
+    },
+    {
+     "id": "sw-17-4",
+     "title": {
+      "ar": "فلوس وأرقام وتليفونات",
+      "en": "Money, numbers and phones"
+     },
+     "goal": {
+      "ar": "تكتب الدينار بـ 3 خانات والتليفون ما يتقلبش.",
+      "en": "Write dinars with three decimals and phone numbers that never turn around."
+     },
+     "run": "logic + canvas",
+     "known": "NumberFormatter.",
+     "apis": "FormatStyle currency, locale, direction isolates",
+     "trap": "In Arabic text +965 5551 2345 is shown with the plus on the wrong side.",
+     "checks": "Prices use KWD with three decimals where needed, and phone numbers read left to right inside Arabic text."
+    },
+    {
+     "id": "sw-17-5",
+     "title": {
+      "ar": "الفحص",
+      "en": "The audit"
+     },
+     "goal": {
+      "ar": "تسيب النظام يدوّر على المشاكل وبعدين تصلح 5.",
+      "en": "Let the system look for problems, then fix five."
+     },
+     "run": "tests",
+     "known": "Checking by hand before a release.",
+     "apis": "performAccessibilityAudit, Accessibility Inspector",
+     "trap": "Small targets, low contrast, a cut label, a missing label and a wrong trait.",
+     "checks": "The audit passes in both languages."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-17-test-1",
+     "title": {
+      "ar": "الفلاتر بالسمع",
+      "en": "The filter by ear"
+     },
+     "task": "Use the filter sheet with the screen described only by VoiceOver text."
+    },
+    {
+     "id": "sw-17-test-2",
+     "title": {
+      "ar": "نص مخلوط",
+      "en": "Mixed text"
+     },
+     "task": "Arabic sentences with prices, dates and Latin names that must stay in order."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "10 دقايق مع VoiceOver",
+     "en": "Ten minutes with VoiceOver"
+    },
+    "brief": "Turn on VoiceOver on the real iPhone, close his eyes, find a flat and send a request. Write down the first place he got lost and fix it."
+   }
+  },
+  {
+   "n": 18,
+   "title": {
+    "ar": "السرعة",
+    "en": "Fast"
+   },
+   "ships": {
+    "ar": "قايمة سلسة بـ 5000 إعلان",
+    "en": "A smooth feed of 5,000 listings"
+   },
+   "lessons": [
+    {
+     "id": "sw-18-1",
+     "title": {
+      "ar": "ليه دي اتحدثت؟",
+      "en": "Why did this update?"
+     },
+     "goal": {
+      "ar": "تعرف إيه اللي بيشغّل الـ View تاني.",
+      "en": "Find what makes a view run again."
+     },
+     "run": "canvas",
+     "known": "Breakpoints in layoutSubviews.",
+     "apis": "Self._printChanges(), the View Updates tab, the SwiftUI instrument",
+     "trap": "The parent passes a new closure and a new array every time.",
+     "checks": "Saving one listing updates one row, not fifty."
+    },
+    {
+     "id": "sw-18-2",
+     "title": {
+      "ar": "اقرا أقل",
+      "en": "Read less"
+     },
+     "goal": {
+      "ar": "كل View تعتمد على أقل حاجة ممكنة.",
+      "en": "Let each view depend on as little as possible."
+     },
+     "run": "canvas",
+     "known": "reloadData versus reconfigureItems.",
+     "apis": "Small views, one observable object per row, passing values",
+     "trap": "Every row reads the whole set of favourites.",
+     "checks": "At most two views update when one listing is saved."
+    },
+    {
+     "id": "sw-18-3",
+     "title": {
+      "ar": "قوايم بأقصى سرعة",
+      "en": "Lists at full speed"
+     },
+     "goal": {
+      "ar": "تدّي القوايم الكسولة اللي يخليها كسولة.",
+      "en": "Give lazy containers what they need to stay lazy."
+     },
+     "run": "canvas",
+     "known": "Cell reuse and estimated heights.",
+     "apis": "LazyVStack, List, stable ids, a fixed number of views per row",
+     "trap": "The filter inside ForEach and an if around each row make the list build everything.",
+     "checks": "With 5,000 listings fewer than 60 rows are built at the start, and jumping to the end does not build the middle."
+    },
+    {
+     "id": "sw-18-4",
+     "title": {
+      "ar": "الشغل التقيل بره body",
+      "en": "Heavy work outside body"
+     },
+     "goal": {
+      "ar": "ترتّب وتنسّق وتفك الصور مرة واحدة.",
+      "en": "Sort, format and decode once."
+     },
+     "run": "logic + canvas",
+     "known": "Creating a DateFormatter in cellForRowAt.",
+     "apis": "Prepared models, background actors, caches",
+     "trap": "body sorts 5,000 listings at every update.",
+     "checks": "Sorting runs once per change of the data, whatever happens on screen."
+    },
+    {
+     "id": "sw-18-5",
+     "title": {
+      "ar": "قيس وبعدين صدّق",
+      "en": "Measure, then believe"
+     },
+     "goal": {
+      "ar": "تثبت إن التغيير فرق.",
+      "en": "Prove that a change helped."
+     },
+     "run": "tests",
+     "known": "It feels faster.",
+     "apis": "OSSignposter, Instruments, XCTest metrics, hangs and hitches",
+     "trap": "Three \"optimisations\", one of which makes things slower.",
+     "checks": "He finds the slow one from the measurements and writes the numbers before and after."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-18-test-1",
+     "title": {
+      "ar": "50 تحديث",
+      "en": "Fifty updates"
+     },
+     "task": "A screen that updates 50 views per keystroke. Bring it down to two."
+    },
+    {
+     "id": "sw-18-test-2",
+     "title": {
+      "ar": "الصف البطيء",
+      "en": "The slow row"
+     },
+     "task": "Find the row that costs ten times the others."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "أرقام قبل الرأي",
+     "en": "Numbers before opinions"
+    },
+    "brief": "Profile the feed on his real iPhone with Instruments, fix the biggest item only, measure again and write both numbers in the project notes."
+   }
+  },
+  {
+   "n": 19,
+   "title": {
+    "ar": "بره التطبيق",
+    "en": "Outside the app"
+   },
+   "ships": {
+    "ar": "ودجت وإشعار بيفتحوا الطلب الصح",
+    "en": "A widget and a notification that open the right request"
+   },
+   "lessons": [
+    {
+     "id": "sw-19-1",
+     "title": {
+      "ar": "ودجت",
+      "en": "A widget"
+     },
+     "goal": {
+      "ar": "تعرض الطلبات الجديدة على الشاشة الرئيسية.",
+      "en": "Show new requests on the Home Screen."
+     },
+     "run": "logic + canvas",
+     "known": "Today extensions, long gone.",
+     "apis": "WidgetKit, TimelineProvider, families, App Groups",
+     "trap": "The timeline asks for a refresh every minute and the system stops listening.",
+     "checks": "The timeline has sensible dates, a placeholder and an empty state, and the widget reads the shared data."
+    },
+    {
+     "id": "sw-19-2",
+     "title": {
+      "ar": "زراير في الودجت",
+      "en": "Buttons in the widget"
+     },
+     "goal": {
+      "ar": "تعلّم على طلب إنك كلّمت صاحبه من غير ما تفتح التطبيق.",
+      "en": "Mark a request as called without opening the app."
+     },
+     "run": "logic",
+     "known": "Deep links from a widget.",
+     "apis": "AppIntent, Button(intent:), Toggle(isOn:intent:)",
+     "trap": "The intent changes a value that only the app can see.",
+     "checks": "Running the intent changes the shared store, and running it twice does no harm."
+    },
+    {
+     "id": "sw-19-3",
+     "title": {
+      "ar": "Siri وShortcuts وSpotlight",
+      "en": "Siri, Shortcuts and Spotlight"
+     },
+     "goal": {
+      "ar": "تخلّي النظام يدوّر على الإعلانات ويفتحها.",
+      "en": "Let the system search and open listings."
+     },
+     "run": "logic",
+     "known": "NSUserActivity and Core Spotlight.",
+     "apis": "AppEntity, EntityQuery, AppShortcutsProvider",
+     "trap": "The entity has no stable id, so opening it later fails.",
+     "checks": "Searching for \"Salmiya\" returns the right listings, and opening one goes to its route."
+    },
+    {
+     "id": "sw-19-4",
+     "title": {
+      "ar": "إشعار عارف رايح فين",
+      "en": "Notifications with a place to go"
+     },
+     "goal": {
+      "ar": "تطلب الإذن في وقته وتوصل للشاشة الصح.",
+      "en": "Ask at the right moment and land on the right screen."
+     },
+     "run": "logic + canvas",
+     "known": "UNUserNotificationCenterDelegate in the app delegate.",
+     "apis": "UserNotifications, push payload to Route, simctl push",
+     "trap": "The app asks for permission at the first launch and is refused.",
+     "checks": "Permission is asked after the first request arrives, and a push opens that request, also from a closed app."
+    },
+    {
+     "id": "sw-19-5",
+     "title": {
+      "ar": "نشاط حي",
+      "en": "A live activity"
+     },
+     "goal": {
+      "ar": "عد تنازلي لمعاينة على شاشة القفل.",
+      "en": "Count down to a viewing on the Lock Screen."
+     },
+     "run": "logic + canvas",
+     "known": "Nothing similar.",
+     "apis": "ActivityKit, ActivityAttributes, Dynamic Island",
+     "trap": "The activity never ends.",
+     "checks": "It starts one hour before the viewing, updates when the time changes, and ends by itself."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-19-test-1",
+     "title": {
+      "ar": "يوم الودجت",
+      "en": "The widget's day"
+     },
+     "task": "Given a list of requests, produce the right timeline for one day."
+    },
+    {
+     "id": "sw-19-test-2",
+     "title": {
+      "ar": "مكانها فين؟",
+      "en": "Where should it live?"
+     },
+     "task": "Nine needs: widget, notification, live activity, shortcut or only the app."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "ودجت مفيدة",
+     "en": "A useful widget"
+    },
+    "brief": "Put the widget on his own Home Screen for three days. Question: did he act on it, or only look at it?"
+   }
+  },
+  {
+   "n": 20,
+   "title": {
+    "ar": "الكوبري",
+    "en": "The bridge"
+   },
+   "ships": {
+    "ar": "Dar على موبايلك بيكلّم سيرفرك",
+    "en": "Dar on your iPhone, talking to your own server"
+   },
+   "lessons": [
+    {
+     "id": "sw-20-1",
+     "title": {
+      "ar": "عميل متولّد من سيرفرك",
+      "en": "A client from your own server"
+     },
+     "goal": {
+      "ar": "تولّد كود الشبكة من الـ API اللي كتبته.",
+      "en": "Generate the network code from the API you wrote."
+     },
+     "run": "logic",
+     "known": "Hand-written request structs.",
+     "apis": "swift-openapi-generator, openapi.json, URLSession transport",
+     "trap": "Operation names come from the paths, so Swift gets read_listing_listings__id__get.",
+     "checks": "The generated client compiles, lists listings from the running FastAPI app, and renaming an operation in Python turns Swift red."
+    },
+    {
+     "id": "sw-20-2",
+     "title": {
+      "ar": "دخول بجد",
+      "en": "Sign in for real"
+     },
+     "goal": {
+      "ar": "تستخدم توكن سيرفرك من الدخول لحد ما ينتهي.",
+      "en": "Use the tokens your server issues, from login to expiry."
+     },
+     "run": "logic + canvas",
+     "known": "Floor 12, against a fake.",
+     "apis": "Client middleware, the refresh actor, Keychain",
+     "trap": "The refresh request goes through the same middleware and calls itself for ever.",
+     "checks": "Sign in, wait for expiry on the lesson clock, continue working, and sign out everywhere."
+    },
+    {
+     "id": "sw-20-3",
+     "title": {
+      "ar": "بحث وصفحات من الأول للآخر",
+      "en": "Search and pages, end to end"
+     },
+     "goal": {
+      "ar": "تبعت نفس الفلاتر اللي السيرفر فاهمها.",
+      "en": "Send the same filters the server understands."
+     },
+     "run": "canvas",
+     "known": "Floors 7 and 16, against a fake.",
+     "apis": "Query encoding, cursors, map groups",
+     "trap": "Arabic area names are encoded twice and nothing is found.",
+     "checks": "\"السالمية\" with a maximum price returns the same listings as the same request in Swagger, page by page."
+    },
+    {
+     "id": "sw-20-4",
+     "title": {
+      "ar": "لما الدنيا تقع",
+      "en": "When things go wrong"
+     },
+     "goal": {
+      "ar": "تفضل مفيد والإنترنت مقطوع، أو السيرفر واقع، أو النسخة قديمة.",
+      "en": "Stay useful with no internet, a broken server or an old version."
+     },
+     "run": "logic + canvas",
+     "known": "A generic error alert.",
+     "apis": "Idempotency keys, 426 update_required, 5xx retry, cached data",
+     "trap": "Pressing Send three times on a bad connection makes three requests for the office.",
+     "checks": "Three presses make one request on the server, 426 shows the update screen, and the feed shows saved data offline."
+    },
+    {
+     "id": "sw-20-5",
+     "title": {
+      "ar": "يوم الإصدار",
+      "en": "Release day"
+     },
+     "goal": {
+      "ar": "تمشي في الإصدار بالترتيب الصح.",
+      "en": "Walk through a release in the right order."
+     },
+     "run": "order",
+     "known": "Archive, upload, hope.",
+     "apis": "Versions, privacy manifest, permissions text, TestFlight, crash reports, rollback on the server",
+     "trap": "Twelve steps in the wrong order.",
+     "checks": "The order is right, and he can say which step protects from which accident."
+    }
+   ],
+   "test": [
+    {
+     "id": "sw-20-test-1",
+     "title": {
+      "ar": "الصبح المكسور",
+      "en": "The broken morning"
+     },
+     "task": "The server returns 500 for ten minutes. Read the app log and the server log and explain what customers saw."
+    },
+    {
+     "id": "sw-20-test-2",
+     "title": {
+      "ar": "الامتحان الأخير",
+      "en": "The final exam"
+     },
+     "task": "Twenty questions across both towers."
+    }
+   ],
+   "mission": {
+    "title": {
+     "ar": "البرج اللي عليه اسمك",
+     "en": "The tower with your name on it"
+    },
+    "brief": "Run his FastAPI server, open Dar on his iPhone, add a listing as an office, find it as a customer, send a request and watch it arrive. Record one minute of it."
+   }
+  }
+ ]
+}

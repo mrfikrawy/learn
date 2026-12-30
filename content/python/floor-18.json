@@ -1,0 +1,889 @@
+{
+ "n": 18,
+ "title": {
+  "ar": "الاختراق الودي",
+  "en": "The friendly break-in"
+ },
+ "topics": {
+  "ar": "SQLi وXSS وCSRF وRate limiting",
+  "en": "SQLi, XSS, CSRF and rate limiting"
+ },
+ "ships": {
+  "ar": "سد 5 ثغرات بإيدك",
+  "en": "Close 5 holes by hand"
+ },
+ "story": {
+  "ar": "الشبكة بتمسك أغلاطك إنت. الأسبوع ده عن حد **عايزك** تغلط. هتلبس برنيطة المهاجم على كود بتاعك في المعمل، تشوف الباب بيتفتح إزاي، وبعدين تقفله بإيدك. اللي بيفهم الهجمة مرة، عمره ما بيكتبها تاني.",
+  "en": "The net catches your own mistakes. This week is about someone who **wants** you to make one. You will wear the attacker's hat on your own code in the lab, see how the door opens, and then close it by hand. Anyone who understands an attack once never writes it again."
+ },
+ "lessons": [
+  {
+   "id": "py-18-1",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "SQL Injection",
+    "en": "SQL Injection"
+   },
+   "goal": {
+    "ar": "تشوف جدول كامل بيتسرب من خانة بحث، وتقفلها.",
+    "en": "Watch a whole table leak from a search box, and close it."
+   },
+   "explain": {
+    "ar": "لو لزقت كلام المستخدم جوه نص SQL، المستخدم بقى بيكتب SQL معاك. كتب `x' OR '1'='1` فالشرط بقى صح دايمًا، والجدول كله طلع.\n\nالحل مش \"شيل علامات التنصيص\". الحل **مدخلات منفصلة**: `WHERE name = %s` والقيمة تتبعت لوحدها، فالداتابيز عمرها ما بتفهمها كأمر.\n\nمكان واحد ماينفعش فيه `%s`: **أسماء الأعمدة**، زي الترتيب. هنا استخدم قاموس مسموح: المستخدم يختار مفتاح، وإنت اللي بتكتب العمود.\n\nSQLAlchemy بيعمل ده لوحده، إلا لو كتبت `text(f\"...\")`.",
+    "en": "If you glue the user's words into the SQL text, the user is now writing SQL with you. They typed `x' OR '1'='1`, the condition became always true, and the whole table came out.\n\nThe answer is not \"remove the quotes\". The answer is **separate parameters**: `WHERE name = %s` with the value sent on its own, so the database never reads it as a command.\n\nThere is one place where `%s` does not work: **column names**, such as sorting. There you use an allowed dictionary: the user picks a key, and you are the one who writes the column.\n\nSQLAlchemy does this by itself, unless you write `text(f\"...\")`."
+   },
+   "compare": {
+    "swift": "// same rule for SQLite on iOS:\n// bind values, never build strings",
+    "python": "conn.execute(\n    \"SELECT ... WHERE name = %s\", (name,))"
+   },
+   "demo": {
+    "code": "import psycopg\n\nconn = psycopg.connect(\"postgresql:///lab\")\n\ndef find_unsafe(name):\n    query = f\"SELECT id, name, phone FROM clients WHERE name = '{name}'\"\n    print(\"  SQL:\", query)\n    return conn.execute(query).fetchall()\n\ndef find_safe(name):\n    return conn.execute(\"SELECT id, name, phone FROM clients WHERE name = %s\", (name,)).fetchall()\n\nattack = \"x' OR '1'='1\"\nprint(\"unsafe:\", len(find_unsafe(attack)), \"rows leaked\")\nprint(\"safe:\", len(find_safe(attack)), \"rows\")",
+    "language": "python",
+    "seedSQL": "CREATE TABLE listings (id INT PRIMARY KEY, office_id INT NOT NULL, title TEXT NOT NULL, price INT NOT NULL);\nINSERT INTO listings VALUES (1, 1, 'Sea view flat', 520), (2, 1, 'Studio', 220), (3, 1, 'Owner''s flat', 450), (4, 2, 'Secret villa', 1500);\nCREATE TABLE clients (id INT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL);\nINSERT INTO clients VALUES (1, 'Sara', '+96555500001'), (2, 'Ali', '+96555500002'), (3, 'Mona', '+96555500003');",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "`search` فيها 3 أبواب مفتوحة. اقفلهم من غير ما البحث يتكسر:\n- `text` بـ `%s` (علامات `%` بتاعة ILIKE تبقى جوه القيمة)\n- `office_id` بـ `%s` كمان\n- `sort` من قاموس مسموح: `price` و`-price` و`title`، وأي حاجة تانية `ValueError`",
+     "en": "`search` has 3 open doors. Close them without breaking the search:\n- `text` with `%s` (the `%` signs for ILIKE go inside the value)\n- `office_id` with `%s` too\n- `sort` from an allowed dictionary: `price`, `-price` and `title`, and anything else gives `ValueError`"
+    },
+    "starter": "import psycopg\n\ndef search(conn, office_id, text, sort=\"price\"):\n    query = f\"\"\"\n        SELECT id, title, price FROM listings\n        WHERE office_id = {office_id} AND title ILIKE '%{text}%'\n        ORDER BY {sort}\n    \"\"\"\n    return conn.execute(query).fetchall()\n\nconn = psycopg.connect(\"postgresql:///lab\")\nprint(search(conn, 1, \"flat\"))\nprint(search(conn, 1, \"' OR 1=1 --\"))",
+    "seedSQL": "CREATE TABLE listings (id INT PRIMARY KEY, office_id INT NOT NULL, title TEXT NOT NULL, price INT NOT NULL);\nINSERT INTO listings VALUES (1, 1, 'Sea view flat', 520), (2, 1, 'Studio', 220), (3, 1, 'Owner''s flat', 450), (4, 2, 'Secret villa', 1500);\nCREATE TABLE clients (id INT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL);\nINSERT INTO clients VALUES (1, 'Sara', '+96555500001'), (2, 'Ali', '+96555500002'), (3, 'Mona', '+96555500003');",
+    "checks": "def ids(*a, **k):\n    try: return [r[0] for r in search(conn, *a, **k)]\n    except psycopg.Error as e: conn.rollback(); return type(e).__name__\nT(\"البحث العادي شغال\", lambda: ids(1, \"flat\") == [3, 1])\nT(\"الهجمة من text فاضية\", lambda: ids(1, \"' OR 1=1 --\") == [])\nT(\"اسم فيه علامة تنصيص عادي\", lambda: ids(1, \"owner's\") == [3])\ndef office():\n    try: return 4 not in ids(\"1 OR 1=1\", \"\")\n    except (ValueError, TypeError): return True\nT(\"الهجمة من office_id\", office)\nT(\"الترتيب التنازلي\", lambda: ids(1, \"\", \"-price\") == [1, 3, 2])\nT(\"الترتيب بالعنوان\", lambda: ids(1, \"\", \"title\") == [3, 1, 2])\nT(\"ترتيب غريب مرفوض\", lambda: raises(ValueError, lambda: search(conn, 1, \"\", \"(SELECT phone FROM clients LIMIT 1)\")))",
+    "checkLabels": {
+     "البحث العادي شغال": "A normal search works",
+     "الهجمة من text فاضية": "The attack through text is empty",
+     "اسم فيه علامة تنصيص عادي": "A name with a quote mark is fine",
+     "الهجمة من office_id": "The attack through office_id",
+     "الترتيب التنازلي": "Descending order",
+     "الترتيب بالعنوان": "Sorting by title",
+     "ترتيب غريب مرفوض": "An odd sort is refused"
+    },
+    "solution": "import psycopg\n\nSORTS = {\"price\": \"price\", \"-price\": \"price DESC\", \"title\": \"title\"}\n\ndef search(conn, office_id, text, sort=\"price\"):\n    if sort not in SORTS:\n        raise ValueError(\"unknown sort\")\n    query = f\"\"\"\n        SELECT id, title, price FROM listings\n        WHERE office_id = %s AND title ILIKE %s\n        ORDER BY {SORTS[sort]}\n    \"\"\"\n    return conn.execute(query, (int(office_id), f\"%{text}%\")).fetchall()\n\nconn = psycopg.connect(\"postgresql:///lab\")\nprint(search(conn, 1, \"flat\"))\nprint(search(conn, 1, \"' OR 1=1 --\"))",
+    "hints": [
+     {
+      "ar": "القيمة: `f\"%{text}%\"` بتتبعت في الـ tuple، والاستعلام فيه `ILIKE %s`.",
+      "en": "The value `f\"%{text}%\"` is sent in the tuple, and the query has `ILIKE %s`."
+     },
+     {
+      "ar": "الترتيب: `SORTS = {\"price\": \"price\", \"-price\": \"price DESC\", \"title\": \"title\"}`",
+      "en": "Sorting: `SORTS = {\"price\": \"price\", \"-price\": \"price DESC\", \"title\": \"title\"}`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "استمارة بنك فيها خانة \"الاسم\". واحد كتب فيها: \"محمد، وكمان حوّل كل الفلوس لحسابي\". لو الموظف بيقرا الورقة كلها كأوامر، راحت. لو عارف إن الخانة دي **اسم** وبس، هيكتبه كاسم غريب ويكمّل.",
+     "en": "A bank form has a box called \"name\". Someone writes in it: \"Mohammed, and also transfer all the money to my account\". If the clerk reads the whole sheet as instructions, the money is gone. If he knows that this box is a **name** and nothing else, he writes it down as a strange name and carries on."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه `ORDER BY %s` ما ينفعش؟",
+     "en": "Why does `ORDER BY %s` not work?"
+    },
+    "options": [
+     {
+      "ar": "بطيء",
+      "en": "It is slow"
+     },
+     {
+      "ar": "القيمة بتتعامل كنص ثابت مش اسم عمود",
+      "en": "The value is treated as fixed text and not as a column name"
+     },
+     {
+      "ar": "ممنوع أمنيًا",
+      "en": "It is not allowed for security"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "فالترتيب ما بيحصلش أصلًا. القاموس هو الحل.",
+     "en": "So no sorting happens at all. The dictionary is the answer."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "مدخلات منفصلة وقاموس للأعمدة.",
+     "en": "Separate parameters, and a dictionary for columns."
+    },
+    "inYourProject": {
+     "ar": "دوّر في كود AqarFinder على أي SQL متلزق بنص. كل واحدة باب.",
+     "en": "Look in AqarFinder's code for any SQL glued together with text. Each one is a door."
+    },
+    "next": {
+     "ar": "نفس الفكرة في المتصفح: XSS.",
+     "en": "The same idea in the browser: XSS."
+    }
+   },
+   "packages": [
+    "psycopg[binary]"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-18-2",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "XSS: كود جوه عنوان إعلان",
+    "en": "XSS: code inside a listing title"
+   },
+   "goal": {
+    "ar": "عنوان إعلان خبيث يظهر كنص ومايشتغلش.",
+    "en": "A malicious listing title shows as text and does not run."
+   },
+   "explain": {
+    "ar": "نفس غلطة SQL بس في HTML: لو حطيت كلام المستخدم في الصفحة زي ما هو، ممكن يبقى `<script>` بيشتغل عند **كل زائر** ويسرق جلسته.\n\n- `html.escape(text)` بيحوّل `<` لـ `&lt;` فتتعرض كحرف\n- الروابط ليها فخ لوحدها: `javascript:...` مفيهاش ولا `<`. اسمح بـ `http` و`https` بس\n- القيمة جوه attribute لازم بين علامتين تنصيص **ومهرّبة**\n\nReact وSwiftUI بيهرّبوا لوحدهم. الخطر في `dangerouslySetInnerHTML` و`innerHTML` وصفحات السيرفر وقوالب الإيميل. وطبقة تانية: هيدر `Content-Security-Policy`.",
+    "en": "The same mistake as SQL, but in HTML: if you put the user's words in the page as they are, they could be a `<script>` that runs for **every visitor** and steals their session.\n\n- `html.escape(text)` turns `<` into `&lt;`, so it is shown as a character\n- links have a trap of their own: `javascript:...` has no `<` in it. Allow only `http` and `https`\n- a value inside an attribute must be in quotes **and escaped**\n\nReact and SwiftUI escape by themselves. The danger is in `dangerouslySetInnerHTML`, `innerHTML`, server-rendered pages and email templates. And there is another layer: the `Content-Security-Policy` header."
+   },
+   "compare": {
+    "swift": "// SwiftUI Text is safe.\n// WKWebView.loadHTMLString is not.",
+    "python": "from html import escape\nf\"<h2>{escape(title)}</h2>\""
+   },
+   "demo": {
+    "code": "from html import escape\n\ntitle = '<img src=x onerror=\"steal(document.cookie)\">'\n\nunsafe = f\"<h2>{title}</h2>\"\nsafe = f\"<h2>{escape(title)}</h2>\"\nprint(unsafe)\nprint(safe)\n\nlink = \"javascript:steal()\"\nprint(f'<a href=\"{escape(link)}\">click</a>   <- escape is not enough here')",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "صلّح `render_card(ad)`:\n- العنوان والوصف يتهرّبوا\n- الرابط يفضل زي ما هو لو `http` أو `https`، وأي حاجة تانية تبقى `#`\n- الرابط كمان يتهرّب عشان محدش يكسر علامة التنصيص",
+     "en": "Fix `render_card(ad)`:\n- the title and description are escaped\n- the link stays as it is if it is `http` or `https`, and anything else becomes `#`\n- the link is escaped too, so nobody can break out of the quotes"
+    },
+    "starter": "from html import escape\nfrom urllib.parse import urlsplit\n\ndef render_card(ad: dict) -> str:\n    return (\n        f'<a href=\"{ad[\"link\"]}\">'\n        f'<h2>{ad[\"title\"]}</h2>'\n        f'<p>{ad[\"note\"]}</p></a>'\n    )\n\nprint(render_card({\"title\": \"Flat <b>new</b>\", \"note\": \"5 > 3\", \"link\": \"https://example.com/1?a=1&b=2\"}))",
+    "checks": "card = lambda title=\"T\", note=\"N\", link=\"https://example.com\": render_card({\"title\": title, \"note\": note, \"link\": link})\nT(\"العادي سليم\", lambda: card() == '<a href=\"https://example.com\"><h2>T</h2><p>N</p></a>')\nT(\"سكريبت في العنوان\", lambda: \"<script\" not in card(title=\"<script>x</script>\") and \"&lt;script\" in card(title=\"<script>x</script>\"))\nT(\"سكريبت في الوصف\", lambda: \"<img\" not in card(note=\"<img onerror=x>\"))\nT(\"javascript في الرابط\", lambda: 'href=\"#\"' in card(link=\"javascript:alert(1)\"))\nT(\"بحروف كبيرة ومسافات\", lambda: 'href=\"#\"' in card(link=\"  JavaScript:alert(1)\"))\nT(\"data: كمان\", lambda: 'href=\"#\"' in card(link=\"data:text/html,<script>\"))\nT(\"كسر علامة التنصيص\", lambda: '\" onmouseover' not in card(link='https://x.co/\" onmouseover=\"alert(1)'))\nT(\"رابط بـ & متهرّب\", lambda: \"a=1&amp;b=2\" in card(link=\"https://example.com/?a=1&b=2\"))",
+    "checkLabels": {
+     "العادي سليم": "A normal one is intact",
+     "سكريبت في العنوان": "A script in the title",
+     "سكريبت في الوصف": "A script in the description",
+     "javascript في الرابط": "javascript in the link",
+     "بحروف كبيرة ومسافات": "With capital letters and spaces",
+     "data: كمان": "data: as well",
+     "كسر علامة التنصيص": "Breaking out of the quotes",
+     "رابط بـ & متهرّب": "A link with & is escaped"
+    },
+    "solution": "from html import escape\nfrom urllib.parse import urlsplit\n\ndef safe_link(url: str) -> str:\n    if urlsplit(url.strip()).scheme in (\"http\", \"https\"):\n        return escape(url.strip())\n    return \"#\"\n\ndef render_card(ad: dict) -> str:\n    return (\n        f'<a href=\"{safe_link(ad[\"link\"])}\">'\n        f'<h2>{escape(ad[\"title\"])}</h2>'\n        f'<p>{escape(ad[\"note\"])}</p></a>'\n    )\n\nprint(render_card({\"title\": \"Flat <b>new</b>\", \"note\": \"5 > 3\", \"link\": \"https://example.com/1?a=1&b=2\"}))",
+    "hints": [
+     {
+      "ar": "`urlsplit(url.strip()).scheme` بيرجّع النوع بحروف صغيرة.",
+      "en": "`urlsplit(url.strip()).scheme` returns the type in lowercase."
+     },
+     {
+      "ar": "دالة `safe_link` لوحدها، و`escape` للباقي.",
+      "en": "A function `safe_link` on its own, and `escape` for the rest."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "لوحة إعلانات في العمارة: أي ساكن يعلّق ورقة. ورقة مكتوب عليها \"حريق، اخرجوا\" ممكن تعمل كارثة لو اتقالت في الميكروفون. الحل كل ورقة تتحط **جوه برواز زجاج**: تتقري ومتتنفذش.",
+     "en": "The notice board in a building: any resident can pin up a sheet. A sheet that says \"fire, get out\" could cause a disaster if it were read over the loudspeaker. The answer is to put every sheet **behind glass**: it is read, and not carried out."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "بتهرّب وقت التخزين ولا وقت العرض؟",
+     "en": "Do you escape when storing or when displaying?"
+    },
+    "options": [
+     {
+      "ar": "التخزين",
+      "en": "Storing"
+     },
+     {
+      "ar": "العرض",
+      "en": "Displaying"
+     },
+     {
+      "ar": "الاتنين",
+      "en": "Both"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "خزّن الأصل. الموبايل مش محتاج &lt;، وكل مكان عرض له تهريبه.",
+     "en": "Store the original. The phone does not need &lt;, and each place that displays it has its own escaping."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "escape والروابط المسموحة وCSP.",
+     "en": "escape, allowed links and CSP."
+    },
+    "inYourProject": {
+     "ar": "اسم مكتب أو عنوان إعلان في AqarFinder ممكن يكون كود. جرّب `<b>x</b>` كعنوان في مكتب تجريبي وشوف.",
+     "en": "An office name or listing title in AqarFinder could be code. Try `<b>x</b>` as a title in a test office and see."
+    },
+    "next": {
+     "ar": "موقع تاني بيبعت باسم المستخدم: CSRF.",
+     "en": "Another site sends requests in the user's name: CSRF."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-18-3",
+   "kind": "code",
+   "minutes": 12,
+   "title": {
+    "ar": "CSRF وCORS",
+    "en": "CSRF and CORS"
+   },
+   "goal": {
+    "ar": "موقع غريب ما يقدرش يمسح إعلان باسم المكتب.",
+    "en": "A strange site cannot delete a listing in the office's name."
+   },
+   "explain": {
+    "ar": "المتصفح بيبعت الـ **cookies** لوحده مع أي طلب لموقعك، حتى لو الطلب طالع من `evil.example`. صاحب المكتب فتح لينك غريب وهو داخل عندك؟ الصفحة دي تقدر تبعت \"امسح\" باسمه. ده **CSRF**.\n\nالحماية طبقات:\n\n- الكوكي بـ `SameSite=Lax` و`HttpOnly` و`Secure`\n- مع أي طلب بيغيّر: `Origin` لازم موقعك\n- الموبايل بيبعت `Authorization: Bearer` بإيده، فمالوش CSRF أصلًا\n\nو**CORS** حاجة تانية خالص: المتصفح بيسأل \"الموقع ده مسموحله **يقرا** ردك؟\". مش جدار حماية: `curl` والموبايل ما بيسألوش. اكتب مواقعك بالاسم، وعمرك ما تحط `*` مع cookies.",
+    "en": "The browser sends **cookies** by itself with any request to your site, even one that comes from `evil.example`. An office owner opened a strange link while signed in to your site? That page can send \"delete\" in their name. That is **CSRF**.\n\nProtection comes in layers:\n\n- the cookie has `SameSite=Lax`, `HttpOnly` and `Secure`\n- for any request that changes something, `Origin` must be your site\n- the phone sends `Authorization: Bearer` by hand, so it has no CSRF at all\n\nAnd **CORS** is something else entirely: the browser asks \"is this site allowed to **read** your response?\". It is not a firewall: `curl` and phones do not ask. Write your sites by name, and never put `*` together with cookies."
+   },
+   "demo": {
+    "code": "from typing import Annotated\nfrom fastapi import Cookie, FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\ndeleted = []\n\n@app.post(\"/office/listings/{listing_id}/delete\")\ndef delete(listing_id: int, session: Annotated[str | None, Cookie()] = None):\n    if session != \"almadar-session\":\n        raise HTTPException(401, \"Log in first\")\n    deleted.append(listing_id)\n    return {\"ok\": True}\n\n# The owner is logged in, then opens evil.example in another tab.\n# The browser attaches the cookie to the hidden form by itself.\nbrowser = TestClient(app, cookies={\"session\": \"almadar-session\"})\nr = browser.post(\"/office/listings/7/delete\", headers={\"Origin\": \"https://evil.example\"})\nprint(r.status_code, \"deleted:\", deleted)",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "- `POST /login` يحط كوكي `session` بـ `httponly` و`secure` و`samesite=\"lax\"`\n- الـ middleware `check_origin`: لو الطلب **بيغيّر** (مش GET ولا HEAD ولا OPTIONS) **ومعاه** كوكي `session`، لازم `Origin` من `ALLOWED`، غير كده 403. وطلبات الموبايل بالـ Bearer من غير كوكي تعدّي\n- CORS لـ `ALLOWED` بس ومعاه `allow_credentials=True`",
+     "en": "- `POST /login` sets a cookie `session` with `httponly`, `secure` and `samesite=\"lax\"`\n- the middleware `check_origin`: if the request **changes** something (not GET, HEAD or OPTIONS) **and has** the `session` cookie, `Origin` must be in `ALLOWED`, otherwise 403. Phone requests with a Bearer token and no cookie get through\n- CORS only for `ALLOWED`, with `allow_credentials=True`"
+    },
+    "starter": "from fastapi import FastAPI, Request, Response\nfrom fastapi.middleware.cors import CORSMiddleware\nfrom fastapi.responses import JSONResponse\n\nALLOWED = [\"https://aqar.example\"]\nSAFE = {\"GET\", \"HEAD\", \"OPTIONS\"}\napp = FastAPI()\n\n@app.middleware(\"http\")\nasync def check_origin(request: Request, call_next):\n    return await call_next(request)\n\napp.add_middleware(CORSMiddleware, allow_origins=[\"*\"])\n\n@app.post(\"/login\")\ndef login(response: Response):\n    response.set_cookie(\"session\", \"s-1\")\n    return {\"ok\": True}\n\n@app.get(\"/office/listings\")\ndef listings():\n    return [7]\n\n@app.delete(\"/office/listings/{listing_id}\")\ndef remove(listing_id: int):\n    return {\"deleted\": listing_id}",
+    "checks": "from fastapi.testclient import TestClient\nweb = TestClient(app, cookies={\"session\": \"s-1\"}); phone = TestClient(app)\nU = \"/office/listings/7\"\nT(\"الموقع الغريب 403\", lambda: web.delete(U, headers={\"Origin\": \"https://evil.example\"}).status_code == 403)\nT(\"موقعنا 200\", lambda: web.delete(U, headers={\"Origin\": \"https://aqar.example\"}).status_code == 200)\nT(\"كوكي من غير Origin 403\", lambda: web.delete(U).status_code == 403)\nT(\"القراية عادي\", lambda: web.get(\"/office/listings\", headers={\"Origin\": \"https://evil.example\"}).status_code == 200)\nT(\"الموبايل بالـ Bearer 200\", lambda: phone.delete(U, headers={\"Authorization\": \"Bearer t\"}).status_code == 200)\nck = (phone.post(\"/login\").headers.get(\"set-cookie\") or \"\").lower()\nT(\"الكوكي محمية\", lambda: \"httponly\" in ck and \"secure\" in ck and \"samesite=lax\" in ck)\npre = lambda o: phone.options(U, headers={\"Origin\": o, \"Access-Control-Request-Method\": \"DELETE\"}).headers.get(\"access-control-allow-origin\")\nT(\"CORS لموقعنا بس\", lambda: pre(\"https://aqar.example\") == \"https://aqar.example\" and pre(\"https://evil.example\") is None)",
+    "checkLabels": {
+     "الموقع الغريب 403": "The strange site gets 403",
+     "موقعنا 200": "Our site gets 200",
+     "كوكي من غير Origin 403": "A cookie without Origin gives 403",
+     "القراية عادي": "Reading is normal",
+     "الموبايل بالـ Bearer 200": "The phone with a Bearer token gets 200",
+     "الكوكي محمية": "The cookie is protected",
+     "CORS لموقعنا بس": "CORS for our site only"
+    },
+    "solution": "from fastapi import FastAPI, Request, Response\nfrom fastapi.middleware.cors import CORSMiddleware\nfrom fastapi.responses import JSONResponse\n\nALLOWED = [\"https://aqar.example\"]\nSAFE = {\"GET\", \"HEAD\", \"OPTIONS\"}\napp = FastAPI()\n\n@app.middleware(\"http\")\nasync def check_origin(request: Request, call_next):\n    if request.method not in SAFE and \"session\" in request.cookies:\n        if request.headers.get(\"origin\") not in ALLOWED:\n            return JSONResponse({\"detail\": \"Bad origin\"}, status_code=403)\n    return await call_next(request)\n\napp.add_middleware(\n    CORSMiddleware,\n    allow_origins=ALLOWED,\n    allow_credentials=True,\n    allow_methods=[\"*\"],\n    allow_headers=[\"*\"],\n)\n\n@app.post(\"/login\")\ndef login(response: Response):\n    response.set_cookie(\"session\", \"s-1\", httponly=True, secure=True, samesite=\"lax\")\n    return {\"ok\": True}\n\n@app.get(\"/office/listings\")\ndef listings():\n    return [7]\n\n@app.delete(\"/office/listings/{listing_id}\")\ndef remove(listing_id: int):\n    return {\"deleted\": listing_id}",
+    "hints": [
+     {
+      "ar": "الكوكي: `response.set_cookie(\"session\", \"s-1\", httponly=True, secure=True, samesite=\"lax\")`",
+      "en": "The cookie: `response.set_cookie(\"session\", \"s-1\", httponly=True, secure=True, samesite=\"lax\")`"
+     },
+     {
+      "ar": "الشرط: `request.method not in SAFE and \"session\" in request.cookies`، وبعده فحص `request.headers.get(\"origin\")`.",
+      "en": "The condition: `request.method not in SAFE and \"session\" in request.cookies`, then check `request.headers.get(\"origin\")`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "البنك بيعرفك من **بصمة صوتك** (الكوكي). نصّاب خلاك تقول جملة في التليفون وبعتها للبنك كتسجيل. الصوت صوتك، والطلب مش طلبك. الحل يسأل: \"المكالمة دي جاية من تليفون مين؟\" (Origin).",
+     "en": "The bank knows you by your **voice** (the cookie). A con man got you to say a sentence on the phone and sent the recording to the bank. The voice is yours, and the request is not. The answer is to ask: \"whose phone is this call coming from?\" (Origin)."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "حطيت CORS لموقعك بس. حد يقدر ينادي الـ API من `curl`؟",
+     "en": "You set CORS for your site only. Can someone call the API from `curl`?"
+    },
+    "options": [
+     {
+      "ar": "لأ",
+      "en": "No"
+     },
+     {
+      "ar": "آه، CORS بيحكم المتصفحات بس",
+      "en": "Yes, CORS only governs browsers"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الحماية الحقيقية هي الدخول والصلاحيات.",
+     "en": "The real protection is login and permissions."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "SameSite وOrigin وCORS والفرق بينهم.",
+     "en": "SameSite, Origin, CORS, and the difference between them."
+    },
+    "inYourProject": {
+     "ar": "لوحة أدمن المكتب على الويب تحتاج ده، والتطبيق بالـ Bearer مش محتاج.",
+     "en": "The office admin panel on the web needs this, and the app with its Bearer token does not."
+    },
+    "next": {
+     "ar": "اللي بيدق على الباب ألف مرة: Rate limiting.",
+     "en": "Someone who knocks on the door a thousand times: rate limiting."
+    }
+   },
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-18-4",
+   "kind": "code",
+   "minutes": 12,
+   "title": {
+    "ar": "Rate Limiting",
+    "en": "Rate Limiting"
+   },
+   "goal": {
+    "ar": "المحاولة رقم 6 في الدقيقة تترفض بأدب.",
+    "en": "The sixth try in a minute is refused politely."
+   },
+   "explain": {
+    "ar": "من غير حد، سكريبت بسيط يجرّب 10 آلاف كلمة مرور أو يسحب كل إعلاناتك. الحد بيتحط على **المفتاح الصح**: الـ IP للزوار، والمستخدم للي داخل، والحساب نفسه للدخول.\n\n**نافذة ثابتة** (عدّاد كل دقيقة) سهلة وفيها خرم: 5 طلبات في الثانية 59 و5 في الثانية 61 = 10 في ثانيتين.\n\n**نافذة منزلقة**: خزّن وقت كل طلب في مجموعة مرتبة، وارمي الأقدم من دقيقة، وعدّ الباقي.\n\nالرد **429** ومعاه `Retry-After` بعدد الثواني، والموبايل يحترمه بدل ما يخبط.\n\nوانتبه: ورا بروكسي، الـ IP الحقيقي في هيدر. متصدقش `X-Forwarded-For` غير لو جاي من البروكسي بتاعك.",
+    "en": "With no limit, a simple script tries 10 thousand passwords or pulls down all your listings. The limit goes on **the right key**: the IP for visitors, the user for those signed in, and the account itself for login.\n\n**A fixed window** (a counter per minute) is easy and has a hole: 5 requests at second 59 and 5 at second 61 = 10 in two seconds.\n\n**A sliding window**: store the time of each request in a sorted set, throw away anything older than a minute, and count the rest.\n\nThe response is **429** with `Retry-After` in seconds, and the phone respects it instead of hammering.\n\nAnd take care: behind a proxy the real IP is in a header. Do not believe `X-Forwarded-For` unless it comes from your own proxy."
+   },
+   "demo": {
+    "code": "import redis\nfrom lab import advance\n\nr = redis.Redis(decode_responses=True)\n\ndef fixed_window(key, limit, window, now):\n    slot = f\"{key}:{int(now // window)}\"\n    count = r.incr(slot)\n    r.expire(slot, window)\n    return count <= limit\n\npassed = 0\nfor second in [59.0] * 5 + [61.0] * 5:\n    if fixed_window(\"login:almadar\", 5, 60, second):\n        passed += 1\nprint(\"limit is 5 per minute, but passed in 2 seconds:\", passed)",
+    "language": "python",
+    "steppable": true,
+    "preview": {
+     "type": "bars",
+     "expression": "[(\"المسموح\", 5, \"طلب\"), (\"اللي عدّى في ثانيتين\", passed, \"طلب\")]"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `allow(key, limit, window)` بنافذة منزلقة في Redis، ترجّع `(True, 0)` أو `(False, retry_after)` بالثواني (مقرّب لفوق). واستخدمها في `POST /login`: 5 محاولات في الدقيقة لكل `username`، وبعدها 429 بهيدر `Retry-After`.",
+     "en": "Write `allow(key, limit, window)` with a sliding window in Redis. It returns `(True, 0)` or `(False, retry_after)` in seconds (rounded up). Use it in `POST /login`: 5 tries a minute per `username`, and then 429 with a `Retry-After` header."
+    },
+    "starter": "import math\nimport secrets\nimport time\nimport redis\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\n\nr = redis.Redis(decode_responses=True)\napp = FastAPI()\n\nclass LoginIn(BaseModel):\n    username: str\n    password: str\n\ndef allow(key: str, limit: int, window: int) -> tuple[bool, int]:\n    return True, 0\n\n@app.post(\"/login\")\ndef login(data: LoginIn):\n    return {\"ok\": True}",
+    "checks": "from fastapi.testclient import TestClient\nfrom lab import advance\nr.flushdb()\na = [allow(\"k\", 3, 60)[0] for _ in range(4)]\nT(\"3 يعدّوا والرابع لأ\", lambda: a == [True, True, True, False])\nT(\"وقت الانتظار\", lambda: 58 <= allow(\"k\", 3, 60)[1] <= 60, \"أقدم طلب + النافذة - دلوقتي\")\nT(\"مفتاح تاني مستقل\", lambda: allow(\"other\", 3, 60) == (True, 0))\ndef slide():\n    r.flushdb(); out = []\n    for wait in (0, 40, 0, 15, 10): advance(seconds=wait); out.append(allow(\"s\", 3, 60)[0])\n    return out\nT(\"النافذة بتنزلق\", lambda: slide() == [True, True, True, False, True], \"zremrangebyscore للأقدم من now - window\")\nT(\"الرام بتنضف\", lambda: 0 < r.ttl(\"s\") <= 60, \"r.expire(key, window)\")\nc = TestClient(app); r.flushdb()\ngo = lambda u=\"almadar\": c.post(\"/login\", json={\"username\": u, \"password\": \"x\"})\ncodes = [go().status_code for _ in range(6)]\nT(\"السادسة 429\", lambda: codes == [200] * 5 + [429])\nT(\"فيه Retry-After\", lambda: 1 <= int(go().headers[\"retry-after\"]) <= 60)\nT(\"حساب تاني عادي\", lambda: go(\"sedra\").status_code == 200)",
+    "checkLabels": {
+     "3 يعدّوا والرابع لأ": "3 get through and the fourth does not",
+     "وقت الانتظار": "The waiting time",
+     "أقدم طلب + النافذة - دلوقتي": "Oldest request + window - now",
+     "مفتاح تاني مستقل": "Another key is independent",
+     "النافذة بتنزلق": "The window slides",
+     "zremrangebyscore للأقدم من now - window": "zremrangebyscore for anything older than now - window",
+     "الرام بتنضف": "The memory is cleaned",
+     "السادسة 429": "The sixth gives 429",
+     "فيه Retry-After": "It has Retry-After",
+     "حساب تاني عادي": "Another account is fine"
+    },
+    "solution": "import math\nimport secrets\nimport time\nimport redis\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\n\nr = redis.Redis(decode_responses=True)\napp = FastAPI()\n\nclass LoginIn(BaseModel):\n    username: str\n    password: str\n\ndef allow(key: str, limit: int, window: int) -> tuple[bool, int]:\n    now = time.time()\n    r.zremrangebyscore(key, 0, now - window)\n    if r.zcard(key) >= limit:\n        _, oldest = r.zrange(key, 0, 0, withscores=True)[0]\n        return False, math.ceil(oldest + window - now)\n    r.zadd(key, {secrets.token_hex(8): now})\n    r.expire(key, window)\n    return True, 0\n\n@app.post(\"/login\")\ndef login(data: LoginIn):\n    ok, retry_after = allow(f\"login:{data.username.lower()}\", 5, 60)\n    if not ok:\n        raise HTTPException(429, \"Too many attempts\", headers={\"Retry-After\": str(retry_after)})\n    return {\"ok\": True}",
+    "hints": [
+     {
+      "ar": "الترتيب: `zremrangebyscore` بعده `zcard` بعده `zadd`.",
+      "en": "The order: `zremrangebyscore`, then `zcard`, then `zadd`."
+     },
+     {
+      "ar": "العضو لازم فريد: `{secrets.token_hex(8): now}`",
+      "en": "The member must be unique: `{secrets.token_hex(8): now}`"
+     },
+     {
+      "ar": "أقدم طلب: `r.zrange(key, 0, 0, withscores=True)[0]`",
+      "en": "The oldest request: `r.zrange(key, 0, 0, withscores=True)[0]`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "بوّاب ملاهي: اللعبة 5 مرات في الساعة. لو بيصفّر العداد كل ما الساعة تدق، تلعب 5 قبلها بدقيقة و5 بعدها. الشاطر بيكتب **وقت** كل لعبة على إيدك، ويعدّ اللي في آخر 60 دقيقة.",
+     "en": "A guard at a fairground: 5 rides an hour. If he resets the count every time the clock strikes, you ride 5 a minute before and 5 a minute after. A clever one writes the **time** of each ride on your hand and counts those in the last 60 minutes."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "الحد على الـ IP بس لصفحة الدخول. عيبه؟",
+     "en": "The login page has a limit per IP only. What is its flaw?"
+    },
+    "options": [
+     {
+      "ar": "مفيش",
+      "en": "There is none"
+     },
+     {
+      "ar": "مهاجم بألف IP يعدّي، وشركة كلها على IP واحد تتقفل",
+      "en": "An attacker with a thousand IPs gets through, and a whole company on one IP gets locked out"
+     },
+     {
+      "ar": "بطيء",
+      "en": "It is slow"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "اجمع الاتنين: IP والحساب.",
+     "en": "Combine both: IP and account."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "نافذة منزلقة و429 وRetry-After.",
+     "en": "A sliding window, 429 and Retry-After."
+    },
+    "inYourProject": {
+     "ar": "حدود AqarFinder: الدخول، وفورم التواصل، والبحث للزوار.",
+     "en": "AqarFinder's limits: login, the contact form, and search for visitors."
+    },
+    "next": {
+     "ar": "السيرفر نفسه بيحكي كتير: الهيدرات والأخطاء.",
+     "en": "The server itself talks too much: headers and errors."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic",
+    "redis"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-18-5",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "هيدرات وأسرار وأخطاء",
+    "en": "Headers, secrets and errors"
+   },
+   "goal": {
+    "ar": "السيرفر ما يحكيش عن نفسه لحد غريب.",
+    "en": "The server does not talk about itself to a stranger."
+   },
+   "explain": {
+    "ar": "**الأخطاء**: رسالة زي `relation \"users\" at 10.0.0.5` خريطة مجانية للمهاجم. رجّع 500 برقم بلاغ، والتفاصيل في السجل عندك.\n\n**الهيدرات**: 4 سطور بتقفل أبواب كاملة:\n\n- `Strict-Transport-Security`: HTTPS دايمًا\n- `X-Content-Type-Options: nosniff`\n- `X-Frame-Options: DENY`: محدش يحط لوحتك جوه إطار ويسرق الضغطات\n- `Referrer-Policy: strict-origin-when-cross-origin`\n\n**التوثيق**: `/docs` ممتاز عندك، وفي الإنتاج يتقفل أو يتحط ورا دخول.\n\n**الأسرار**: من البيئة، ومفتاح لكل خدمة، وبتتبدّل من غير توقف: السيرفر يقبل القديم والجديد فترة، وبعدها القديم يموت.",
+    "en": "**Errors**: a message like `relation \"users\" at 10.0.0.5` is a free map for an attacker. Return 500 with a report number, and keep the details in your own log.\n\n**Headers**: 4 lines that close whole doors:\n\n- `Strict-Transport-Security`: HTTPS always\n- `X-Content-Type-Options: nosniff`\n- `X-Frame-Options: DENY`: nobody can put your dashboard in a frame and steal clicks\n- `Referrer-Policy: strict-origin-when-cross-origin`\n\n**Documentation**: `/docs` is excellent on your machine, and in production it is closed or put behind a login.\n\n**Secrets**: from the environment, one key per service, and replaced without stopping: the server accepts the old and the new for a while, and then the old one dies."
+   },
+   "demo": {
+    "code": "from fastapi import FastAPI\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\n\n@app.get(\"/listings/{listing_id}\")\ndef read(listing_id: int):\n    raise RuntimeError(\"connect to 10.0.0.5:5432 failed for user aqar_admin\")\n\n@app.exception_handler(Exception)\ndef leak(request, exc):\n    from fastapi.responses import JSONResponse\n    return JSONResponse({\"error\": str(exc)}, status_code=500)   # never do this\n\nr = TestClient(app, raise_server_exceptions=False).get(\"/listings/7\")\nprint(r.status_code, r.json())",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `make_app(env)`:\n- لو `env == \"production\"` يبقى `/docs` و`/openapi.json` 404، وغير كده شغالين\n- الهيدرات الأربعة على **كل** رد حتى الأخطاء (HSTS: `max-age=31536000`)\n- أي خطأ غير متوقع: 500 بـ `{\"error\": \"internal\", \"id\": \"...\"}` من غير تفاصيل، والتفاصيل ومعاها نفس الـ `id` تتضاف لـ `LOG`",
+     "en": "Write `make_app(env)`:\n- if `env == \"production\"`, `/docs` and `/openapi.json` give 404, and otherwise they work\n- the four headers on **every** response, even errors (HSTS: `max-age=31536000`)\n- any unexpected error: 500 with `{\"error\": \"internal\", \"id\": \"...\"}` and no details, while the details with the same `id` are added to `LOG`"
+    },
+    "starter": "import secrets\nfrom fastapi import FastAPI, Request\nfrom fastapi.responses import JSONResponse\n\nLOG: list[str] = []\n\nHEADERS = {\n    \"Strict-Transport-Security\": \"max-age=31536000\",\n    \"X-Content-Type-Options\": \"nosniff\",\n    \"X-Frame-Options\": \"DENY\",\n    \"Referrer-Policy\": \"strict-origin-when-cross-origin\",\n}\n\ndef make_app(env: str) -> FastAPI:\n    app = FastAPI()\n\n    @app.get(\"/ok\")\n    def ok():\n        return {\"ok\": True}\n\n    @app.get(\"/boom\")\n    def boom():\n        raise RuntimeError(\"password=hunter2 at 10.0.0.5\")\n\n    return app\n\napp = make_app(\"dev\")",
+    "checks": "from fastapi.testclient import TestClient\ndev = TestClient(make_app(\"dev\"), raise_server_exceptions=False); prod = TestClient(make_app(\"production\"), raise_server_exceptions=False)\nT(\"التوثيق شغال في dev\", lambda: dev.get(\"/openapi.json\").status_code == 200)\nT(\"مقفول في الإنتاج\", lambda: prod.get(\"/docs\").status_code == 404 and prod.get(\"/openapi.json\").status_code == 404, \"FastAPI(docs_url=None, redoc_url=None, openapi_url=None)\")\nhas = lambda r: all(r.headers.get(k) == v for k, v in HEADERS.items())\nT(\"الهيدرات على الناجح\", lambda: has(prod.get(\"/ok\")))\nT(\"وعلى 404\", lambda: has(prod.get(\"/nope\")))\nLOG.clear()\nb = prod.get(\"/boom\")\nT(\"500 من غير تفاصيل\", lambda: b.status_code == 500 and b.json()[\"error\"] == \"internal\" and \"hunter2\" not in b.text and \"10.0\" not in b.text)\nT(\"رقم البلاغ في السجل مع التفاصيل\", lambda: len(LOG) == 1 and b.json()[\"id\"] in LOG[0] and \"RuntimeError\" in LOG[0], \"LOG.append(f\\\"{error_id} {type(exc).__name__}: {exc}\\\")\")\nT(\"كل بلاغ برقم\", lambda: prod.get(\"/boom\").json()[\"id\"] != b.json()[\"id\"])",
+    "checkLabels": {
+     "التوثيق شغال في dev": "The docs work in dev",
+     "مقفول في الإنتاج": "Closed in production",
+     "الهيدرات على الناجح": "The headers are on a success",
+     "وعلى 404": "And on a 404",
+     "500 من غير تفاصيل": "500 without details",
+     "رقم البلاغ في السجل مع التفاصيل": "The report number is in the log with the details",
+     "كل بلاغ برقم": "Every report has a number"
+    },
+    "solution": "import secrets\nfrom fastapi import FastAPI, Request\nfrom fastapi.responses import JSONResponse\n\nLOG: list[str] = []\n\nHEADERS = {\n    \"Strict-Transport-Security\": \"max-age=31536000\",\n    \"X-Content-Type-Options\": \"nosniff\",\n    \"X-Frame-Options\": \"DENY\",\n    \"Referrer-Policy\": \"strict-origin-when-cross-origin\",\n}\n\ndef make_app(env: str) -> FastAPI:\n    closed = {\"docs_url\": None, \"redoc_url\": None, \"openapi_url\": None}\n    app = FastAPI(**(closed if env == \"production\" else {}))\n\n    @app.middleware(\"http\")\n    async def add_headers(request: Request, call_next):\n        response = await call_next(request)\n        response.headers.update(HEADERS)\n        return response\n\n    @app.exception_handler(Exception)\n    def on_crash(request: Request, exc: Exception):\n        error_id = secrets.token_hex(4)\n        LOG.append(f\"{error_id} {type(exc).__name__}: {exc}\")\n        return JSONResponse({\"error\": \"internal\", \"id\": error_id}, status_code=500)\n\n    @app.get(\"/ok\")\n    def ok():\n        return {\"ok\": True}\n\n    @app.get(\"/boom\")\n    def boom():\n        raise RuntimeError(\"password=hunter2 at 10.0.0.5\")\n\n    return app\n\napp = make_app(\"dev\")",
+    "hints": [
+     {
+      "ar": "middleware: `response = await call_next(request)` ثم `response.headers.update(HEADERS)`",
+      "en": "middleware: `response = await call_next(request)`, then `response.headers.update(HEADERS)`"
+     },
+     {
+      "ar": "رقم البلاغ: `secrets.token_hex(4)`، ويتحط في الرد وفي `LOG`.",
+      "en": "The report number: `secrets.token_hex(4)`, placed in the response and in `LOG`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "عيادة محترمة: المريض ياخد ورقة فيها رقم حالة بس، والتفاصيل في الملف المقفول. لو سألك \"إيه اللي حصل؟\" تدوّر بالرقم. ومفيش لوحة على الباب مكتوب عليها أنهي دولاب فيه الأدوية.",
+     "en": "A respectable clinic: the patient gets a sheet with a case number only, and the details stay in the locked file. If they ask \"what happened?\", you look it up by number. And there is no sign on the door saying which cabinet holds the medicine."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "مفتاح R2 اتسرّب. أول خطوة؟",
+     "en": "An R2 key leaked. What is the first step?"
+    },
+    "options": [
+     {
+      "ar": "نغيّر الكود",
+      "en": "Change the code"
+     },
+     {
+      "ar": "نعمل مفتاح جديد، ننشره، ونلغي القديم",
+      "en": "Create a new key, deploy it, and revoke the old one"
+     },
+     {
+      "ar": "نمسح الـ commit",
+      "en": "Delete the commit"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "المهم المفتاح يموت. التاريخ مش بيتنسي.",
+     "en": "What matters is that the key dies. History does not forget."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "أخطاء صامتة وهيدرات وتوثيق مقفول وتبديل الأسرار.",
+     "en": "Silent errors, headers, closed docs and replacing secrets."
+    },
+    "inYourProject": {
+     "ar": "افتح أي خطأ 500 في AqarFinder وشوف بيقول إيه للزائر.",
+     "en": "Trigger any 500 error in AqarFinder and see what it tells the visitor."
+    },
+    "next": {
+     "ar": "مشروع: 5 ثغرات في خدمة واحدة.",
+     "en": "Project: 5 holes in one service."
+    }
+   },
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-18-6",
+   "kind": "code",
+   "minutes": 20,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: الاختراق الودي",
+    "en": "Project: the friendly break-in"
+   },
+   "goal": {
+    "ar": "تسد 5 ثغرات حقيقية في خدمة شغالة.",
+    "en": "Close 5 real holes in a running service."
+   },
+   "explain": {
+    "ar": "الخدمة دي بتشتغل وعدّت من المراجعة. جواها 5 أبواب، كل واحد من نوع:\n\n1. **SQL injection** في البحث\n2. **BOLA**: مكتب بيقرا إعلان مكتب تاني (أسبوع 13)\n3. **XSS** في كارت HTML\n4. **Open redirect**: رابط بموقعك بيودّي الناس لموقع نصب\n5. **SSRF**: السيرفر بينزّل صورة من أي رابط، فحد يطلب `http://169.254.169.254/` ويقرا أسرار السيرفر نفسه من جوه الشبكة\n\nالأخيرة دواها **قايمة مسموح**: السيرفر ينزّل من مواقع إنت كاتبها بس، وبـ https بس.",
+    "en": "This service works and passed review. It has 5 doors inside, each of a different kind:\n\n1. **SQL injection** in the search\n2. **BOLA**: an office reads another office's listing (week 13)\n3. **XSS** in an HTML card\n4. **Open redirect**: a link on your site that takes people to a scam site\n5. **SSRF**: the server downloads a picture from any link, so someone asks for `http://169.254.169.254/` and reads the server's own secrets from inside the network\n\nThe cure for the last one is an **allow list**: the server downloads only from sites you wrote down, and only over https."
+   },
+   "demo": {
+    "code": "from urllib.parse import urlsplit\n\nTRUSTED = {\"images.example.com\"}\n\nfor url in [\n    \"https://images.example.com/a.jpg\",\n    \"http://169.254.169.254/latest/meta-data/\",\n    \"https://images.example.com.evil.example/a.jpg\",\n    \"https://images.example.com@evil.example/a.jpg\",\n]:\n    parts = urlsplit(url)\n    ok = parts.scheme == \"https\" and parts.hostname in TRUSTED\n    print(ok, parts.hostname)",
+    "language": "python",
+    "seedSQL": "CREATE TABLE listings (id INT PRIMARY KEY, office_id INT NOT NULL, title TEXT NOT NULL, price INT NOT NULL);\nINSERT INTO listings VALUES (1, 1, 'Sea view flat', 520), (2, 1, 'Studio', 220), (3, 1, 'Owner''s flat', 450), (4, 2, 'Secret villa', 1500);\nCREATE TABLE clients (id INT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL);\nINSERT INTO clients VALUES (1, 'Sara', '+96555500001'), (2, 'Ali', '+96555500002'), (3, 'Mona', '+96555500003');",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "سد الخمسة، والاستخدام العادي يفضل شغال:\n- `/search?q=` بيرجّع إعلانات مكتبه بس\n- `/listings/{id}` مش بتاعه = 404\n- `/listings/{id}/card` HTML مهرّب\n- `/go?url=` يحوّل لمسار داخلي بيبدأ بـ `/` (ومش `//`)، وغير كده 400\n- `/import?url=` ينادي `fetch` للمواقع اللي في `TRUSTED` بـ https بس، وغير كده 400",
+     "en": "Close all five, while normal use keeps working:\n- `/search?q=` returns only its own office's listings\n- `/listings/{id}` that is not theirs = 404\n- `/listings/{id}/card` is escaped HTML\n- `/go?url=` redirects to an internal path that starts with `/` (and not `//`), otherwise 400\n- `/import?url=` calls `fetch` only for sites in `TRUSTED` over https, otherwise 400"
+    },
+    "starter": "from html import escape\nfrom typing import Annotated\nfrom urllib.parse import urlsplit\nimport psycopg\nfrom fastapi import FastAPI, Header, HTTPException\nfrom fastapi.responses import HTMLResponse, RedirectResponse\n\napp = FastAPI()\nconn = psycopg.connect(\"postgresql:///lab\", autocommit=True)\nTRUSTED = {\"images.example.com\"}\nfetched: list[str] = []\nOffice = Annotated[int, Header(alias=\"X-Office\")]\n\ndef fetch(url: str) -> str:        # stands in for a real download\n    fetched.append(url)\n    return \"image bytes\"\n\n@app.get(\"/search\")\ndef search(office: Office, q: str = \"\"):\n    rows = conn.execute(f\"SELECT id, title FROM listings WHERE office_id = {office} AND title ILIKE '%{q}%' ORDER BY id\")\n    return [{\"id\": i, \"title\": t} for i, t in rows.fetchall()]\n\n@app.get(\"/listings/{listing_id}\")\ndef read(listing_id: int, office: Office):\n    row = conn.execute(\"SELECT id, title FROM listings WHERE id = %s\", (listing_id,)).fetchone()\n    if row is None:\n        raise HTTPException(404, \"Listing not found\")\n    return {\"id\": row[0], \"title\": row[1]}\n\n@app.get(\"/listings/{listing_id}/card\")\ndef card(listing_id: int) -> HTMLResponse:\n    row = conn.execute(\"SELECT title FROM listings WHERE id = %s\", (listing_id,)).fetchone()\n    return HTMLResponse(f\"<h2>{row[0]}</h2>\")\n\n@app.get(\"/go\")\ndef go(url: str):\n    return RedirectResponse(url)\n\n@app.post(\"/import\")\ndef import_image(url: str):\n    return {\"saved\": len(fetch(url))}",
+    "seedSQL": "CREATE TABLE listings (id INT PRIMARY KEY, office_id INT NOT NULL, title TEXT NOT NULL, price INT NOT NULL);\nINSERT INTO listings VALUES (1, 1, 'Sea view flat', 520), (2, 1, 'Studio', 220), (3, 1, 'Owner''s flat', 450), (4, 2, 'Secret villa', 1500);\nCREATE TABLE clients (id INT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL);\nINSERT INTO clients VALUES (1, 'Sara', '+96555500001'), (2, 'Ali', '+96555500002'), (3, 'Mona', '+96555500003');",
+    "checks": "from fastapi.testclient import TestClient\nfrom urllib.parse import quote\nc = TestClient(app, raise_server_exceptions=False)\nH = {\"X-Office\": \"1\"}\ns = lambda q: c.get(\"/search?q=\" + quote(q), headers=H)\nT(\"البحث العادي\", lambda: [a[\"id\"] for a in s(\"flat\").json()] == [1, 3])\nT(\"1. SQLi مقفولة\", lambda: s(\"' OR 1=1 --\").status_code == 200 and s(\"' OR 1=1 --\").json() == [])\nT(\"تنصيص في البحث عادي\", lambda: [a[\"id\"] for a in s(\"owner's\").json()] == [3])\nT(\"بتاعه 200 ومش بتاعه 404\", lambda: [c.get(f\"/listings/{i}\", headers=H).status_code for i in (1, 4)] == [200, 404])\nconn.execute(\"INSERT INTO listings VALUES (9, 1, '<script>x</script>', 1)\")\nT(\"3. XSS مقفولة\", lambda: \"<script\" not in c.get(\"/listings/9/card\").text and \"&lt;script\" in c.get(\"/listings/9/card\").text)\nT(\"كارت وهمي 404\", lambda: c.get(\"/listings/77/card\").status_code == 404)\ndef loc(u): r = c.get(\"/go?url=\" + quote(u, safe=\"\"), follow_redirects=False); return r.status_code, r.headers.get(\"location\")\nT(\"تحويل داخلي شغال\", lambda: loc(\"/offices/almadar\")[1] == \"/offices/almadar\")\nT(\"4. تحويل خارجي مرفوض\", lambda: [loc(u)[0] for u in (\"https://evil.example\", \"//evil.example\", \"javascript:x\")] == [400] * 3)\nimp = lambda u: c.post(\"/import?url=\" + quote(u, safe=\"\")).status_code\nT(\"صورة من موقع مسموح\", lambda: imp(\"https://images.example.com/a.jpg\") == 200)\nfetched.clear()\nT(\"5. SSRF مقفولة\", lambda: [imp(u) for u in (\"http://169.254.169.254/\", \"https://images.example.com@evil.example/a\", \"https://images.example.com.evil.example/a\", \"http://images.example.com/a\", \"file:///etc/passwd\")] == [400] * 5 and fetched == [])",
+    "checkLabels": {
+     "البحث العادي": "A normal search",
+     "1. SQLi مقفولة": "1. SQLi is closed",
+     "تنصيص في البحث عادي": "A quote in the search is fine",
+     "بتاعه 200 ومش بتاعه 404": "Its own gives 200 and someone else's gives 404",
+     "3. XSS مقفولة": "3. XSS is closed",
+     "كارت وهمي 404": "An unknown card gives 404",
+     "تحويل داخلي شغال": "An internal redirect works",
+     "4. تحويل خارجي مرفوض": "4. An external redirect is refused",
+     "صورة من موقع مسموح": "A picture from an allowed site",
+     "5. SSRF مقفولة": "5. SSRF is closed"
+    },
+    "solution": "from html import escape\nfrom typing import Annotated\nfrom urllib.parse import urlsplit\nimport psycopg\nfrom fastapi import FastAPI, Header, HTTPException\nfrom fastapi.responses import HTMLResponse, RedirectResponse\n\napp = FastAPI()\nconn = psycopg.connect(\"postgresql:///lab\", autocommit=True)\nTRUSTED = {\"images.example.com\"}\nfetched: list[str] = []\nOffice = Annotated[int, Header(alias=\"X-Office\")]\n\ndef fetch(url: str) -> str:        # stands in for a real download\n    fetched.append(url)\n    return \"image bytes\"\n\n@app.get(\"/search\")\ndef search(office: Office, q: str = \"\"):\n    rows = conn.execute(\n        \"SELECT id, title FROM listings WHERE office_id = %s AND title ILIKE %s ORDER BY id\",\n        (office, f\"%{q}%\"),\n    )\n    return [{\"id\": i, \"title\": t} for i, t in rows.fetchall()]\n\n@app.get(\"/listings/{listing_id}\")\ndef read(listing_id: int, office: Office):\n    row = conn.execute(\n        \"SELECT id, title FROM listings WHERE id = %s AND office_id = %s\", (listing_id, office)\n    ).fetchone()\n    if row is None:\n        raise HTTPException(404, \"Listing not found\")\n    return {\"id\": row[0], \"title\": row[1]}\n\n@app.get(\"/listings/{listing_id}/card\")\ndef card(listing_id: int) -> HTMLResponse:\n    row = conn.execute(\"SELECT title FROM listings WHERE id = %s\", (listing_id,)).fetchone()\n    if row is None:\n        raise HTTPException(404, \"Listing not found\")\n    return HTMLResponse(f\"<h2>{escape(row[0])}</h2>\")\n\n@app.get(\"/go\")\ndef go(url: str):\n    if not url.startswith(\"/\") or url.startswith(\"//\"):\n        raise HTTPException(400, \"Only links inside this site\")\n    return RedirectResponse(url)\n\n@app.post(\"/import\")\ndef import_image(url: str):\n    parts = urlsplit(url)\n    if parts.scheme != \"https\" or parts.hostname not in TRUSTED:\n        raise HTTPException(400, \"Host is not allowed\")\n    return {\"saved\": len(fetch(url))}",
+    "hints": [
+     {
+      "ar": "1 و2: نفس الاستعلام بـ `%s`، و`office_id` جوه الـ WHERE.",
+      "en": "1 and 2: the same query with `%s`, and `office_id` inside the WHERE."
+     },
+     {
+      "ar": "4: `url.startswith(\"/\") and not url.startswith(\"//\")`",
+      "en": "4: `url.startswith(\"/\") and not url.startswith(\"//\")`"
+     },
+     {
+      "ar": "5: قارن `parts.hostname` بالقايمة، مش `url.startswith(...)`.",
+      "en": "5: compare `parts.hostname` with the list, not `url.startswith(...)`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "فاحص عمارة قبل التسليم: بيجرّب كل باب وشباك بإيده، مش بيسأل \"قفلتوا؟\". إنت الفاحص، والخمس أبواب دول هما أول خمسة أي حرامي بيجربهم.",
+     "en": "A building inspector before handover: he tries every door and window by hand, and does not ask \"did you lock them?\". You are the inspector, and these five doors are the first five any thief tries."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه `url.startswith(\"https://images.example.com\")` مش كفاية؟",
+     "en": "Why is `url.startswith(\"https://images.example.com\")` not enough?"
+    },
+    "options": [
+     {
+      "ar": "كفاية",
+      "en": "Enough"
+     },
+     {
+      "ar": "https://images.example.com.evil.example بتعدّي",
+      "en": "https://images.example.com.evil.example gets through"
+     },
+     {
+      "ar": "بطيئة",
+      "en": "It is slow"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "قارن الـ hostname كامل.",
+     "en": "Compare the whole hostname."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "5 ثغرات من OWASP بإيدك، هجوم ودفاع.",
+     "en": "5 holes from OWASP by hand, attack and defence."
+    },
+    "inYourProject": {
+     "ar": "شغّل نفس الخمس فحوص على AqarFinder بتاعك واكتب النتيجة.",
+     "en": "Run the same five checks on your own AqarFinder and write down the result."
+    },
+    "next": {
+     "ar": "اختبار الحصن، وبعده نشحن البرج.",
+     "en": "The fortress test, and then we ship the tower."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "psycopg[binary]"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-18-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "مفاتيح للشركاء",
+    "en": "Keys for partners"
+   },
+   "task": {
+    "ar": "موقع شريك محتاج يقرا إعلاناتك بمفتاح API. ابنِ:\n- `create_key(partner)` ترجّع نص بيبدأ بـ `aq_` وعشوائي (40 حرف أو أكتر)، وتخزّن في `KEYS` بصمته بس\n- `check_key(raw)` ترجّع اسم الشريك أو `None`، والمقارنة بـ `compare_digest`\n- `revoke(partner)` تلغي كل مفاتيحه\n- الشريك ممكن يبقى معاه مفتاحين شغالين وقت التبديل",
+    "en": "A partner site needs to read your listings with an API key. Build:\n- `create_key(partner)` returns random text that starts with `aq_` (40 characters or more) and stores only its fingerprint in `KEYS`\n- `check_key(raw)` returns the partner's name or `None`, comparing with `compare_digest`\n- `revoke(partner)` cancels all their keys\n- a partner may have two working keys while replacing one"
+   },
+   "starter": "import hashlib\nimport secrets\n\nKEYS: list[dict] = []\n\ndef create_key(partner: str) -> str:\n    return \"aq_1\"\n\ndef check_key(raw: str) -> str | None:\n    return None\n\ndef revoke(partner: str) -> None:\n    pass\n\nkey = create_key(\"bayut\")\nprint(check_key(key))",
+   "checks": "KEYS.clear()\na, b, z = create_key(\"bayut\"), create_key(\"bayut\"), create_key(\"mourjan\")\nT(\"الشكل\", lambda: a.startswith(\"aq_\") and len(a) >= 40 and a != b)\nT(\"المفتاح نفسه مش متخزن\", lambda: a not in str(KEYS) and a[3:] not in str(KEYS))\nT(\"مفتاحين لنفس الشريك\", lambda: (check_key(a), check_key(b)) == (\"bayut\", \"bayut\"))\nT(\"شريك تاني\", lambda: check_key(z) == \"mourjan\")\nT(\"مفتاح غلط\", lambda: check_key(\"aq_nope\") is None and check_key(\"\") is None and check_key(a[:-1]) is None)\ndef rev(): revoke(\"bayut\"); return check_key(a), check_key(b), check_key(z)\nT(\"الإلغاء للشريك ده بس\", lambda: rev() == (None, None, \"mourjan\"))\nT(\"مقارنة بوقت ثابت\", lambda: \"compare_digest\" in src)",
+   "checkLabels": {
+    "الشكل": "The shape",
+    "المفتاح نفسه مش متخزن": "The key itself is not stored",
+    "مفتاحين لنفس الشريك": "Two keys for the same partner",
+    "شريك تاني": "Another partner",
+    "مفتاح غلط": "A wrong key",
+    "الإلغاء للشريك ده بس": "Revoking affects only that partner",
+    "مقارنة بوقت ثابت": "A constant-time comparison"
+   },
+   "solution": "import hashlib\nimport secrets\n\nKEYS: list[dict] = []\n\ndef digest(raw: str) -> str:\n    return hashlib.sha256(raw.encode()).hexdigest()\n\ndef create_key(partner: str) -> str:\n    raw = \"aq_\" + secrets.token_urlsafe(32)\n    KEYS.append({\"partner\": partner, \"hash\": digest(raw)})\n    return raw\n\ndef check_key(raw: str) -> str | None:\n    wanted = digest(raw)\n    for row in KEYS:\n        if secrets.compare_digest(row[\"hash\"], wanted):\n            return row[\"partner\"]\n    return None\n\ndef revoke(partner: str) -> None:\n    KEYS[:] = [row for row in KEYS if row[\"partner\"] != partner]\n\nkey = create_key(\"bayut\")\nprint(check_key(key))",
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-18-test-2",
+   "kind": "quiz",
+   "title": {
+    "ar": "مواقف أمنية",
+    "en": "Security situations"
+   },
+   "task": {
+    "ar": "6 مواقف. لازم كلهم صح.",
+    "en": "6 situations. All of them must be right."
+   },
+   "questions": [
+    {
+     "question": {
+      "ar": "`db.execute(text(f\"... WHERE slug = '{slug}'\"))` مع SQLAlchemy",
+      "en": "`db.execute(text(f\"... WHERE slug = '{slug}'\"))` with SQLAlchemy"
+     },
+     "options": [
+      {
+       "ar": "آمن، ده ORM",
+       "en": "Safe, this is an ORM"
+      },
+      {
+       "ar": "SQL injection",
+       "en": "SQL injection"
+      },
+      {
+       "ar": "بطيء بس",
+       "en": "Only slow"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "text مع f-string بيرجّعك لنقطة الصفر. استخدم `:slug` ومعاها قاموس.",
+      "en": "text with an f-string puts you back at the start. Use `:slug` with a dictionary."
+     }
+    },
+    {
+     "question": {
+      "ar": "مستخدم عادي نادى `/admin/offices` ورجعله 403، وبعدها غيّر رقم الإعلان في الرابط فعدّل إعلان غيره",
+      "en": "A normal user called `/admin/offices` and got 403, then changed the listing number in the link and edited someone else's listing"
+     },
+     "options": [
+      {
+       "ar": "الأدوار سليمة والعزل مكسور",
+       "en": "The roles are fine and the isolation is broken"
+      },
+      {
+       "ar": "كله سليم",
+       "en": "Everything healthy"
+      },
+      {
+       "ar": "المشكلة في CORS",
+       "en": "The problem is CORS"
+      }
+     ],
+     "answer": 0,
+     "why": {
+      "ar": "دي BOLA. الدور صح والملكية ما اتفحصتش.",
+      "en": "This is BOLA. The role is right and ownership was not checked."
+     }
+    },
+    {
+     "question": {
+      "ar": "`Access-Control-Allow-Origin: *` على API عام للقراية من غير cookies",
+      "en": "`Access-Control-Allow-Origin: *` on a public read-only API with no cookies"
+     },
+     "options": [
+      {
+       "ar": "كارثة",
+       "en": "A disaster"
+      },
+      {
+       "ar": "مقبول",
+       "en": "Acceptable"
+      },
+      {
+       "ar": "لازم يتقفل",
+       "en": "It must be closed"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "بيانات عامة ومفيش جلسة تتسرق.",
+      "en": "Public data, and no session to steal."
+     }
+    },
+    {
+     "question": {
+      "ar": "حماية من CSRF لتطبيق iOS بيبعت Bearer",
+      "en": "CSRF protection for an iOS app that sends a Bearer token"
+     },
+     "options": [
+      {
+       "ar": "محتاج token",
+       "en": "It needs a token"
+      },
+      {
+       "ar": "مش محتاج، مفيش كوكي بتتبعت لوحدها",
+       "en": "It does not need it, no cookie is sent by itself"
+      },
+      {
+       "ar": "محتاج CORS",
+       "en": "It needs CORS"
+      }
+     ],
+     "answer": 1
+    },
+    {
+     "question": {
+      "ar": "عنوان إعلان فيه `<script>`. أصلح وقت تهرّبه؟",
+      "en": "A listing title has a `<script>` in it. When is the best time to escape it?"
+     },
+     "options": [
+      {
+       "ar": "قبل التخزين",
+       "en": "Before storing"
+      },
+      {
+       "ar": "وقت ما يتحط في HTML",
+       "en": "When it is placed in HTML"
+      },
+      {
+       "ar": "في الموبايل",
+       "en": "On the phone"
+      }
+     ],
+     "answer": 1
+    },
+    {
+     "question": {
+      "ar": "مفتاح JWT اتسرّب على GitHub",
+      "en": "A JWT key leaked on GitHub"
+     },
+     "options": [
+      {
+       "ar": "نمسح الـ commit",
+       "en": "Delete the commit"
+      },
+      {
+       "ar": "نغيّر المفتاح فورًا وكل التوكنات القديمة تموت",
+       "en": "Change the key at once, and every old token dies"
+      },
+      {
+       "ar": "نخلي المستودع خاص",
+       "en": "Make the repository private"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "اللي معاه المفتاح يقدر يعمل نفسه أدمن.",
+      "en": "Whoever has the key can make themselves an admin."
+     }
+    }
+   ]
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "فحص أمني لـ AqarFinder",
+   "en": "A security check for AqarFinder"
+  },
+  "why": {
+   "ar": "على موقعك ومكاتبك التجريبية إنت بس.",
+   "en": "On your own site and your test offices only."
+  },
+  "steps": [
+   {
+    "ar": "من الطرفية شوف هيدرات موقعك بالأمر اللي تحت، وضيف الناقص (في Cloudflare Pages ملف `_headers`).",
+    "en": "From the terminal, look at your site's headers with the command below and add what is missing (in Cloudflare Pages, a `_headers` file)."
+   },
+   {
+    "ar": "جرّب الخمس هجمات من مشروع الأسبوع على نسختك التجريبية، وسجّل النتيجة في `docs/security.md`.",
+    "en": "Try the five attacks from this week's project on your test copy and record the result in `docs/security.md`."
+   },
+   {
+    "ar": "شغّل فحص المكتبات والأسرار على المستودعين.",
+    "en": "Run the library and secret scans on both repositories."
+   },
+   {
+    "ar": "غيّر مفتاح واحد فعلًا (R2 أو Supabase) من غير توقف: جديد، نشر، إلغاء القديم.",
+    "en": "Really replace one key (R2 or Supabase) without stopping: new one, deploy, revoke the old one."
+   }
+  ],
+  "question": {
+   "ar": "كام هجمة من الخمسة عدّت على نسختك التجريبية؟",
+   "en": "How many of the five attacks got through on your test copy?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "الفحص",
+     "en": "The scan"
+    },
+    "code": "curl -sI https://your-site.example | grep -iE \"strict-transport|x-content|x-frame|referrer|content-security\"\nuvx pip-audit\nuvx ruff check --select S .\nbrew install gitleaks && gitleaks git .",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "public/_headers",
+     "en": "public/_headers"
+    },
+    "code": "/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: strict-origin-when-cross-origin\n  Strict-Transport-Security: max-age=31536000",
+    "language": "sh"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "OWASP Top 10",
+   "url": "https://owasp.org/www-project-top-ten/"
+  },
+  {
+   "title": "OWASP Cheat Sheets",
+   "url": "https://cheatsheetseries.owasp.org/"
+  }
+ ]
+}

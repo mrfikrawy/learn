@@ -1,0 +1,847 @@
+{
+ "n": 9,
+ "title": {
+  "ar": "الخزنة",
+  "en": "The vault"
+ },
+ "topics": {
+  "ar": "SQL وPostgreSQL من الجداول للفهارس",
+  "en": "SQL and PostgreSQL from tables to indexes"
+ },
+ "ships": {
+  "ar": "داشبورد مكاتب بـ SQL",
+  "en": "An office dashboard in SQL"
+ },
+ "story": {
+  "ar": "لحد دلوقتي كل حاجة في الذاكرة: السيرفر يعيد التشغيل، والإعلانات تطير. محتاجين خزنة. PostgreSQL مش مجرد مكان تحط فيه، ده موظف شاطر بيحرس القواعد وبيجاوب على أي سؤال في جزء من الثانية، لو سألته صح.",
+  "en": "So far everything lives in memory: the server restarts and the listings vanish. You need a vault. PostgreSQL is not just a place to put things. It is a sharp clerk who guards the rules and answers any question in a fraction of a second, if you ask it properly."
+ },
+ "lessons": [
+  {
+   "id": "py-09-1",
+   "kind": "sql",
+   "minutes": 10,
+   "title": {
+    "ar": "الجداول والقيود",
+    "en": "Tables and constraints"
+   },
+   "goal": {
+    "ar": "تعمل جداول بترفض البيانات الغلط بنفسها.",
+    "en": "Create tables that refuse bad data by themselves."
+   },
+   "explain": {
+    "ar": "الكود ممكن يغلط، وممكن حد يدخل على الداتابيز من بره الكود. القيود هي الحارس الأخير:\n\n- `PRIMARY KEY`: رقم مميز لكل صف\n- `NOT NULL`: لازم قيمة\n- `UNIQUE`: مفيش تكرار، زي slug المكتب\n- `CHECK`: شرط، زي `price > 0`\n- `REFERENCES`: الإعلان لازم تابع لمكتب **موجود فعلًا**\n\n`ON DELETE CASCADE` معناها لو المكتب اتمسح، إعلاناته تتمسح معاه بدل ما تفضل يتيمة.",
+    "en": "Code can be wrong, and someone may write to the database from outside your code. Constraints are the last guard:\n\n- `PRIMARY KEY`: a unique number for each row\n- `NOT NULL`: a value is required\n- `UNIQUE`: no repeats, such as an office slug\n- `CHECK`: a condition, such as `price > 0`\n- `REFERENCES`: a listing must belong to an office that **really exists**\n\n`ON DELETE CASCADE` means that when an office is deleted its listings go with it, instead of being left as orphans."
+   },
+   "compare": {
+    "swift": "@Model class Listing {\n  var title: String\n  var price: Int\n  @Relationship var office: Office\n}",
+    "python": "CREATE TABLE listings (\n  title TEXT NOT NULL,\n  price INT CHECK (price > 0)\n);"
+   },
+   "demo": {
+    "code": "CREATE TABLE offices (\n  id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE\n);\n\nCREATE TABLE listings (\n  id        BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL\n            REFERENCES offices(id) ON DELETE CASCADE,\n  title     TEXT NOT NULL,\n  price     INT NOT NULL CHECK (price > 0)\n);\n\nINSERT INTO offices (name, slug)\nVALUES ('Almadar', 'almadar'), ('Sedra', 'sedra');\n\nINSERT INTO listings (office_id, title, price)\nVALUES (1, '2-bedroom flat', 350), (2, 'Studio', 220);\n\n-- try price -5, or office_id 9\nSELECT * FROM listings;",
+    "language": "sql",
+    "steppable": false,
+    "preview": {
+     "type": "tables"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "اعمل جدول `leads`:\n- `id` زي المثال\n- `listing_id` تابع لـ `listings` ويتمسح معاه\n- `name` و`phone` إجباريين\n- `status` افتراضيه `'new'` ومسموح بس: new وcontacted وwon وlost\n- نفس التليفون ما يتكررش على نفس الإعلان: `UNIQUE (listing_id, phone)`",
+     "en": "Create a table `leads`:\n- `id` as in the example\n- `listing_id` belongs to `listings` and is deleted with it\n- `name` and `phone` are required\n- `status` defaults to `'new'` and only allows new, contacted, won and lost\n- the same phone cannot repeat on the same listing: `UNIQUE (listing_id, phone)`"
+    },
+    "starter": "CREATE TABLE leads (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY\n);",
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug) VALUES ('Almadar', 'almadar'); INSERT INTO listings (office_id, title, area, price) VALUES (1, '2-bedroom flat', 'Hawally', 350), (1, 'Studio', 'Bayan', 220);",
+    "checks": "add = \"INSERT INTO leads (listing_id, name, phone) VALUES \"\nT(\"إضافة سليمة والحالة new لوحدها\", lambda: q(add + \"(1, 'Sara', '+96555512345') RETURNING status\") == [(\"new\",)], \"status TEXT NOT NULL DEFAULT 'new'\")\nT(\"إعلان وهمي مرفوض\", lambda: err(add + \"(99, 'A', '1')\") == \"23503\", \"REFERENCES listings(id)\")\nT(\"من غير تليفون مرفوض\", lambda: err(\"INSERT INTO leads (listing_id, name) VALUES (1, 'A')\") == \"23502\", \"NOT NULL\")\nT(\"حالة غريبة مرفوضة\", lambda: err(\"INSERT INTO leads (listing_id, name, phone, status) VALUES (1, 'A', '2', 'vip')\") == \"23514\", \"CHECK (status IN (...))\")\nT(\"نفس التليفون على نفس الإعلان مرفوض\", lambda: err(add + \"(1, 'Other', '+96555512345')\") == \"23505\")\nT(\"نفس التليفون على إعلان تاني عادي\", lambda: err(add + \"(2, 'Sara', '+96555512345')\") is None)\nq(\"DELETE FROM listings WHERE id = 1\")\nT(\"الطلب بيتمسح مع إعلانه\", lambda: q(\"SELECT count(*) FROM leads WHERE listing_id = 1\") == [(0,)], \"ON DELETE CASCADE\")",
+    "checkLabels": {
+     "إضافة سليمة والحالة new لوحدها": "A valid insert, and the status becomes new by itself",
+     "إعلان وهمي مرفوض": "An unknown listing is refused",
+     "من غير تليفون مرفوض": "No phone is refused",
+     "حالة غريبة مرفوضة": "A strange status is refused",
+     "نفس التليفون على نفس الإعلان مرفوض": "The same phone on the same listing is refused",
+     "نفس التليفون على إعلان تاني عادي": "The same phone on another listing is fine",
+     "الطلب بيتمسح مع إعلانه": "The request is deleted with its listing"
+    },
+    "solution": "CREATE TABLE leads (\n  id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  listing_id BIGINT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,\n  name       TEXT NOT NULL,\n  phone      TEXT NOT NULL,\n  status     TEXT NOT NULL DEFAULT 'new'\n             CHECK (status IN ('new', 'contacted', 'won', 'lost')),\n  UNIQUE (listing_id, phone)\n);",
+    "hints": [
+     {
+      "ar": "`status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', ...))`",
+      "en": "`status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', ...))`"
+     },
+     {
+      "ar": "القيد على عمودين بيتكتب سطر لوحده في الآخر: `UNIQUE (listing_id, phone)`",
+      "en": "A constraint on two columns goes on its own line at the end: `UNIQUE (listing_id, phone)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "استمارة ورق عليها موظف بيراجع قبل ما يختم: خانة فاضية؟ يرجّعها. رقم مكتب مش في الدفتر؟ يرجّعها. اسم متكرر؟ يرجّعها. الموظف ده مابينامش ومحدش يعرف يعدّي من جنبه، حتى المبرمج المستعجل.",
+     "en": "A paper form with a clerk who checks it before stamping: an empty box? He hands it back. An office number that is not in the book? He hands it back. A repeated name? He hands it back. This clerk never sleeps and nobody slips past him, not even a programmer in a hurry."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "Pydantic بيتأكد إن السعر موجب. ليه نكتب CHECK كمان؟",
+     "en": "Pydantic already checks that the price is positive. Why write a CHECK too?"
+    },
+    "options": [
+     {
+      "ar": "زيادة مالهاش لازمة",
+      "en": "It is extra and pointless"
+     },
+     {
+      "ar": "عشان أي كود تاني أو سكريبت يكتب في الجدول",
+      "en": "Because other code or a script may write to the table"
+     },
+     {
+      "ar": "عشان السرعة",
+      "en": "For speed"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الداتابيز بتعيش أطول من أي نسخة كود.",
+     "en": "The database outlives any version of the code."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "الجداول والقيود الخمسة.",
+     "en": "Tables and the five constraints."
+    },
+    "inYourProject": {
+     "ar": "راجع جداول AqarFinder على Neon: أنهي عمود ناقصه NOT NULL أو CHECK؟",
+     "en": "Review AqarFinder's tables on Neon: which column is missing a NOT NULL or a CHECK?"
+    },
+    "next": {
+     "ar": "نسأل الداتابيز: SELECT.",
+     "en": "Next: asking the database with SELECT."
+    }
+   },
+   "needsPostgres": true
+  },
+  {
+   "id": "py-09-2",
+   "kind": "sql",
+   "minutes": 9,
+   "title": {
+    "ar": "SELECT: اسأل صح",
+    "en": "SELECT: ask the right question"
+   },
+   "goal": {
+    "ar": "تجيب الصفوف اللي محتاجها بس، بالترتيب اللي محتاجه.",
+    "en": "Get only the rows you need, in the order you need."
+   },
+   "explain": {
+    "ar": "الجملة بتتقري كأنها كلام: اختار الأعمدة دي `FROM` الجدول ده `WHERE` الشرط ده `ORDER BY` كذا `LIMIT` كذا.\n\n- `IN ('Hawally', 'Bayan')` واحد من دول\n- `BETWEEN 300 AND 600` والطرفين داخلين\n- `ILIKE '%flat%'` فيها الكلمة دي\n- `rooms IS NULL` مش معروف\n\nالفخ الشهير: `rooms = NULL` **عمرها ما بتبقى صح**. NULL معناها \"مش عارف\"، ومش عارف يساوي مش عارف؟ مش عارف.",
+    "en": "The statement reads like speech: pick these columns `FROM` this table `WHERE` this is true `ORDER BY` that `LIMIT` so many.\n\n- `IN ('Hawally', 'Bayan')` is one of these\n- `BETWEEN 300 AND 600` includes both ends\n- `ILIKE '%flat%'` contains this word\n- `rooms IS NULL` is not known\n\nThe famous trap: `rooms = NULL` is **never true**. NULL means \"I do not know\", and does \"I do not know\" equal \"I do not know\"? I do not know."
+   },
+   "compare": {
+    "swift": "ads.filter { $0.status == \"active\" }\n   .sorted { $0.price > $1.price }\n   .prefix(3)",
+    "python": "SELECT title, price FROM listings\nWHERE status = 'active'\nORDER BY price DESC LIMIT 3;"
+   },
+   "demo": {
+    "code": "SELECT id, title, area, price, rooms\nFROM listings\nWHERE status = 'active'\n  AND price <= 500\nORDER BY price DESC\nLIMIT 3;\n\n-- try: WHERE rooms IS NULL\n-- then: WHERE rooms = NULL",
+    "language": "sql",
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\n",
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "شاشة البحث محتاجة `id` و`title` و`price` للإعلانات **النشطة** في `Hawally` أو `Salmiya`، سعرها من 300 لـ 600، الأحدث الأول، وأول نتيجتين بس.",
+     "en": "The search screen needs `id`, `title` and `price` for **active** listings in `Hawally` or `Salmiya`, priced from 300 to 600, newest first, and only the first two results."
+    },
+    "starter": "SELECT *\nFROM listings\nWHERE status = 'active';",
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\n",
+    "checks": "T(\"الأعمدة التلاتة بالترتيب\", lambda: list(cols) == [\"id\", \"title\", \"price\"])\nT(\"أول نتيجتين 7 ثم 4\", lambda: [r[0] for r in rows] == [7, 4], \"ORDER BY created_at DESC LIMIT 2\")\nq(\"INSERT INTO listings (office_id, title, area, price, created_at) VALUES (1, 'New', 'Salmiya', 600, '2040-02-01')\")\nq(\"INSERT INTO listings (office_id, title, area, price, created_at) VALUES (1, 'Pricey', 'Hawally', 601, '2040-02-02')\")\nq(\"INSERT INTO listings (office_id, title, area, price, created_at, status) VALUES (1, 'Hidden one', 'Hawally', 400, '2040-02-03', 'hidden')\")\nT(\"بتشتغل على بيانات جديدة\", lambda: [r[0] for r in q(src)] == [9, 7])",
+    "checkLabels": {
+     "الأعمدة التلاتة بالترتيب": "The three columns in order",
+     "أول نتيجتين 7 ثم 4": "The first two results are 7, then 4",
+     "بتشتغل على بيانات جديدة": "Works on new data"
+    },
+    "solution": "SELECT id, title, price\nFROM listings\nWHERE status = 'active'\n  AND area IN ('Hawally', 'Salmiya')\n  AND price BETWEEN 300 AND 600\nORDER BY created_at DESC\nLIMIT 2;",
+    "hints": [
+     {
+      "ar": "المنطقتين: `area IN ('Hawally', 'Salmiya')`",
+      "en": "The two areas: `area IN ('Hawally', 'Salmiya')`"
+     },
+     {
+      "ar": "الأحدث: `ORDER BY created_at DESC` وبعدها `LIMIT 2`",
+      "en": "Newest: `ORDER BY created_at DESC`, then `LIMIT 2`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "زي ما بتوصّي حد يشتري لك: \"هات شقق، بس المتاح، من حولي أو السالمية، بين 300 و600، ورّيني الجديد الأول، وكفاية اتنين\". اكتب الجملة دي بالإنجليزي وهتلاقيها SQL.",
+     "en": "Like telling someone what to buy for you: \"get flats, only the available ones, from Hawally or Salmiya, between 300 and 600, show me the newest first, and two is enough\". Write that sentence in English and it is almost SQL."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "`SELECT *` في API إنتاج. المشكلة؟",
+     "en": "`SELECT *` in a production API. What is the problem?"
+    },
+    "options": [
+     {
+      "ar": "مفيش",
+      "en": "There is none"
+     },
+     {
+      "ar": "أعمدة زيادة على الشبكة، وعمود سري جديد ممكن يتسرب",
+      "en": "Extra columns over the network, and a new secret column could leak"
+     },
+     {
+      "ar": "بيقفل الجدول",
+      "en": "It locks the table"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "سمّي اللي محتاجه.",
+     "en": "Name what you need."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "WHERE وIN وBETWEEN وORDER BY وLIMIT وفخ NULL.",
+     "en": "WHERE, IN, BETWEEN, ORDER BY, LIMIT and the NULL trap."
+    },
+    "inYourProject": {
+     "ar": "دي نفس استعلام صفحة البحث في AqarFinder بالحرف.",
+     "en": "This is exactly the query behind AqarFinder's search page."
+    },
+    "next": {
+     "ar": "نجمّع: كام إعلان في كل منطقة؟",
+     "en": "Next we group: how many listings in each area?"
+    }
+   },
+   "needsPostgres": true
+  },
+  {
+   "id": "py-09-3",
+   "kind": "sql",
+   "minutes": 9,
+   "title": {
+    "ar": "التجميع GROUP BY",
+    "en": "Grouping with GROUP BY"
+   },
+   "goal": {
+    "ar": "تطلّع إحصائيات كل منطقة في استعلام واحد.",
+    "en": "Get statistics for every area in one query."
+   },
+   "explain": {
+    "ar": "`GROUP BY area` بيكوّم الصفوف حسب المنطقة، وكل كومة تطلع **صف واحد**. جوه الكومة: `count` و`sum` و`avg` و`min` و`max`.\n\n- `WHERE` بيفلتر الصفوف **قبل** التكويم\n- `HAVING` بيفلتر الأكوام **بعده**\n- `count(*) FILTER (WHERE status = 'active')` يعدّ جزء من الكومة\n\nملحوظة: `count(rooms)` بيعدّ اللي **مش** NULL، و`count(*)` بيعدّ الكل. و`avg` بيتجاهل NULL.",
+    "en": "`GROUP BY area` piles the rows up by area, and each pile comes out as **one row**. Inside the pile you have `count`, `sum`, `avg`, `min` and `max`.\n\n- `WHERE` filters rows **before** piling\n- `HAVING` filters piles **after** it\n- `count(*) FILTER (WHERE status = 'active')` counts part of the pile\n\nNote: `count(rooms)` counts what is **not** NULL and `count(*)` counts everything. And `avg` ignores NULL."
+   },
+   "compare": {
+    "swift": "Dictionary(grouping: ads, by: \\.area)\n  .mapValues { $0.count }",
+    "python": "SELECT area, count(*)\nFROM listings\nGROUP BY area;"
+   },
+   "demo": {
+    "code": "SELECT area,\n       count(*)                                  AS total,\n       count(*) FILTER (WHERE status = 'active') AS active,\n       count(rooms)                              AS has_rooms,\n       round(avg(price))                         AS avg_price\nFROM listings\nGROUP BY area\nORDER BY total DESC, area;",
+    "language": "sql",
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\n",
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "المناطق اللي فيها أكتر من إعلان **نشط** واحد: `area`، وعدد النشط باسم `active`، وأقل سعر نشط باسم `from_price`. الأكتر عددًا الأول، ولو اتساووا الأرخص الأول.",
+     "en": "Areas with more than one **active** listing: `area`, the number of active ones as `active`, and the lowest active price as `from_price`. The highest count first, and on a tie the cheaper one first."
+    },
+    "starter": "SELECT area, count(*) AS active\nFROM listings\nGROUP BY area;",
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\n",
+    "checks": "T(\"الأعمدة\", lambda: list(cols) == [\"area\", \"active\", \"from_price\"])\nT(\"حولي ثم السالمية\", lambda: [tuple(r) for r in rows] == [(\"Hawally\", 2, 350), (\"Salmiya\", 2, 450)], \"HAVING count(*) > 1\")\nq(\"INSERT INTO listings (office_id, title, area, price) VALUES (1, 'A', 'Bayan', 100), (1, 'B', 'Bayan', 800)\")\nT(\"بيان بقت الأولى بعد إضافتين\", lambda: [r[0] for r in q(src)] == [\"Bayan\", \"Hawally\", \"Salmiya\"])\nT(\"المأجّر مش محسوب\", lambda: [r[2] for r in q(src) if r[0] == \"Hawally\"] == [350], \"WHERE status = 'active' قبل GROUP BY\")",
+    "checkLabels": {
+     "الأعمدة": "The columns",
+     "حولي ثم السالمية": "Hawally, then Salmiya",
+     "بيان بقت الأولى بعد إضافتين": "Bayan came first after two inserts",
+     "المأجّر مش محسوب": "The rented one is not counted",
+     "WHERE status = 'active' قبل GROUP BY": "WHERE status = 'active' before GROUP BY"
+    },
+    "solution": "SELECT area, count(*) AS active, min(price) AS from_price\nFROM listings\nWHERE status = 'active'\nGROUP BY area\nHAVING count(*) > 1\nORDER BY active DESC, from_price;",
+    "hints": [
+     {
+      "ar": "النشط بس: `WHERE status = 'active'` قبل `GROUP BY`.",
+      "en": "Active only: `WHERE status = 'active'` before `GROUP BY`."
+     },
+     {
+      "ar": "أكتر من واحد: `HAVING count(*) > 1` بعده.",
+      "en": "More than one: `HAVING count(*) > 1` after it."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "كومة فواتير على الترابيزة: ارمي المرفوض (WHERE)، وزّع الباقي أكوام بالمنطقة (GROUP BY)، اكتب على كل كومة عددها وأقل رقم، وارمي الأكوام اللي فيها فاتورة واحدة (HAVING).",
+     "en": "A stack of invoices on the table: throw away the refused ones (WHERE), sort the rest into piles by area (GROUP BY), write the count and lowest number on each pile, and throw away the piles with a single invoice (HAVING)."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "عايز المناطق اللي متوسط سعرها فوق 500. تكتبها فين؟",
+     "en": "You want areas whose average price is above 500. Where do you write that?"
+    },
+    "options": [
+     {
+      "ar": "WHERE avg(price) > 500",
+      "en": "WHERE avg(price) > 500"
+     },
+     {
+      "ar": "HAVING avg(price) > 500",
+      "en": "HAVING avg(price) > 500"
+     },
+     {
+      "ar": "ORDER BY",
+      "en": "ORDER BY"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "المتوسط ما بيتحسبش غير بعد التكويم.",
+     "en": "The average only exists after the piling."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "GROUP BY وHAVING وFILTER.",
+     "en": "GROUP BY, HAVING and FILTER."
+    },
+    "inYourProject": {
+     "ar": "فلاتر البحث اللي بتكتب \"حولي (12)\" جاية من هنا.",
+     "en": "Search filters that say \"Hawally (12)\" come from here."
+    },
+    "next": {
+     "ar": "نربط الجداول ببعض: JOIN.",
+     "en": "Next: linking tables together with JOIN."
+    }
+   },
+   "needsPostgres": true
+  },
+  {
+   "id": "py-09-4",
+   "kind": "sql",
+   "minutes": 11,
+   "title": {
+    "ar": "JOIN: ربط الجداول",
+    "en": "JOIN: linking tables"
+   },
+   "goal": {
+    "ar": "تجيب الإعلان ومكتبه وعدد طلباته مرة واحدة.",
+    "en": "Get a listing, its office and its number of requests in one go."
+   },
+   "explain": {
+    "ar": "كل جدول فيه حقيقة واحدة، والـ JOIN بيلمّهم وقت السؤال:\n\n- `JOIN`: اللي ليه مقابل في الناحيتين بس\n- `LEFT JOIN`: **كل** صفوف الشمال، واللي مالوش مقابل يطلع NULL\n\nفخين مشهورين:\n\n1. مع LEFT JOIN استخدم `count(d.id)` مش `count(*)`، عشان الصف الفاضي ما يتعدّش واحد\n2. ربط جدولين كتير مع بعض **بيضرب** الصفوف في بعضها. الحل `count(DISTINCT l.id)`",
+    "en": "Each table holds one fact, and JOIN brings them together when you ask:\n\n- `JOIN`: only what has a match on both sides\n- `LEFT JOIN`: **all** rows on the left, and whatever has no match comes out as NULL\n\nTwo famous traps:\n\n1. With LEFT JOIN use `count(d.id)` and not `count(*)`, so an empty row is not counted as one\n2. Joining two \"many\" tables together **multiplies** the rows. The answer is `count(DISTINCT l.id)`"
+   },
+   "compare": {
+    "swift": "struct Row { let listing: Listing\n             let office: Office }",
+    "python": "SELECT l.title, o.name\nFROM listings l\nJOIN offices o ON o.id = l.office_id;"
+   },
+   "demo": {
+    "code": "SELECT l.title,\n       o.name      AS office,\n       count(d.id) AS leads\nFROM listings l\nJOIN offices o ON o.id = l.office_id\nLEFT JOIN leads d ON d.listing_id = l.id\nWHERE l.status = 'active'\nGROUP BY l.id, o.name\nORDER BY leads DESC, l.id;",
+    "language": "sql",
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\nCREATE TABLE leads (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  listing_id BIGINT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,\n  name TEXT NOT NULL,\n  phone TEXT NOT NULL,\n  status TEXT NOT NULL DEFAULT 'new',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO leads (listing_id, name, phone, status, created_at) VALUES\n  (1,'Sara','+96555500001','won','2040-01-01'), (1,'Ali','+96555500002','new','2040-01-08'),\n  (2,'Mona','+96555500003','contacted','2040-01-05'), (4,'Yousef','+96555500004','new','2040-01-06'),\n  (4,'Huda','+96555500005','lost','2040-01-07'), (4,'Salem','+96555500006','won','2040-01-08'),\n  (5,'Laila','+96555500007','new','2040-01-09');\n",
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "تقرير لكل المكاتب، **حتى اللي مالوش إعلانات**: `name`، و`listings` عدد إعلاناته، و`leads` عدد الطلبات عليها. الأكتر طلبات الأول.",
+     "en": "A report on all offices, **even those with no listings**: `name`, `listings` as the number of its listings, and `leads` as the number of requests on them. Most requests first."
+    },
+    "starter": "SELECT o.name, count(*) AS listings\nFROM offices o\nJOIN listings l ON l.office_id = o.id\nGROUP BY o.id;",
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\nCREATE TABLE leads (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  listing_id BIGINT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,\n  name TEXT NOT NULL,\n  phone TEXT NOT NULL,\n  status TEXT NOT NULL DEFAULT 'new',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO leads (listing_id, name, phone, status, created_at) VALUES\n  (1,'Sara','+96555500001','won','2040-01-01'), (1,'Ali','+96555500002','new','2040-01-08'),\n  (2,'Mona','+96555500003','contacted','2040-01-05'), (4,'Yousef','+96555500004','new','2040-01-06'),\n  (4,'Huda','+96555500005','lost','2040-01-07'), (4,'Salem','+96555500006','won','2040-01-08'),\n  (5,'Laila','+96555500007','new','2040-01-09');\n",
+    "checks": "T(\"الأعمدة\", lambda: list(cols) == [\"name\", \"listings\", \"leads\"])\nT(\"التلات مكاتب موجودين\", lambda: len(rows) == 3, \"LEFT JOIN\")\nT(\"المكتب الفاضي أصفار\", lambda: tuple(rows[-1]) == (\"Alshiraa\", 0, 0), \"count(l.id) مش count(*)\")\nT(\"الإعلانات مش مضروبة\", lambda: [r[1] for r in rows][:2] == [4, 4], \"count(DISTINCT l.id)\")\nT(\"الطلبات مظبوطة\", lambda: [(r[0], r[2]) for r in rows][:2] == [(\"Sedra\", 4), (\"Almadar\", 3)])",
+    "checkLabels": {
+     "الأعمدة": "The columns",
+     "التلات مكاتب موجودين": "The three offices are there",
+     "المكتب الفاضي أصفار": "The empty office shows zeros",
+     "count(l.id) مش count(*)": "count(l.id), not count(*)",
+     "الإعلانات مش مضروبة": "Listings are not multiplied",
+     "الطلبات مظبوطة": "Requests are right"
+    },
+    "solution": "SELECT o.name,\n       count(DISTINCT l.id) AS listings,\n       count(d.id)          AS leads\nFROM offices o\nLEFT JOIN listings l ON l.office_id = o.id\nLEFT JOIN leads d ON d.listing_id = l.id\nGROUP BY o.id\nORDER BY leads DESC;",
+    "hints": [
+     {
+      "ar": "سلسلة: offices بعدها LEFT JOIN listings بعدها LEFT JOIN leads.",
+      "en": "A chain: offices, then LEFT JOIN listings, then LEFT JOIN leads."
+     },
+     {
+      "ar": "كل إعلان بيتكرر بعدد طلباته، فاستخدم `count(DISTINCT l.id)`.",
+      "en": "Each listing repeats once per request, so use `count(DISTINCT l.id)`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "كشف حضور: LEFT JOIN يقرا أسماء **كل** الفصل ويكتب \"غايب\" قدام اللي مجاش. JOIN العادي يقرا الموجودين بس، فاللي غايب كأنه مش في المدرسة.",
+     "en": "Taking attendance: LEFT JOIN reads **every** name in the class and writes \"absent\" next to those who did not come. A plain JOIN reads only those present, so an absent student looks like they are not in the school."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "مكتب جديد من غير إعلانات اختفى من التقرير. السبب؟",
+     "en": "A new office with no listings vanished from the report. Why?"
+    },
+    "options": [
+     {
+      "ar": "JOIN بدل LEFT JOIN",
+      "en": "JOIN instead of LEFT JOIN"
+     },
+     {
+      "ar": "ORDER BY",
+      "en": "ORDER BY"
+     },
+     {
+      "ar": "الفهرس",
+      "en": "The index"
+     }
+    ],
+    "answer": 0,
+    "why": {
+     "ar": "JOIN العادي بيرمي اللي مالوش مقابل.",
+     "en": "A plain JOIN drops whatever has no match."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "JOIN وLEFT JOIN وفخ الضرب.",
+     "en": "JOIN, LEFT JOIN and the multiplying trap."
+    },
+    "inYourProject": {
+     "ar": "لوحة أدمن المشروع: كل مكتب وإعلاناته وطلباته في استعلام واحد.",
+     "en": "The project admin's dashboard: every office, its listings and its requests in one query."
+    },
+    "next": {
+     "ar": "ليه الاستعلام بطيء؟ الفهارس.",
+     "en": "Why is the query slow? Indexes."
+    }
+   },
+   "needsPostgres": true
+  },
+  {
+   "id": "py-09-5",
+   "kind": "sql",
+   "minutes": 10,
+   "title": {
+    "ar": "الفهارس وEXPLAIN",
+    "en": "Indexes and EXPLAIN"
+   },
+   "goal": {
+    "ar": "تحوّل قراية 4000 صف لقفزة واحدة.",
+    "en": "Turn reading 4000 rows into one jump."
+   },
+   "explain": {
+    "ar": "من غير فهرس، الداتابيز بتقرا الجدول **كله** عشان تلاقي 20 صف. ده اسمه Seq Scan. الفهرس زي فهرس الكتاب: تروح للصفحة على طول.\n\n`EXPLAIN ANALYZE` بيوريك الخطة والوقت. دوّر على `Seq Scan` و`Rows Removed by Filter` كبير.\n\n- الترتيب جوه الفهرس مهم: أعمدة **المساواة** الأول، وبعدها عمود **الترتيب**\n- الـ PRIMARY KEY والـ UNIQUE ليهم فهرس لوحدهم. الـ FOREIGN KEY **لأ**\n- كل فهرس بيبطّأ الكتابة شوية، فمتعملش فهرس لكل عمود",
+    "en": "Without an index the database reads the **whole** table to find 20 rows. That is called a Seq Scan. An index is like the index of a book: you go straight to the page.\n\n`EXPLAIN ANALYZE` shows you the plan and the time. Look for `Seq Scan` and a large `Rows Removed by Filter`.\n\n- Order inside the index matters: **equality** columns first, then the **sorting** column\n- PRIMARY KEY and UNIQUE get an index by themselves. A FOREIGN KEY does **not**\n- Every index slows writing a little, so do not index every column"
+   },
+   "demo": {
+    "code": "-- run it like this first, then remove the dashes before CREATE INDEX\n\n-- CREATE INDEX ix_area_price ON listings (area, price);\n\nEXPLAIN ANALYZE\nSELECT id, title, price\nFROM listings\nWHERE area = 'Salmiya' AND price < 300;",
+    "language": "sql",
+    "seedSQL": "CREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL, title TEXT NOT NULL, area TEXT NOT NULL,\n  price INT NOT NULL, status TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL);\nINSERT INTO listings (office_id, title, area, price, status, created_at)\n  SELECT 1 + i % 18, 'Listing ' || i,\n         (ARRAY['Hawally','Bayan','Salmiya','Jabriya','Mishref','Salwa','Rumaithiya','Mangaf','Fintas','Mahboula'])[1 + i % 10],\n         200 + (i * 37) % 900, CASE WHEN i % 4 = 0 THEN 'rented' ELSE 'active' END,\n         timestamptz '2040-01-01' + i * interval '10 minutes'\n  FROM generate_series(1, 4000) i;\n",
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "صفحة المكتب بتاخد وقت. اعمل فهرس **واحد** يخدم الشرطين والترتيب مع بعض، وسيب الـ EXPLAIN بعده عشان تشوف الفرق.",
+     "en": "The office page takes time. Create **one** index that serves both conditions and the sorting together, and leave the EXPLAIN after it so you can see the difference."
+    },
+    "starter": "-- CREATE INDEX here\n\nEXPLAIN ANALYZE\nSELECT id, title\nFROM listings\nWHERE office_id = 7 AND status = 'active'\nORDER BY created_at DESC\nLIMIT 20;",
+    "seedSQL": "CREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL, title TEXT NOT NULL, area TEXT NOT NULL,\n  price INT NOT NULL, status TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL);\nINSERT INTO listings (office_id, title, area, price, status, created_at)\n  SELECT 1 + i % 18, 'Listing ' || i,\n         (ARRAY['Hawally','Bayan','Salmiya','Jabriya','Mishref','Salwa','Rumaithiya','Mangaf','Fintas','Mahboula'])[1 + i % 10],\n         200 + (i * 37) % 900, CASE WHEN i % 4 = 0 THEN 'rented' ELSE 'active' END,\n         timestamptz '2040-01-01' + i * interval '10 minutes'\n  FROM generate_series(1, 4000) i;\n",
+    "checks": "import re\nplan = \"\\n\".join(r[0] for r in rows)\nlow = \" \".join(src.lower().split())\nT(\"بقى Index Scan\", lambda: \"Index Scan\" in plan and \"Seq Scan\" not in plan)\nT(\"الشرطين جوه الفهرس\", lambda: \"office_id = 7\" in plan.split(\"Index Cond\")[1].split(\"\\n\")[0] and \"status\" in plan.split(\"Index Cond\")[1].split(\"\\n\")[0], \"حط office_id وstatus في نفس الفهرس\")\nT(\"عمود الترتيب في الآخر\", lambda: re.search(r\"\\((office_id, ?status|status, ?office_id), ?created_at( desc)?\\)\", low) is not None, \"(office_id, status, created_at DESC)\")\nT(\"فهرس واحد بس\", lambda: low.count(\"create index\") == 1)",
+    "checkLabels": {
+     "بقى Index Scan": "It is now an Index Scan",
+     "الشرطين جوه الفهرس": "Both conditions are in the index",
+     "حط office_id وstatus في نفس الفهرس": "Put office_id and status in the same index",
+     "عمود الترتيب في الآخر": "The sorting column comes last",
+     "فهرس واحد بس": "Only one index"
+    },
+    "solution": "CREATE INDEX ix_office_page ON listings (office_id, status, created_at DESC);\n\nEXPLAIN ANALYZE\nSELECT id, title\nFROM listings\nWHERE office_id = 7 AND status = 'active'\nORDER BY created_at DESC\nLIMIT 20;",
+    "hints": [
+     {
+      "ar": "`CREATE INDEX name ON listings (...)`",
+      "en": "`CREATE INDEX name ON listings (...)`"
+     },
+     {
+      "ar": "المساواة الأول وبعدها الترتيب: `(office_id, status, created_at DESC)`",
+      "en": "Equality first, then sorting: `(office_id, status, created_at DESC)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "دليل تليفونات مترتب بالعيلة وبعدها الاسم: تلاقي \"العتيبي، سالم\" في ثانية. بس لو سألت عن كل اللي اسمهم سالم، الدليل مالوش فايدة وهتقراه كله. عشان كده ترتيب الأعمدة في الفهرس هو كل الحكاية.",
+     "en": "A phone book sorted by family name and then first name: you find \"Alotaibi, Salem\" in a second. But if you ask for everyone called Salem, the book is no help and you read all of it. That is why the order of columns in an index is the whole story."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "فهرس على `(area, price)`. أنهي استعلام مش هيستفيد؟",
+     "en": "An index on `(area, price)`. Which query does not benefit?"
+    },
+    "options": [
+     {
+      "ar": "WHERE area = ...",
+      "en": "WHERE area = ..."
+     },
+     {
+      "ar": "WHERE area = ... AND price < ...",
+      "en": "WHERE area = ... AND price < ..."
+     },
+     {
+      "ar": "WHERE price < ... لوحده",
+      "en": "WHERE price < ... on its own"
+     }
+    ],
+    "answer": 2,
+    "why": {
+     "ar": "أول عمود في الفهرس لازم يبقى في الشرط.",
+     "en": "The first column of the index has to be in the condition."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "EXPLAIN وSeq وIndex Scan وترتيب الأعمدة.",
+     "en": "EXPLAIN, Seq and Index Scan, and column order."
+    },
+    "inYourProject": {
+     "ar": "شغّل EXPLAIN ANALYZE على أبطأ صفحة في AqarFinder، على فرع Neon مش الأصل.",
+     "en": "Run EXPLAIN ANALYZE on AqarFinder's slowest page, on a Neon branch and not the original."
+    },
+    "next": {
+     "ar": "نربطها ببايثون من غير ما نفقد بيانات.",
+     "en": "Next we connect it to Python without losing data."
+    }
+   },
+   "needsPostgres": true
+  },
+  {
+   "id": "py-09-6",
+   "kind": "code",
+   "minutes": 12,
+   "title": {
+    "ar": "المعاملات من بايثون",
+    "en": "Transactions from Python"
+   },
+   "goal": {
+    "ar": "خطوتين ينجحوا مع بعض أو يفشلوا مع بعض.",
+    "en": "Two steps that succeed together or fail together."
+   },
+   "explain": {
+    "ar": "تأجير إعلان = تغيير حالته **و**كتابة عقد. لو السيرفر وقع بين الاتنين؟ إعلان مأجّر من غير عقد. الـ **transaction** بيلفّهم: كله أو ولا حاجة.\n\n`with conn.transaction():` بيعمل COMMIT لو خلص بسلام، وROLLBACK لو حصل أي خطأ.\n\nمشكلة تانية: اتنين داسوا \"أجّر\" في نفس اللحظة. لو قريت الحالة وبعدين عدّلت، الاتنين ممكن يعدّوا. الحل تخلي الشرط **جوه** التعديل: `UPDATE ... WHERE id = %s AND status = 'active'` وتشوف عدّل صف ولا لأ.\n\nالقيم دايمًا بـ `%s`، **عمرها** ما تتلزق بـ f-string.",
+    "en": "Renting a listing = changing its status **and** writing a contract. What if the server goes down between the two? A rented listing with no contract. A **transaction** wraps them: all or nothing.\n\n`with conn.transaction():` does COMMIT if it ends well and ROLLBACK if any error happens.\n\nAnother problem: two people press \"rent\" at the same moment. If you read the status and then update, both may get through. The answer is to put the condition **inside** the update: `UPDATE ... WHERE id = %s AND status = 'active'`, then check whether it changed a row.\n\nValues always go in with `%s`, and are **never** glued in with an f-string."
+   },
+   "compare": {
+    "swift": "try modelContext.transaction {\n  listing.status = .rented\n  modelContext.insert(contract)\n}",
+    "python": "with conn.transaction():\n    conn.execute(\"UPDATE ...\", (id,))\n    conn.execute(\"INSERT ...\", (id, who))"
+   },
+   "demo": {
+    "code": "import psycopg\n\nwith psycopg.connect(\"postgresql:///lab\") as conn:\n    def status(listing_id):\n        row = conn.execute(\"SELECT status FROM listings WHERE id = %s\", (listing_id,)).fetchone()\n        return row[0]\n\n    try:\n        with conn.transaction():\n            conn.execute(\"UPDATE listings SET status = 'rented' WHERE id = 1\")\n            print(\"inside the transaction:\", status(1))\n            conn.execute(\"INSERT INTO contracts (listing_id, tenant) VALUES (%s, %s)\", (1, None))\n    except psycopg.errors.NotNullViolation:\n        print(\"contract failed, no tenant name\")\n\n    print(\"after the failure:\", status(1))\n\n    cur = conn.execute(\"UPDATE listings SET status = 'rented' WHERE id = %s AND status = 'active'\", (3,))\n    print(\"listing 3 is already rented, rows changed:\", cur.rowcount)",
+    "language": "python",
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\nCREATE TABLE contracts (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, listing_id BIGINT NOT NULL REFERENCES listings(id), tenant TEXT NOT NULL);",
+    "steppable": true,
+    "preview": {
+     "type": "tables"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `rent(conn, listing_id, tenant)`: يأجّر الإعلان ويكتب العقد في معاملة واحدة، ويرجّع رقم العقد. لو الإعلان مش `active` يرمي `AlreadyRented` من غير ما يكتب حاجة.",
+     "en": "Write `rent(conn, listing_id, tenant)`: it rents the listing and writes the contract in one transaction, and returns the contract number. If the listing is not `active`, raise `AlreadyRented` without writing anything."
+    },
+    "starter": "import psycopg\n\nclass AlreadyRented(Exception): pass\n\ndef rent(conn, listing_id, tenant):\n    conn.execute(\"UPDATE listings SET status = 'rented' WHERE id = %s\", (listing_id,))\n\nconn = psycopg.connect(\"postgresql:///lab\")\nprint(rent(conn, 1, \"Sara\"))",
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\nCREATE TABLE contracts (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, listing_id BIGINT NOT NULL REFERENCES listings(id), tenant TEXT NOT NULL);",
+    "checks": "one = lambda s: conn.execute(s).fetchone()[0]\nT(\"رجّع رقم العقد\", lambda: one(\"SELECT tenant FROM contracts WHERE id = 1\") == \"Sara\")\nT(\"الإعلان بقى rented\", lambda: one(\"SELECT status FROM listings WHERE id = 1\") == \"rented\")\nT(\"تأجير تاني مرفوض\", lambda: raises(AlreadyRented, lambda: rent(conn, 1, \"Ali\")))\nT(\"مفيش عقد زيادة\", lambda: one(\"SELECT count(*) FROM contracts\") == 1)\ndef bad():\n    try: rent(conn, 2, None)\n    except Exception: pass\n    return one(\"SELECT status FROM listings WHERE id = 2\")\nT(\"لو العقد فشل الإعلان يفضل active\", lambda: bad() == \"active\", \"with conn.transaction(): حوالين الخطوتين\")\nT(\"اسم فيه علامة تنصيص عادي\", lambda: rent(conn, 4, \"O'Brien'); DROP TABLE contracts; --\") > 0)\nT(\"الشرط جوه الـ UPDATE\", lambda: \"status = 'active'\" in src and \"RETURNING\" in src.upper())",
+    "checkLabels": {
+     "رجّع رقم العقد": "Returned the contract number",
+     "الإعلان بقى rented": "The listing became rented",
+     "تأجير تاني مرفوض": "Renting again is refused",
+     "مفيش عقد زيادة": "No extra contract",
+     "لو العقد فشل الإعلان يفضل active": "If the contract fails the listing stays active",
+     "with conn.transaction(): حوالين الخطوتين": "with conn.transaction(): around both steps",
+     "اسم فيه علامة تنصيص عادي": "A name with a quote mark is fine",
+     "الشرط جوه الـ UPDATE": "The condition is inside the UPDATE"
+    },
+    "preview": {
+     "type": "tables"
+    },
+    "solution": "import psycopg\n\nclass AlreadyRented(Exception): pass\n\ndef rent(conn, listing_id, tenant):\n    with conn.transaction():\n        cur = conn.execute(\n            \"UPDATE listings SET status = 'rented' WHERE id = %s AND status = 'active'\",\n            (listing_id,),\n        )\n        if cur.rowcount == 0:\n            raise AlreadyRented(listing_id)\n        row = conn.execute(\n            \"INSERT INTO contracts (listing_id, tenant) VALUES (%s, %s) RETURNING id\",\n            (listing_id, tenant),\n        ).fetchone()\n        return row[0]\n\nconn = psycopg.connect(\"postgresql:///lab\")\nprint(rent(conn, 1, \"Sara\"))",
+    "hints": [
+     {
+      "ar": "`cur.rowcount == 0` معناها محدش طابق الشرط، يعني مأجّر.",
+      "en": "`cur.rowcount == 0` means nothing matched the condition, so it is already rented."
+     },
+     {
+      "ar": "رقم العقد: `INSERT ... RETURNING id` وبعدها `.fetchone()[0]`",
+      "en": "The contract number: `INSERT ... RETURNING id`, then `.fetchone()[0]`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "ماكينة ATM: خصمت من رصيدك وبعدين الفلوس علقت؟ لازم الخصم يرجع. \"كله أو ولا حاجة\" هي نفس الوعد. والسباق زي كرسي واحد في السينما: مش بتسأل \"فاضي؟\" وبعدين تروح، بتحط إيدك عليه وإنت بتسأل.",
+     "en": "A cash machine took money from your balance and then the notes got stuck? The balance must come back. \"All or nothing\" is the same promise. And the race is like one empty cinema seat: you do not ask \"is it free?\" and then walk over, you put your hand on it while you ask."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه مش `SELECT status` وبعدها `UPDATE`؟",
+     "en": "Why not `SELECT status` and then `UPDATE`?"
+    },
+    "options": [
+     {
+      "ar": "أطول",
+      "en": "It is longer"
+     },
+     {
+      "ar": "حد تاني ممكن يأجّر في النص",
+      "en": "Someone else could rent it in between"
+     },
+     {
+      "ar": "SELECT ممنوعة",
+      "en": "SELECT is forbidden"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "بين السؤال والتعديل فيه وقت كفاية لغيرك.",
+     "en": "Between the question and the update there is enough time for someone else."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "transaction وrowcount وRETURNING و%s.",
+     "en": "transaction, rowcount, RETURNING and %s."
+    },
+    "inYourProject": {
+     "ar": "قبول طلب عميل: تحديث الطلب + إخفاء الإعلان + سجل، كلهم مع بعض.",
+     "en": "Accepting a customer request: update the request, hide the listing and write a log entry, all together."
+    },
+    "next": {
+     "ar": "مشروع الأسبوع: داشبورد المكاتب.",
+     "en": "This week's project: the office dashboard."
+    }
+   },
+   "packages": [
+    "psycopg[binary]"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-09-7",
+   "kind": "code",
+   "minutes": 17,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: داشبورد المكاتب",
+    "en": "Project: office dashboard"
+   },
+   "goal": {
+    "ar": "استعلام واحد يطلّع أرقام كل مكتب.",
+    "en": "One query that produces the numbers for every office."
+   },
+   "explain": {
+    "ar": "الـ **CTE** (`WITH name AS (...)`) بتسمّي استعلام وتبني عليه، زي ما بتسمّي متغير بدل سطر طويل. كل رقم في قطعة لوحده، وفي الآخر تلمّهم بـ LEFT JOIN على المكاتب.\n\nكده بتهرب من فخ الضرب: كل قطعة اتجمّعت **قبل** ما تتربط.\n\n`coalesce(x, 0)` بترجّع 0 لو القيمة NULL.",
+    "en": "A **CTE** (`WITH name AS (...)`) names a query so you can build on it, the way you name a variable instead of writing one long line. Each number gets its own piece, and at the end you join them to the offices with LEFT JOIN.\n\nThat way you escape the multiplying trap: each piece was grouped **before** it was joined.\n\n`coalesce(x, 0)` returns 0 when the value is NULL."
+   },
+   "demo": {
+    "code": "import psycopg\nfrom psycopg.rows import dict_row\n\nSQL = \"\"\"\nWITH ads AS (\n    SELECT office_id, count(*) AS total\n    FROM listings\n    GROUP BY office_id\n)\nSELECT o.name, coalesce(a.total, 0) AS total\nFROM offices o\nLEFT JOIN ads a ON a.office_id = o.id\nORDER BY total DESC, o.name\n\"\"\"\n\nwith psycopg.connect(\"postgresql:///lab\", row_factory=dict_row) as conn:\n    stats = conn.execute(SQL).fetchall()\nfor row in stats:\n    print(row)",
+    "language": "python",
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\nCREATE TABLE leads (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  listing_id BIGINT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,\n  name TEXT NOT NULL,\n  phone TEXT NOT NULL,\n  status TEXT NOT NULL DEFAULT 'new',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO leads (listing_id, name, phone, status, created_at) VALUES\n  (1,'Sara','+96555500001','won','2040-01-01'), (1,'Ali','+96555500002','new','2040-01-08'),\n  (2,'Mona','+96555500003','contacted','2040-01-05'), (4,'Yousef','+96555500004','new','2040-01-06'),\n  (4,'Huda','+96555500005','lost','2040-01-07'), (4,'Salem','+96555500006','won','2040-01-08'),\n  (5,'Laila','+96555500007','new','2040-01-09');\n",
+    "steppable": true,
+    "preview": {
+     "type": "bars",
+     "expression": "[(r[\"name\"], r[\"total\"], \"إعلان\") for r in stats]"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل `SQL` بحيث كل مكتب يطلعله:\n- `office` الاسم\n- `active` عدد النشط\n- `avg_price` متوسط سعر النشط مقرّب، و0 لو مفيش\n- `leads_7d` الطلبات من `%(since)s` لحد دلوقتي\n- `won` كام طلب منهم كسب\n\nالأكتر طلبات الأول. والتاريخ يتبعت كمدخل، مش مكتوب جوه.",
+     "en": "Complete `SQL` so each office comes out with:\n- `office` the name\n- `active` the number of active listings\n- `avg_price` the rounded average price of active ones, or 0 if there are none\n- `leads_7d` requests from `%(since)s` until now\n- `won` how many of those were won\n\nMost requests first. The date is passed in as a parameter and not written inside."
+    },
+    "starter": "import psycopg\nfrom psycopg.rows import dict_row\n\nSQL = \"\"\"\nSELECT o.name AS office\nFROM offices o\n\"\"\"\n\ndef dashboard(conn, since):\n    return conn.execute(SQL, {\"since\": since}).fetchall()\n\nconn = psycopg.connect(\"postgresql:///lab\", row_factory=dict_row)\nstats = dashboard(conn, \"2040-01-02\")\nfor row in stats:\n    print(row)",
+    "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\nCREATE TABLE leads (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  listing_id BIGINT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,\n  name TEXT NOT NULL,\n  phone TEXT NOT NULL,\n  status TEXT NOT NULL DEFAULT 'new',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO leads (listing_id, name, phone, status, created_at) VALUES\n  (1,'Sara','+96555500001','won','2040-01-01'), (1,'Ali','+96555500002','new','2040-01-08'),\n  (2,'Mona','+96555500003','contacted','2040-01-05'), (4,'Yousef','+96555500004','new','2040-01-06'),\n  (4,'Huda','+96555500005','lost','2040-01-07'), (4,'Salem','+96555500006','won','2040-01-08'),\n  (5,'Laila','+96555500007','new','2040-01-09');\n",
+    "checks": "T(\"كل المكاتب\", lambda: len(stats) == 3)\nT(\"المفاتيح\", lambda: set(stats[0]) == {\"office\", \"active\", \"avg_price\", \"leads_7d\", \"won\"})\nby = {r[\"office\"]: r for r in stats}\nT(\"النشط\", lambda: [by[n][\"active\"] for n in (\"Almadar\", \"Sedra\", \"Alshiraa\")] == [3, 3, 0])\nT(\"متوسط السعر\", lambda: [int(by[n][\"avg_price\"]) for n in (\"Almadar\", \"Sedra\", \"Alshiraa\")] == [560, 457, 0], \"round(avg(price) FILTER (WHERE status = 'active'))\")\nT(\"طلبات الأسبوع\", lambda: [by[n][\"leads_7d\"] for n in (\"Almadar\", \"Sedra\", \"Alshiraa\")] == [2, 4, 0])\nT(\"اللي كسب\", lambda: [by[n][\"won\"] for n in (\"Almadar\", \"Sedra\")] == [0, 1])\nT(\"الترتيب بالطلبات\", lambda: [r[\"leads_7d\"] for r in stats] == [4, 2, 0])\nT(\"التاريخ مدخل\", lambda: sum(r[\"leads_7d\"] for r in dashboard(conn, \"2040-01-08\")) == 3, \"created_at >= %(since)s\")",
+    "checkLabels": {
+     "كل المكاتب": "All the offices",
+     "المفاتيح": "The keys",
+     "النشط": "Active",
+     "متوسط السعر": "Average price",
+     "طلبات الأسبوع": "The week's requests",
+     "اللي كسب": "Won",
+     "الترتيب بالطلبات": "Sorted by requests",
+     "التاريخ مدخل": "The date is a parameter"
+    },
+    "preview": {
+     "type": "bars",
+     "expression": "[(r[\"office\"], r.get(\"leads_7d\", 0), \"طلب\") for r in stats]"
+    },
+    "solution": "import psycopg\nfrom psycopg.rows import dict_row\n\nSQL = \"\"\"\nWITH ads AS (\n    SELECT office_id,\n           count(*) FILTER (WHERE status = 'active') AS active,\n           round(avg(price) FILTER (WHERE status = 'active')) AS avg_price\n    FROM listings\n    GROUP BY office_id\n), asks AS (\n    SELECT l.office_id,\n           count(*) AS leads_7d,\n           count(*) FILTER (WHERE d.status = 'won') AS won\n    FROM leads d\n    JOIN listings l ON l.id = d.listing_id\n    WHERE d.created_at >= %(since)s\n    GROUP BY l.office_id\n)\nSELECT o.name AS office,\n       coalesce(a.active, 0)    AS active,\n       coalesce(a.avg_price, 0) AS avg_price,\n       coalesce(k.leads_7d, 0)  AS leads_7d,\n       coalesce(k.won, 0)       AS won\nFROM offices o\nLEFT JOIN ads a ON a.office_id = o.id\nLEFT JOIN asks k ON k.office_id = o.id\nORDER BY leads_7d DESC, office\n\"\"\"\n\ndef dashboard(conn, since):\n    return conn.execute(SQL, {\"since\": since}).fetchall()\n\nconn = psycopg.connect(\"postgresql:///lab\", row_factory=dict_row)\nstats = dashboard(conn, \"2040-01-02\")\nfor row in stats:\n    print(row)",
+    "hints": [
+     {
+      "ar": "قطعتين: `ads` من listings، و`asks` من leads مربوطة بـ listings.",
+      "en": "Two pieces: `ads` from listings, and `asks` from leads joined to listings."
+     },
+     {
+      "ar": "في الآخر: `offices LEFT JOIN ads LEFT JOIN asks` وكل رقم جوه `coalesce(..., 0)`.",
+      "en": "At the end: `offices LEFT JOIN ads LEFT JOIN asks`, with every number inside `coalesce(..., 0)`."
+     },
+     {
+      "ar": "التاريخ: `WHERE d.created_at >= %(since)s`",
+      "en": "The date: `WHERE d.created_at >= %(since)s`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "بتعمل تقرير آخر الشهر: ورقة للإعلانات وورقة للطلبات، كل واحدة متجمّعة لوحدها، وبعدين ورقة أخيرة فيها أسماء المكاتب وتنقل قدام كل اسم رقمه من الورقتين. محدش بيخلط الفواتير الأول وبعدين يعدّ.",
+     "en": "You are writing a month-end report: one sheet for listings and one for requests, each added up on its own, then a last sheet with the office names where you copy each office's number from the two sheets. Nobody shuffles the invoices together first and then counts."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه جمّعنا كل جدول لوحده قبل الربط؟",
+     "en": "Why did we group each table on its own before joining?"
+    },
+    "options": [
+     {
+      "ar": "شكله أحلى",
+      "en": "It looks nicer"
+     },
+     {
+      "ar": "عشان الصفوف ما تتضربش في بعضها",
+      "en": "So the rows do not multiply each other"
+     },
+     {
+      "ar": "CTE أسرع دايمًا",
+      "en": "CTEs are always faster"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "4 إعلانات × 3 طلبات كانت هتطلع 12.",
+     "en": "4 listings × 3 requests would have come out as 12."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "CTE وcoalesce وتقرير كامل باستعلام واحد.",
+     "en": "CTEs, coalesce and a full report from one query."
+    },
+    "inYourProject": {
+     "ar": "الأرقام دي هي أول شاشة يفتحها صاحب المكتب عندك.",
+     "en": "These numbers are the first screen an office owner opens."
+    },
+    "next": {
+     "ar": "اختبار الخزنة.",
+     "en": "The vault test."
+    }
+   },
+   "packages": [
+    "psycopg[binary]"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-09-test-1",
+   "kind": "sql",
+   "title": {
+    "ar": "جدول المعاينات",
+    "en": "A table for viewings"
+   },
+   "task": {
+    "ar": "اعمل جدول `viewings` يمنع الحجز المزدوج:\n- `id` أوتوماتيك\n- `listing_id` تابع للإعلان ويتمسح معاه\n- `phone` إجباري\n- `starts_at` و`ends_at` من نوع TIMESTAMPTZ إجباريين، والنهاية بعد البداية\n- نفس الإعلان ما يتحجزش مرتين في نفس `starts_at`",
+    "en": "Create a table `viewings` that prevents double booking:\n- `id` is automatic\n- `listing_id` belongs to the listing and is deleted with it\n- `phone` is required\n- `starts_at` and `ends_at` are required TIMESTAMPTZ values, and the end comes after the start\n- the same listing cannot be booked twice at the same `starts_at`"
+   },
+   "starter": "CREATE TABLE viewings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY\n);",
+   "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\n",
+   "checks": "ins = lambda l, a, b, p=\"'1'\": \"INSERT INTO viewings (listing_id, phone, starts_at, ends_at) VALUES (%s, %s, '2040-02-01 %s+03', '2040-02-01 %s+03')\" % (l, p, a, b)\nT(\"حجز سليم\", lambda: err(ins(1, \"10:00\", \"10:30\")) is None)\nT(\"حجز مزدوج مرفوض\", lambda: err(ins(1, \"10:00\", \"11:00\")) == \"23505\")\nT(\"إعلان تاني نفس الميعاد عادي\", lambda: err(ins(2, \"10:00\", \"10:30\")) is None)\nT(\"النهاية قبل البداية مرفوضة\", lambda: err(ins(1, \"12:00\", \"11:00\")) == \"23514\")\nT(\"من غير تليفون مرفوض\", lambda: err(ins(1, \"13:00\", \"13:30\", \"NULL\")) == \"23502\")\nT(\"إعلان وهمي مرفوض\", lambda: err(ins(77, \"10:00\", \"10:30\")) == \"23503\")\nq(\"DELETE FROM listings WHERE id = 1\")\nT(\"بيتمسح مع الإعلان\", lambda: q(\"SELECT count(*) FROM viewings\") == [(1,)])",
+   "checkLabels": {
+    "حجز سليم": "A valid booking",
+    "حجز مزدوج مرفوض": "A double booking is refused",
+    "إعلان تاني نفس الميعاد عادي": "Another listing at the same time is fine",
+    "النهاية قبل البداية مرفوضة": "An end before the start is refused",
+    "من غير تليفون مرفوض": "No phone is refused",
+    "إعلان وهمي مرفوض": "An unknown listing is refused",
+    "بيتمسح مع الإعلان": "Deleted with the listing"
+   },
+   "solution": "CREATE TABLE viewings (\n  id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  listing_id BIGINT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,\n  phone      TEXT NOT NULL,\n  starts_at  TIMESTAMPTZ NOT NULL,\n  ends_at    TIMESTAMPTZ NOT NULL,\n  CHECK (ends_at > starts_at),\n  UNIQUE (listing_id, starts_at)\n);",
+   "needsPostgres": true
+  },
+  {
+   "id": "py-09-test-2",
+   "kind": "sql",
+   "title": {
+    "ar": "إعلانات نايمة",
+    "en": "Sleeping listings"
+   },
+   "task": {
+    "ar": "المكتب عايز يعرف الإعلانات **النشطة** اللي **محدش طلبها ولا مرة**: `title` و`office` (اسم المكتب) و`price`. الأغلى الأول.",
+    "en": "The office wants to know the **active** listings **nobody ever asked about**: `title`, `office` (the office name) and `price`. Most expensive first."
+   },
+   "starter": "SELECT l.title\nFROM listings l;",
+   "seedSQL": "CREATE TABLE offices (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  name TEXT NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  plan TEXT NOT NULL DEFAULT 'free');\nCREATE TABLE listings (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  office_id BIGINT NOT NULL REFERENCES offices(id) ON DELETE CASCADE,\n  title TEXT NOT NULL,\n  area TEXT NOT NULL,\n  price INT NOT NULL CHECK (price > 0),\n  rooms INT,\n  status TEXT NOT NULL DEFAULT 'active',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO offices (name, slug, plan) VALUES ('Almadar','almadar','pro'), ('Sedra','sedra','free'), ('Alshiraa','alshiraa','pro');\nINSERT INTO listings (office_id, title, area, price, rooms, status, created_at) VALUES\n  (1,'2-bedroom flat with hall','Hawally',350,2,'active','2040-01-02'),\n  (1,'Full floor with yard','Bayan',750,5,'active','2040-01-03'),\n  (1,'Furnished studio','Hawally',220,NULL,'rented','2040-01-03'),\n  (2,'3-bedroom flat','Salmiya',450,3,'active','2040-01-04'),\n  (2,'Flat on the sea','Salmiya',620,3,'active','2040-01-05'),\n  (2,'Rooftop annex','Jabriya',300,NULL,'active','2040-01-06'),\n  (1,'4-bedroom flat','Hawally',580,4,'active','2040-01-07'),\n  (2,'Office space','Salmiya',900,NULL,'hidden','2040-01-08');\nCREATE TABLE leads (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  listing_id BIGINT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,\n  name TEXT NOT NULL,\n  phone TEXT NOT NULL,\n  status TEXT NOT NULL DEFAULT 'new',\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now());\nINSERT INTO leads (listing_id, name, phone, status, created_at) VALUES\n  (1,'Sara','+96555500001','won','2040-01-01'), (1,'Ali','+96555500002','new','2040-01-08'),\n  (2,'Mona','+96555500003','contacted','2040-01-05'), (4,'Yousef','+96555500004','new','2040-01-06'),\n  (4,'Huda','+96555500005','lost','2040-01-07'), (4,'Salem','+96555500006','won','2040-01-08'),\n  (5,'Laila','+96555500007','new','2040-01-09');\n",
+   "checks": "T(\"الأعمدة\", lambda: list(cols) == [\"title\", \"office\", \"price\"])\nT(\"النتيجة\", lambda: [tuple(r) for r in rows] == [(\"4-bedroom flat\", \"Almadar\", 580), (\"Rooftop annex\", \"Sedra\", 300)])\nq(\"INSERT INTO leads (listing_id, name, phone) VALUES (7, 'A', '1')\")\nT(\"طلب جديد يشيل الإعلان من القايمة\", lambda: [r[0] for r in q(src)] == [\"Rooftop annex\"])\nT(\"الإعلان المخفي مش محسوب\", lambda: \"Office space\" not in [r[0] for r in q(src)])",
+   "checkLabels": {
+    "الأعمدة": "The columns",
+    "النتيجة": "The result",
+    "طلب جديد يشيل الإعلان من القايمة": "A new request takes the listing off the list",
+    "الإعلان المخفي مش محسوب": "A hidden listing is not counted"
+   },
+   "solution": "SELECT l.title, o.name AS office, l.price\nFROM listings l\nJOIN offices o ON o.id = l.office_id\nLEFT JOIN leads d ON d.listing_id = l.id\nWHERE l.status = 'active'\n  AND d.id IS NULL\nORDER BY l.price DESC;",
+   "needsPostgres": true
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "افحص داتابيز AqarFinder الحقيقية",
+   "en": "Examine AqarFinder's real database"
+  },
+  "why": {
+   "ar": "على فرع منفصل من Neon، مش على النسخة اللي المكاتب شغالة عليها.",
+   "en": "On a separate Neon branch, not on the copy the offices are using."
+  },
+  "steps": [
+   {
+    "ar": "من لوحة Neon اعمل Branch جديد من الأصل باسم `learn`، وانسخ رابط الاتصال بتاعه في `.env` عندك.",
+    "en": "From the Neon console, create a new Branch from the original called `learn`, and copy its connection address into your `.env`."
+   },
+   {
+    "ar": "افتح SQL Editor على فرع `learn` واكتب 5 استعلامات حقيقية: عدد إعلانات كل مكتب، الإعلانات من غير صور، المكاتب من غير إعلانات، متوسط السعر بالمنطقة، وآخر 10 طلبات.",
+    "en": "Open the SQL Editor on the `learn` branch and write 5 real queries: listings per office, listings without images, offices without listings, average price per area, and the last 10 requests."
+   },
+   {
+    "ar": "شغّل `EXPLAIN ANALYZE` على استعلام صفحة المكتب واكتب الوقت قبل وبعد الفهرس.",
+    "en": "Run `EXPLAIN ANALYZE` on the office page query and write down the time before and after the index."
+   },
+   {
+    "ar": "اكتب لستة القيود الناقصة في جداولك: NOT NULL أو CHECK أو UNIQUE. هننفذها بأمان الأسبوع الجاي.",
+    "en": "Write a list of the constraints missing from your tables: NOT NULL, CHECK or UNIQUE. We will apply them safely next week."
+   }
+  ],
+  "question": {
+   "ar": "إيه القيد الناقص اللي خوّفك أكتر؟",
+   "en": "Which missing constraint scared you the most?"
+  },
+  "snippets": []
+ },
+ "references": [
+  {
+   "title": "PostgreSQL: Tutorial",
+   "url": "https://www.postgresql.org/docs/current/tutorial.html"
+  },
+  {
+   "title": "psycopg 3",
+   "url": "https://www.psycopg.org/psycopg3/docs/"
+  },
+  {
+   "title": "Neon: Branching",
+   "url": "https://neon.com/docs/introduction/branching"
+  }
+ ]
+}

@@ -1,0 +1,121 @@
+name: Milestone 0 proofs
+
+# Builds everything and runs the milestone 0 proofs on GitHub's machines, so there is evidence
+# beyond the cloud machine the code was written on. The Mac job uses the runner's default Xcode
+# and its iPhone simulator; the numbers are slower than on an Apple silicon laptop.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-linux:
+    name: Python Tower on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Private Python 3.14 from the lock file
+        run: |
+          uv python install 3.14
+          uv venv --python 3.14 --python-preference only-managed "$RUNNER_TEMP/venv"
+          uv pip sync --require-hashes --python "$RUNNER_TEMP/venv/bin/python" tools/python-env/requirements.lock
+      - name: Prove the Python lessons (solution passes, starter fails)
+        run: |
+          mkdir -p out
+          "$RUNNER_TEMP/venv/bin/python" -I tools/verify_lessons.py content/python
+          "$RUNNER_TEMP/venv/bin/python" -I tools/report_python.py content/python out/python-proof-linux.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: python-linux
+          path: out/
+
+  mac:
+    name: Mac app, PreviewHost and the canvas
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain and simulators
+        run: |
+          mkdir -p out
+          xcode-select -p
+          xcodebuild -version
+          swift --version
+          xcrun simctl list runtimes
+          xcrun simctl list devices available | grep -i iphone | head -20
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+      - name: CourseKit tests
+        run: swift test --package-path Packages/CourseKit
+      - name: IDEKit tests
+        if: success() || failure()
+        run: swift test --package-path Packages/IDEKit
+      - name: Build towers-cli
+        if: success() || failure()
+        run: swift build --package-path Packages/Runtimes --product towers-cli
+      - uses: astral-sh/setup-uv@v6
+        if: success() || failure()
+      - name: Make the private Python the way the app does
+        if: success() || failure()
+        run: |
+          Packages/Runtimes/.build/debug/towers-cli python-setup \
+            --lock tools/python-env/requirements.lock --root "$RUNNER_TEMP/python"
+      - name: Runtimes tests (with the private Python)
+        if: success() || failure()
+        env:
+          TOWERS_PYTHON: ${{ runner.temp }}/python/venv/bin/python
+        run: swift test --package-path Packages/Runtimes
+      - name: Python lessons through the app's runner
+        if: success() || failure()
+        run: |
+          mkdir -p out
+          Packages/Runtimes/.build/debug/towers-cli python-verify \
+            --python "$RUNNER_TEMP/python/venv/bin/python" --tools tools --content content/python \
+            --out out/python-proof-mac.md
+      - name: Python faults (endless loop, flood, crash, ⌘.)
+        if: success() || failure()
+        run: |
+          Packages/Runtimes/.build/debug/towers-cli python-faults \
+            --python "$RUNNER_TEMP/python/venv/bin/python" --tools tools
+      - name: Build the Mac app
+        if: success() || failure()
+        run: |
+          set -o pipefail
+          xcodebuild -project Towers.xcodeproj -scheme Towers -configuration Debug \
+            -derivedDataPath build/mac CODE_SIGN_IDENTITY=- build 2>&1 | tee out/xcodebuild-towers.log | tail -40
+      - name: Build PreviewHost for the simulator
+        if: success() || failure()
+        run: |
+          set -o pipefail
+          xcodebuild -project Towers.xcodeproj -scheme PreviewHost -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/host CODE_SIGNING_ALLOWED=NO build 2>&1 | tee out/xcodebuild-host.log | tail -40
+      - name: Prove the sample SwiftUI lesson (sw-03-2)
+        if: success() || failure()
+        run: |
+          Packages/Runtimes/.build/debug/towers-cli swift-verify \
+            --host-app build/host/Build/Products/Debug-iphonesimulator/PreviewHost.app \
+            --lesson content/swiftui/floor-03-lesson-2.json 2>&1 | tee out/swift-verify.txt
+      - name: Time ten edits in the canvas
+        if: success() || failure()
+        run: |
+          Packages/Runtimes/.build/debug/towers-cli canvas-timing \
+            --host-app build/host/Build/Products/Debug-iphonesimulator/PreviewHost.app \
+            --lesson content/swiftui/floor-03-lesson-2.json --edits 10 --out out/canvas 2>&1 | tee out/canvas-timing.txt
+      - name: Crash and endless loop in body
+        if: success() || failure()
+        run: |
+          Packages/Runtimes/.build/debug/towers-cli canvas-faults \
+            --host-app build/host/Build/Products/Debug-iphonesimulator/PreviewHost.app \
+            --lesson content/swiftui/floor-03-lesson-2.json 2>&1 | tee out/canvas-faults.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac
+          path: out/

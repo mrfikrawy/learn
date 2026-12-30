@@ -1,0 +1,1498 @@
+{
+ "n": 20,
+ "title": {
+  "ar": "الأرض الحقيقية",
+  "en": "Real ground"
+ },
+ "topics": {
+  "ar": "سيرفر ودومين وSSL",
+  "en": "Server, domain and SSL"
+ },
+ "ships": {
+  "ar": "api شغال على الدومين",
+  "en": "The API live on your domain"
+ },
+ "story": {
+  "ar": "الصندوق جاهز ومحتاج أرض: جهاز في مكان ما شغال 24 ساعة، له عنوان، وأي حد في العالم يقدر يخبط عليه. الطيب والشرير. أول دقايق من عمر أي سيرفر بيوصله محاولات دخول أوتوماتيك، فهنقفل الأبواب قبل ما نفرش.",
+  "en": "The box is ready and needs land: a machine somewhere that runs 24 hours, has an address, and anyone in the world can knock on its door. The good and the bad. In the first minutes of any server's life, automatic break-in attempts arrive, so we lock the doors before we furnish."
+ },
+ "lessons": [
+  {
+   "id": "py-20-1",
+   "kind": "terminal",
+   "minutes": 9,
+   "title": {
+    "ar": "أول دخول بمفتاح",
+    "en": "The first entry with a key"
+   },
+   "goal": {
+    "ar": "تدخل السيرفر من غير كلمة مرور، ومن غير root.",
+    "en": "Enter the server without a password and without root."
+   },
+   "explain": {
+    "ar": "**VPS** جهاز افتراضي بتأجّره بالشهر: لينكس، وعنوان IP ثابت، وإنت المسؤول عنه بالكامل. لمشروعك ده جهاز صغير بـ 2 معالج و4 جيجا كفاية للبداية. اختار مكان قريب من زوارك أو من داتابيزك على Neon.\n\nبتدخله بـ **SSH**. مفتاحين: **خاص** يفضل على الماك ومحدش ياخده، و**عام** بيتحط على السيرفر. السيرفر بيتأكد إنك صاحب الخاص من غير ما المفتاح يسافر أصلًا.\n\nومتشتغلش بـ `root`: غلطة إملائية واحدة بيه بتمسح النظام. اعمل مستخدم عادي، ولما تحتاج صلاحية اكتب `sudo`.\n\n`203.0.113.10` عنوان للتدريب بس. مكانه عنوان سيرفرك.",
+    "en": "A **VPS** is a virtual machine you rent by the month: Linux, a fixed IP address, and you are fully responsible for it. For your project a small one with 2 processors and 4 GB is enough to start. Choose a place near your visitors or near your database on Neon.\n\nYou enter it with **SSH**. Two keys: a **private** one that stays on the Mac and nobody takes, and a **public** one that goes on the server. The server confirms that you own the private one without the key ever travelling.\n\nAnd do not work as `root`: one typing mistake with it wipes the system. Create a normal user, and when you need the power write `sudo`.\n\n`203.0.113.10` is an address for training only. Your server address goes in its place."
+   },
+   "demo": {
+    "language": "python",
+    "prompt": "$",
+    "steps": [
+     {
+      "say": {
+       "ar": "على الماك: اعمل مفتاحين جداد",
+       "en": "On the Mac: create a new pair of keys"
+      },
+      "command": "ssh-keygen -t ed25519 -C \"macbook\"",
+      "accept": "^ssh-keygen -t ed25519( -C \\S+)?$",
+      "output": "Your identification has been saved in ~/.ssh/id_ed25519\nYour public key has been saved in ~/.ssh/id_ed25519.pub",
+      "prompt": "mac $"
+     },
+     {
+      "say": {
+       "ar": "انسخ **العام** للسيرفر",
+       "en": "Copy the **public** one to the server"
+      },
+      "command": "ssh-copy-id root@203.0.113.10",
+      "accept": "^ssh-copy-id( -i \\S+)? root@203\\.0\\.113\\.10$",
+      "output": "Number of key(s) added: 1",
+      "prompt": "mac $"
+     },
+     {
+      "say": {
+       "ar": "ادخل السيرفر",
+       "en": "Enter the server"
+      },
+      "command": "ssh root@203.0.113.10",
+      "accept": "^ssh root@203\\.0\\.113\\.10$",
+      "output": "Welcome to Ubuntu",
+      "prompt": "mac $"
+     },
+     {
+      "say": {
+       "ar": "اعمل مستخدم اسمه deploy",
+       "en": "Create a user named deploy"
+      },
+      "command": "adduser deploy",
+      "accept": "^adduser deploy$",
+      "output": "Adding user `deploy' ...\nCreating home directory `/home/deploy' ...",
+      "prompt": "root@aqar #"
+     },
+     {
+      "say": {
+       "ar": "ادّيله sudo",
+       "en": "Give it sudo"
+      },
+      "command": "usermod -aG sudo deploy",
+      "accept": "^(usermod -aG sudo deploy|adduser deploy sudo)$",
+      "output": "",
+      "prompt": "root@aqar #"
+     },
+     {
+      "say": {
+       "ar": "انسخله مفتاحك عشان يعرف يدخل",
+       "en": "Copy your key to it so it can enter"
+      },
+      "command": "rsync --archive --chown=deploy:deploy ~/.ssh /home/deploy",
+      "accept": "^rsync --archive --chown=deploy:deploy ~/\\.ssh /home/deploy$",
+      "output": "",
+      "prompt": "root@aqar #"
+     }
+    ],
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "متقفلش جلسة root لسه. من نافذة تانية على الماك، اتأكد إن `deploy` شغال، وجهّز السيرفر.",
+     "en": "Do not close the root session yet. From another window on the Mac, make sure `deploy` works, and prepare the server."
+    },
+    "prompt": "$",
+    "steps": [
+     {
+      "say": {
+       "ar": "ادخل بالمستخدم `deploy` على نفس العنوان",
+       "en": "Enter as the user `deploy` at the same address"
+      },
+      "command": "ssh deploy@203.0.113.10",
+      "accept": "^ssh deploy@203\\.0\\.113\\.10$",
+      "output": "Welcome to Ubuntu",
+      "hint": {
+       "ar": "نفس أمر الدخول، والاسم deploy",
+       "en": "The same entry command, with the name deploy"
+      },
+      "prompt": "mac $"
+     },
+     {
+      "say": {
+       "ar": "اتأكد إن sudo شغال: مين أنا بصلاحيته؟",
+       "en": "Make sure sudo works: who am I with its power?"
+      },
+      "command": "sudo whoami",
+      "accept": "^sudo whoami$",
+      "output": "root",
+      "hint": {
+       "ar": "sudo whoami",
+       "en": "sudo whoami"
+      },
+      "prompt": "deploy@aqar $"
+     },
+     {
+      "say": {
+       "ar": "حدّث قوايم البرامج، وبعدها حدّث البرامج نفسها في نفس السطر",
+       "en": "Refresh the list of programs, then upgrade the programs themselves on the same line"
+      },
+      "command": "sudo apt update && sudo apt upgrade -y",
+      "accept": "^sudo apt(-get)? update && sudo apt(-get)? upgrade( -y)?$",
+      "output": "Reading package lists... Done\n42 upgraded, 0 newly installed",
+      "hint": {
+       "ar": "sudo apt update && sudo apt upgrade -y",
+       "en": "sudo apt update && sudo apt upgrade -y"
+      },
+      "prompt": "deploy@aqar $"
+     },
+     {
+      "say": {
+       "ar": "نزّل سكريبت تثبيت Docker الرسمي من get.docker.com في ملف get-docker.sh",
+       "en": "Download the official Docker install script from get.docker.com into a file named get-docker.sh"
+      },
+      "command": "curl -fsSL https://get.docker.com -o get-docker.sh",
+      "accept": "^curl -fsSL https://get\\.docker\\.com -o get-docker\\.sh$",
+      "output": "",
+      "hint": {
+       "ar": "curl -fsSL https://get.docker.com -o get-docker.sh",
+       "en": "curl -fsSL https://get.docker.com -o get-docker.sh"
+      },
+      "prompt": "deploy@aqar $"
+     },
+     {
+      "say": {
+       "ar": "شغّله بصلاحية sudo",
+       "en": "Run it with sudo"
+      },
+      "command": "sudo sh get-docker.sh",
+      "accept": "^sudo (sh|bash) (\\./)?get-docker\\.sh$",
+      "output": "Docker Engine installed.\nDocker Compose installed.",
+      "hint": {
+       "ar": "sudo sh get-docker.sh",
+       "en": "sudo sh get-docker.sh"
+      },
+      "prompt": "deploy@aqar $"
+     },
+     {
+      "say": {
+       "ar": "ضيف `deploy` لمجموعة docker عشان تشغّله من غير sudo",
+       "en": "Add `deploy` to the docker group so it runs without sudo"
+      },
+      "command": "sudo usermod -aG docker deploy",
+      "accept": "^sudo (usermod -aG docker deploy|adduser deploy docker)$",
+      "output": "",
+      "hint": {
+       "ar": "نفس أمر sudo اللي فات، والمجموعة docker",
+       "en": "The same sudo command as before, with the group docker"
+      },
+      "prompt": "deploy@aqar $"
+     }
+    ],
+    "hints": [
+     {
+      "ar": "اختبر الباب الجديد **قبل** ما تقفل القديم. ده قانون في الشغل على السيرفرات.",
+      "en": "Test the new door **before** you lock the old one. That is a law of working on servers."
+     },
+     {
+      "ar": "كل أوامر النظام من هنا ورايح بـ `sudo`.",
+      "en": "From here on every system command starts with `sudo`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "قفل ومفتاحين من نوع غريب: القفل (العام) تدّيه لأي حد يركّبه على بابه، والمفتاح (الخاص) في جيبك. لو نسخت القفل مليون مرة، محدش يفتح بيه حاجة.",
+     "en": "A strange kind of lock with two keys: the lock (public) you give to anyone to fit on his door, and the key (private) stays in your pocket. Copy the lock a million times and nobody can open anything with it."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "زميلك محتاج يدخل السيرفر. تبعتله إيه؟",
+     "en": "Your colleague needs to enter the server. What do you send him?"
+    },
+    "options": [
+     {
+      "ar": "مفتاحك الخاص",
+      "en": "Your private key"
+     },
+     {
+      "ar": "ولا حاجة: هو يبعتلك مفتاحه العام وتضيفه",
+      "en": "Nothing: he sends you his public key and you add it"
+     },
+     {
+      "ar": "كلمة مرور root",
+      "en": "The root password"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "كل واحد بمفتاحه، ولما يمشي تشيل سطره بس.",
+     "en": "Each person with his own key, and when he leaves you remove only his line."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "SSH بالمفاتيح، ومستخدم deploy، وsudo.",
+     "en": "SSH with keys, a deploy user, and sudo."
+    },
+    "inYourProject": {
+     "ar": "سيرفر aqar-api كل اللي يدخله له مفتاح باسمه.",
+     "en": "On the aqar-api server everyone who enters has a key with his name."
+    },
+    "next": {
+     "ar": "السيرفر فاتح أبواب كتير. نقفلها.",
+     "en": "The server has many open doors. We lock them."
+    }
+   }
+  },
+  {
+   "id": "py-20-2",
+   "kind": "terminal",
+   "minutes": 9,
+   "title": {
+    "ar": "الجدار الناري وفخ Docker",
+    "en": "The firewall and the Docker trap"
+   },
+   "goal": {
+    "ar": "تلات أبواب بس مفتوحة، ومفيش داتابيز على الإنترنت.",
+    "en": "Only three doors are open, and no database on the internet."
+   },
+   "explain": {
+    "ar": "كل خدمة بتسمع على **منفذ**. اللي تحت بالأصفر مفتوح لأي حد في العالم. فيه برامج بتلف على الإنترنت كله طول اليوم تدوّر على 5432 و6379 مفتوحين.\n\n`ufw` جدار بسيط: \"ارفض كل اللي داخل، واسمح بدول\".\n\nوهنا **فخ مشهور جدًا**: Docker بيكتب قواعده في الشبكة بنفسه، فأي `ports: \"5432:5432\"` في compose بيتفتح للعالم **حتى لو ufw قافله**. الحل من مكانه: متكتبش `ports` لخدمة داخلية أصلًا، أو اربطها بالجهاز نفسه `\"127.0.0.1:5432:5432\"`.",
+    "en": "Every service listens on a **port**. What you see below in yellow is open to anyone in the world. There are programs that go around the whole internet all day looking for an open 5432 and 6379.\n\n`ufw` is a simple wall: \"refuse everything coming in, and allow these\".\n\nAnd here is a **very famous trap**: Docker writes its own network rules, so any `ports: \"5432:5432\"` in compose opens to the world **even if ufw blocks it**. The fix is at the source: do not write `ports` for an internal service at all, or bind it to the machine itself: `\"127.0.0.1:5432:5432\"`."
+   },
+   "demo": {
+    "language": "python",
+    "prompt": "deploy@aqar $",
+    "steps": [
+     {
+      "say": {
+       "ar": "مين بيسمع على السيرفر؟",
+       "en": "Who listens on the server?"
+      },
+      "command": "sudo ss -tlnp",
+      "accept": "^sudo ss -\\w*t?l\\w*$",
+      "output": "0.0.0.0:22     sshd\n0.0.0.0:5432   docker-proxy\n0.0.0.0:6379   redis-server\n0.0.0.0:8000   python"
+     },
+     {
+      "say": {
+       "ar": "القاعدة الأساسية: ارفض كل اللي داخل",
+       "en": "The base rule: refuse everything coming in"
+      },
+      "command": "sudo ufw default deny incoming",
+      "accept": "^sudo ufw default deny( incoming)?$",
+      "output": "Default incoming policy changed to 'deny'"
+     },
+     {
+      "say": {
+       "ar": "اسمح بـ SSH **الأول**، وإلا هتقفل على نفسك بره",
+       "en": "Allow SSH **first**, or you will lock yourself out"
+      },
+      "command": "sudo ufw allow OpenSSH",
+      "accept": "^sudo ufw allow (OpenSSH|ssh|22(/tcp)?)$",
+      "output": "Rules updated"
+     },
+     {
+      "say": {
+       "ar": "واسمح بالويب",
+       "en": "And allow the web"
+      },
+      "command": "sudo ufw allow 80,443/tcp",
+      "accept": "^sudo ufw allow (80,443/tcp|443,80/tcp|\"?WWW Full\"?)$",
+      "output": "Rules updated"
+     },
+     {
+      "say": {
+       "ar": "شغّل الجدار",
+       "en": "Turn the wall on"
+      },
+      "command": "sudo ufw enable",
+      "accept": "^sudo ufw (--force )?enable$",
+      "output": "Firewall is active and enabled on system startup",
+      "effect": [
+       [
+        "off",
+        "p6379,p8000"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "راجع القواعد",
+       "en": "Review the rules"
+      },
+      "command": "sudo ufw status",
+      "accept": "^sudo ufw status( verbose| numbered)?$",
+      "output": "Status: active\nOpenSSH      ALLOW   Anywhere\n80,443/tcp   ALLOW   Anywhere"
+     }
+    ],
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "بص على المربعات: 5432 لسه أصفر رغم الجدار! اثبت المشكلة من بره، وصلّحها من مكانها.",
+     "en": "Look at the squares: 5432 is still yellow despite the wall! Prove the problem from outside, and fix it at its source."
+    },
+    "prompt": "deploy@aqar $",
+    "steps": [
+     {
+      "say": {
+       "ar": "من الماك، جرّب تتصل بمنفذ 5432 على السيرفر بـ `nc -zv`",
+       "en": "From the Mac, try to connect to port 5432 on the server with `nc -zv`"
+      },
+      "command": "nc -zv 203.0.113.10 5432",
+      "accept": "^nc -(zv|vz) 203\\.0\\.113\\.10 5432$",
+      "output": "Connection to 203.0.113.10 port 5432 succeeded!",
+      "hint": {
+       "ar": "nc -zv 203.0.113.10 5432",
+       "en": "nc -zv 203.0.113.10 5432"
+      },
+      "prompt": "mac $"
+     },
+     {
+      "say": {
+       "ar": "على السيرفر: مين فاتحه؟ اعرض الحاويات الشغالة",
+       "en": "On the server: who opened it? List the running containers"
+      },
+      "command": "docker ps",
+      "accept": "^docker (ps|container ls|compose ps)$",
+      "output": "IMAGE         PORTS                      NAMES\npostgres:18   0.0.0.0:5432->5432/tcp     aqar-db-1",
+      "hint": {
+       "ar": "docker ps",
+       "en": "docker ps"
+      }
+     },
+     {
+      "say": {
+       "ar": "شلت سطر `ports` من خدمة `db` في compose.yaml. طبّق التغيير على الخدمة دي بس",
+       "en": "You removed the `ports` line of the `db` service in compose.yaml. Apply the change to that service only"
+      },
+      "command": "docker compose up -d db",
+      "accept": "^docker compose up (-d|--detach) db$",
+      "output": " ✔ Container aqar-db-1  Started",
+      "hint": {
+       "ar": "docker compose up -d db",
+       "en": "docker compose up -d db"
+      },
+      "effect": [
+       [
+        "off",
+        "p5432"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "اتأكد من الماك تاني",
+       "en": "Check from the Mac again"
+      },
+      "command": "nc -zv 203.0.113.10 5432",
+      "accept": "^nc -(zv|vz) 203\\.0\\.113\\.10 5432$",
+      "output": "nc: connectx to 203.0.113.10 port 5432 (tcp) failed: Connection refused",
+      "hint": {
+       "ar": "نفس أول أمر",
+       "en": "The same as the first command"
+      },
+      "prompt": "mac $"
+     },
+     {
+      "say": {
+       "ar": "آخر باب: كتبت ملف يقفل الدخول بكلمة مرور. افحص إعدادات SSH قبل ما تطبّقها",
+       "en": "The last door: you wrote a file that turns off password login. Check the SSH settings before you apply them"
+      },
+      "command": "sudo sshd -t",
+      "accept": "^sudo (/usr/sbin/)?sshd -t$",
+      "output": "",
+      "hint": {
+       "ar": "sudo sshd -t بيفحص بس",
+       "en": "sudo sshd -t only checks"
+      }
+     },
+     {
+      "say": {
+       "ar": "مفيش أخطاء. طبّقها من غير ما تقطع الجلسات",
+       "en": "No errors. Apply it without cutting the sessions"
+      },
+      "command": "sudo systemctl reload ssh",
+      "accept": "^sudo (systemctl reload sshd?|service sshd? reload)$",
+      "output": "",
+      "hint": {
+       "ar": "sudo systemctl reload ssh",
+       "en": "sudo systemctl reload ssh"
+      }
+     }
+    ],
+    "visual": {
+     "type": "stack",
+     "nodes": [
+      {
+       "id": "p22",
+       "label": {
+        "ar": "22 SSH",
+        "en": "22 SSH"
+       }
+      },
+      {
+       "id": "p80",
+       "label": {
+        "ar": "80 HTTP",
+        "en": "80 HTTP"
+       }
+      },
+      {
+       "id": "p443",
+       "label": {
+        "ar": "443 HTTPS",
+        "en": "443 HTTPS"
+       }
+      },
+      {
+       "id": "p5432",
+       "label": {
+        "ar": "5432 داتابيز",
+        "en": "5432 database"
+       }
+      },
+      {
+       "id": "p6379",
+       "label": {
+        "ar": "6379 Redis",
+        "en": "6379 Redis"
+       }
+      },
+      {
+       "id": "p8000",
+       "label": {
+        "ar": "8000 API",
+        "en": "8000 API"
+       }
+      }
+     ],
+     "on": [
+      "p22",
+      "p80",
+      "p443",
+      "p5432",
+      "p6379",
+      "p8000"
+     ]
+    },
+    "hints": [
+     {
+      "ar": "الاختبار الصح دايمًا من **بره** السيرفر، مش من جواه.",
+      "en": "The right test is always from **outside** the server, not from inside it."
+     },
+     {
+      "ar": "الإصلاح في compose.yaml مش في ufw.",
+      "en": "The fix is in compose.yaml, not in ufw."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "عمارة عليها حارس على الباب الرئيسي (ufw)، وعامل دليفري (Docker) فاتح باب خلفي لنفسه من غير ما يقول. الحارس شاطر، بس مش شايف الباب الخلفي. الحل تقفل الباب، مش تزعّق للحارس.",
+     "en": "A building with a guard at the main door (ufw), and a delivery worker (Docker) who opened a back door for himself without saying. The guard is good, but he does not see the back door. The fix is to lock the door, not to shout at the guard."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "شغّلت `ufw enable` قبل ما تسمح بـ SSH. إيه اللي هيحصل؟",
+     "en": "You ran `ufw enable` before allowing SSH. What happens?"
+    },
+    "options": [
+     {
+      "ar": "ولا حاجة",
+      "en": "Nothing"
+     },
+     {
+      "ar": "الدخول الجاي هيترفض وتتحبس بره",
+      "en": "The next login is refused and you are locked out"
+     },
+     {
+      "ar": "السيرفر يعيد التشغيل",
+      "en": "The server restarts"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "وساعتها محتاج شاشة الطوارئ من موقع الاستضافة.",
+     "en": "And then you need the emergency console on the hosting website."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "ufw، وفخ منافذ Docker، والفحص من بره.",
+     "en": "ufw, the Docker ports trap, and checking from outside."
+    },
+    "inYourProject": {
+     "ar": "داتابيز AqarFinder على Neon أصلًا، فالسيرفر مش محتاج يفتح غير 22 و80 و443.",
+     "en": "The AqarFinder database is on Neon already, so the server only needs to open 22, 80 and 443."
+    },
+    "next": {
+     "ar": "ندّي السيرفر اسم وقفل أخضر.",
+     "en": "Give the server a name and a green lock."
+    }
+   }
+  },
+  {
+   "id": "py-20-3",
+   "kind": "file",
+   "minutes": 9,
+   "title": {
+    "ar": "الدومين وHTTPS",
+    "en": "The domain and HTTPS"
+   },
+   "goal": {
+    "ar": "عنوان باسمك وقفل بيتجدد لوحده.",
+    "en": "An address with your name and a lock that renews itself."
+   },
+   "explain": {
+    "ar": "**DNS** دليل التليفونات: `api.example.com` يبقى `203.0.113.10`. بتضيف سجل **A** عند شركة الدومين أو في Cloudflare.\n\n**HTTPS** محتاج شهادة تثبت إن الدومين بتاعك. **Caddy** بيقف قدام التطبيق، ويطلب الشهادة من Let's Encrypt، ويجددها لوحده قبل ما تنتهي. محتاج حاجتين بس: السجل متوجّه للسيرفر، و80 و443 مفتوحين.\n\nشغل Caddy اسمه **reverse proxy**: بيستقبل من العالم، ويمرّر لـ `api:8000` جوه شبكة Docker. فالـ API نفسه مش ظاهر لحد.\n\nلو الدومين على Cloudflare والسحابة برتقالي، خلي وضع SSL على **Full (strict)**، وإلا الطريق بين Cloudflare وسيرفرك هيبقى مكشوف.",
+    "en": "**DNS** is the phone book: `api.example.com` becomes `203.0.113.10`. You add an **A** record at the domain company or in Cloudflare.\n\n**HTTPS** needs a certificate that proves the domain is yours. **Caddy** stands in front of the app, asks Let's Encrypt for the certificate, and renews it by itself before it ends. It needs only two things: the record points to the server, and 80 and 443 are open.\n\nWhat Caddy does is called a **reverse proxy**: it receives from the world and passes to `api:8000` inside the Docker network. So the API itself is visible to nobody.\n\nIf the domain is on Cloudflare and the cloud is orange, set the SSL mode to **Full (strict)**, or the road between Cloudflare and your server will be exposed."
+   },
+   "compare": {
+    "swift": "// Info.plist\n// NSAllowsArbitraryLoads = true\n// (only while developing)",
+    "python": "# https://api.example.com\n# no exceptions needed in\n# the release build"
+   },
+   "demo": {
+    "code": "# one block per site\nwww.example.com {\n\t# compress the answers\n\tencode zstd gzip\n\n\t# pass everything to the site container\n\treverse_proxy web:3000\n}\n",
+    "language": "text",
+    "fileName": "Caddyfile",
+    "note": {
+     "ar": "- اسم الموقع في الأول هو اللي بيخلي Caddy يطلب شهادته لوحده\n- `web:3000` اسم الخدمة في compose ومنفذها، مش عنوان على الإنترنت\n- أول تشغيل ممكن ياخد نص دقيقة لحد ما الشهادة توصل",
+     "en": "- The site name at the start is what makes Caddy ask for its certificate by itself\n- `web:3000` is the service name in compose and its port, not an address on the internet\n- The first start may take half a minute until the certificate arrives"
+    },
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب بلوكين:\n- `api.example.com`: ضغط `encode zstd gzip`، وتمرير لـ `api:8000`، وهيدر `Strict-Transport-Security` بـ `max-age=31536000`، وحد أقصى للجسم `10MB` (بلوك `request_body` جواه `max_size`)\n- `old.example.com`: يحوّل بشكل دائم لنفس المسار على الجديد بـ `redir`",
+     "en": "Write two blocks:\n- `api.example.com`: compression `encode zstd gzip`, passing to `api:8000`, the header `Strict-Transport-Security` with `max-age=31536000`, and a body limit of `10MB` (a `request_body` block with `max_size` inside)\n- `old.example.com`: redirects permanently to the same path on the new one with `redir`"
+    },
+    "starter": "api.example.com {\n\t# compress\n\t# request_body { max_size ... }\n\t# header\n\t# reverse_proxy\n}\n\nold.example.com {\n\tredir https://api.example.com{uri} temporary\n}\n",
+    "fileName": "Caddyfile",
+    "rules": [
+     {
+      "pattern": "^api\\.example\\.com \\{\\n(?:(?!^\\}).*\\n)*?\\s+encode zstd gzip$",
+      "flags": "m",
+      "label": {
+       "ar": "ضغط الردود",
+       "en": "Compressed answers"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^api\\.example\\.com \\{\\n(?:(?!^\\}).*\\n)*?\\s+reverse_proxy api:8000$",
+      "flags": "m",
+      "label": {
+       "ar": "التمرير لخدمة api",
+       "en": "Passing to the api service"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^\\s+(header )?\\+?Strict-Transport-Security \"?max-age=31536000[^\"\\n]*\"?$",
+      "flags": "m",
+      "label": {
+       "ar": "هيدر HSTS",
+       "en": "The HSTS header"
+      },
+      "mustNotMatch": false,
+      "hint": {
+       "ar": "header Strict-Transport-Security \"max-age=31536000\"",
+       "en": "header Strict-Transport-Security \"max-age=31536000\""
+      }
+     },
+     {
+      "pattern": "request_body \\{\\s*\\n\\s*max_size 10MB\\s*\\n\\s*\\}",
+      "flags": "m",
+      "label": {
+       "ar": "حد لحجم الجسم",
+       "en": "A limit for the body size"
+      },
+      "mustNotMatch": false,
+      "hint": {
+       "ar": "request_body وجواه max_size 10MB",
+       "en": "request_body with max_size 10MB inside"
+      }
+     },
+     {
+      "pattern": "^old\\.example\\.com \\{\\s*\\n\\s*redir https://api\\.example\\.com\\{uri\\} (permanent|301|308)\\s*\\n\\}",
+      "flags": "m",
+      "label": {
+       "ar": "تحويل دائم بنفس المسار",
+       "en": "A permanent redirect with the same path"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "127\\.0\\.0\\.1|localhost",
+      "flags": "",
+      "label": {
+       "ar": "من غير localhost: كل صندوق له localhost بتاعه",
+       "en": "No localhost: every box has its own localhost"
+      },
+      "mustNotMatch": true
+     }
+    ],
+    "solution": "api.example.com {\n\tencode zstd gzip\n\trequest_body {\n\t\tmax_size 10MB\n\t}\n\theader Strict-Transport-Security \"max-age=31536000\"\n\treverse_proxy api:8000\n}\n\nold.example.com {\n\tredir https://api.example.com{uri} permanent\n}\n",
+    "hints": [
+     {
+      "ar": "`encode` و`reverse_proxy` سطرين زي المثال بالظبط.",
+      "en": "`encode` and `reverse_proxy` are two lines exactly like the example."
+     },
+     {
+      "ar": "الهيدر: `header Strict-Transport-Security \"max-age=31536000\"`",
+      "en": "The header: `header Strict-Transport-Security \"max-age=31536000\"`"
+     },
+     {
+      "ar": "التحويل الدائم: الكلمة الأخيرة `permanent` بدل `temporary`.",
+      "en": "The permanent redirect: the last word is `permanent` instead of `temporary`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "موظف استقبال في برج: بيلبس البدلة الرسمية (الشهادة)، بيستقبل الزوار، ويوصّلهم للمكتب الصح جوه. المكتب نفسه مش مكتوب على باب الشارع، والموظف هو اللي بيجدد بطاقته كل سنة من غير ما حد يفكّره.",
+     "en": "A receptionist in a tower: he wears the formal suit (the certificate), receives the visitors and leads them to the right office inside. The office itself is not written on the street door, and the receptionist renews his own badge every year without anyone reminding him."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "Caddy بيقول إنه مش قادر ياخد شهادة. أول حاجة تتأكد منها؟",
+     "en": "Caddy says it cannot get a certificate. What do you check first?"
+    },
+    "options": [
+     {
+      "ar": "نسخة بايثون",
+      "en": "The Python version"
+     },
+     {
+      "ar": "إن الدومين متوجّه لعنوان السيرفر و80 و443 مفتوحين",
+      "en": "That the domain points to the server address and 80 and 443 are open"
+     },
+     {
+      "ar": "الداتابيز",
+      "en": "The database"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "Let's Encrypt بيخبط على الدومين عشان يتأكد إنه بتاعك.",
+     "en": "Let's Encrypt knocks on the domain to make sure it is yours."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "سجل A، وشهادة أوتوماتيك، وreverse proxy.",
+     "en": "An A record, an automatic certificate, and a reverse proxy."
+    },
+    "inYourProject": {
+     "ar": "`api.` قدام دومين AqarFinder، والموبايل يكلّمه بـ HTTPS من غير استثناءات.",
+     "en": "`api.` in front of the AqarFinder domain, and the phone talks to it over HTTPS with no exceptions."
+    },
+    "next": {
+     "ar": "لو السيرفر ولع النهارده، هترجّع البيانات منين؟",
+     "en": "If the server burned today, where would you restore the data from?"
+    }
+   }
+  },
+  {
+   "id": "py-20-4",
+   "kind": "terminal",
+   "minutes": 9,
+   "title": {
+    "ar": "نسخة احتياطية جرّبت ترجّعها",
+    "en": "A backup you have tried to restore"
+   },
+   "goal": {
+    "ar": "ترجّع جدول اتمسح بالغلط في دقيقتين.",
+    "en": "Bring back a table wiped by mistake in two minutes."
+   },
+   "explain": {
+    "ar": "النسخة اللي عمرك ما رجّعت منها **أمنية** مش نسخة احتياطية.\n\n`pg_dump -Fc` بيطلّع الداتابيز كلها في ملف مضغوط، وهي شغالة. و`pg_restore` بيرجّعها، كلها أو جدول واحد منها.\n\nقاعدة **3-2-1**: 3 نسخ، على نوعين تخزين، وواحدة منهم **بره** السيرفر. نسخة على نفس الجهاز بتموت معاه.\n\nعلى Neon عندك حاجة أجمل: تقدر ترجع بالزمن لأي لحظة في حدود مدة الاحتفاظ في باقتك، أو تعمل فرع من وقت قديم. بس نسخة بره عند مزوّد تاني لسه مهمة.\n\nوانتبه لحرف `-T` مع `docker compose exec`: من غيره الملف بيتخرّب وهو خارج.",
+    "en": "A backup you have never restored from is a **wish**, not a backup.\n\n`pg_dump -Fc` writes the whole database into one compressed file while it is running. `pg_restore` brings it back, all of it or a single table.\n\nThe **3-2-1** rule: 3 copies, on two kinds of storage, and one of them **outside** the server. A copy on the same machine dies with it.\n\nOn Neon you have something nicer: you can go back in time to any moment within the retention period of your plan, or make a branch from an old time. But a copy outside, with another provider, still matters.\n\nAnd mind the letter `-T` with `docker compose exec`: without it the file gets damaged on its way out."
+   },
+   "demo": {
+    "language": "python",
+    "prompt": "deploy@aqar:/srv/aqar $",
+    "projectFiles": {
+     "backup.dump": "(binary)"
+    },
+    "steps": [
+     {
+      "say": {
+       "ar": "خد نسخة من داتابيز aqar في ملف",
+       "en": "Take a copy of the aqar database into a file"
+      },
+      "command": "docker compose exec -T db pg_dump -U postgres -Fc aqar > backup.dump",
+      "accept": "^docker compose exec -T db pg_dump -U postgres -Fc aqar > backup\\.dump$",
+      "output": ""
+     },
+     {
+      "say": {
+       "ar": "حجمها منطقي؟",
+       "en": "Is its size reasonable?"
+      },
+      "command": "ls -lh backup.dump",
+      "accept": "^ls -\\w*l\\w* backup\\.dump$",
+      "output": "-rw-r--r-- 1 deploy deploy 18M backup.dump"
+     },
+     {
+      "say": {
+       "ar": "اعمل داتابيز فاضية للتجربة",
+       "en": "Create an empty database for the trial"
+      },
+      "command": "docker compose exec db createdb -U postgres restore_test",
+      "accept": "^docker compose exec (-T )?db createdb -U postgres restore_test$",
+      "output": ""
+     },
+     {
+      "say": {
+       "ar": "رجّع النسخة فيها",
+       "en": "Restore the copy into it"
+      },
+      "command": "docker compose exec -T db pg_restore -U postgres -d restore_test < backup.dump",
+      "accept": "^docker compose exec -T db pg_restore -U postgres -d restore_test < backup\\.dump$",
+      "output": ""
+     },
+     {
+      "say": {
+       "ar": "عدّ الإعلانات في نسخة التجربة",
+       "en": "Count the listings in the trial copy"
+      },
+      "command": "docker compose exec db psql -U postgres -d restore_test -c \"SELECT count(*) FROM listings\"",
+      "accept": "^docker compose exec (-T )?db psql -U postgres (-d )?restore_test -c [\"'][Ss][Ee][Ll][Ee][Cc][Tt] count\\(\\*\\) [Ff][Rr][Oo][Mm] listings;?[\"']$",
+      "output": " count\n-------\n  1284"
+     }
+    ],
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "الساعة 11 بالليل: سكريبت شغّل `DELETE FROM listings` من غير WHERE. معاك `backup.dump` من ساعة. متتسرّعش.",
+     "en": "11 at night: a script ran `DELETE FROM listings` without a WHERE. You have `backup.dump` from an hour ago. Do not rush."
+    },
+    "prompt": "deploy@aqar:/srv/aqar $",
+    "steps": [
+     {
+      "say": {
+       "ar": "اتأكد من المصيبة: عدّ صفوف `listings` في داتابيز `aqar`",
+       "en": "Confirm the disaster: count the rows of `listings` in the `aqar` database"
+      },
+      "command": "docker compose exec db psql -U postgres -d aqar -c \"SELECT count(*) FROM listings\"",
+      "accept": "^docker compose exec (-T )?db psql -U postgres (-d )?aqar -c [\"'][Ss][Ee][Ll][Ee][Cc][Tt] count\\(\\*\\) [Ff][Rr][Oo][Mm] listings;?[\"']$",
+      "output": " count\n-------\n     0",
+      "hint": {
+       "ar": "نفس آخر أمر في المثال، والداتابيز aqar",
+       "en": "The same as the last command in the example, with the database aqar"
+      }
+     },
+     {
+      "say": {
+       "ar": "قبل ما تلمس حاجة، خد نسخة من الوضع الحالي في `before.dump`",
+       "en": "Before you touch anything, take a copy of the current state into `before.dump`"
+      },
+      "command": "docker compose exec -T db pg_dump -U postgres -Fc aqar > before.dump",
+      "accept": "^docker compose exec -T db pg_dump -U postgres -Fc aqar > before\\.dump$",
+      "output": "",
+      "hint": {
+       "ar": "docker compose exec -T db pg_dump -U postgres -Fc aqar > before.dump",
+       "en": "docker compose exec -T db pg_dump -U postgres -Fc aqar > before.dump"
+      },
+      "x_no": "زي أول أمر في المثال، والملف before.dump. متنساش -T."
+     },
+     {
+      "say": {
+       "ar": "رجّع **بيانات جدول listings بس** من `backup.dump`: ضيف `--data-only -t listings`",
+       "en": "Restore **only the data of the listings table** from `backup.dump`: add `--data-only -t listings`"
+      },
+      "command": "docker compose exec -T db pg_restore -U postgres -d aqar --data-only -t listings < backup.dump",
+      "accept": "^docker compose exec -T db pg_restore -U postgres (?=.*-d aqar)(?=.*(--data-only|-a\\b))(?=.*(-t |--table=)listings).* < backup\\.dump$",
+      "output": "",
+      "hint": {
+       "ar": "docker compose exec -T db pg_restore -U postgres -d aqar --data-only -t listings < backup.dump",
+       "en": "docker compose exec -T db pg_restore -U postgres -d aqar --data-only -t listings < backup.dump"
+      },
+      "x_no": "محتاج: -d aqar و--data-only و-t listings، والملف backup.dump بعد علامة <"
+     },
+     {
+      "say": {
+       "ar": "عدّ تاني",
+       "en": "Count again"
+      },
+      "command": "docker compose exec db psql -U postgres -d aqar -c \"SELECT count(*) FROM listings\"",
+      "accept": "^docker compose exec (-T )?db psql -U postgres (-d )?aqar -c [\"'][Ss][Ee][Ll][Ee][Cc][Tt] count\\(\\*\\) [Ff][Rr][Oo][Mm] listings;?[\"']$",
+      "output": " count\n-------\n  1284",
+      "hint": {
+       "ar": "نفس أول أمر",
+       "en": "The same as the first command"
+      }
+     }
+    ],
+    "hints": [
+     {
+      "ar": "الأوامر الأربعة كلهم نسخ معدّلة من المثال.",
+      "en": "All four commands are changed copies of the example."
+     },
+     {
+      "ar": "اتجاه السهم: `>` بيكتب في ملف، و`<` بيقرا منه.",
+      "en": "The direction of the arrow: `>` writes into a file, and `<` reads from it."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "طفاية حريق في العربية: مش كفاية إنها موجودة، لازم تكون جرّبتها مرة وعارف الدبوس فين. الساعة 11 بالليل مش وقت تقرا التعليمات.",
+     "en": "A fire extinguisher in the car: it is not enough that it is there, you must have tried it once and know where the pin is. 11 at night is not the time to read the instructions."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه خدنا `before.dump` بعد ما البيانات اتمسحت؟",
+     "en": "Why did we take `before.dump` after the data was wiped?"
+    },
+    "options": [
+     {
+      "ar": "مالوش لازمة",
+      "en": "There is no point"
+     },
+     {
+      "ar": "لو محاولة الإصلاح زوّدت المشكلة نرجع للوضع ده",
+      "en": "If the repair makes things worse, we go back to this state"
+     },
+     {
+      "ar": "عشان الحجم",
+      "en": "For the size"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "فيها كل حاجة اتضافت بعد آخر نسخة، زي طلبات العملاء.",
+     "en": "It holds everything added after the last copy, like the customer requests."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "pg_dump وpg_restore وقاعدة 3-2-1.",
+     "en": "pg_dump, pg_restore and the 3-2-1 rule."
+    },
+    "inYourProject": {
+     "ar": "نسخة ليلية من داتابيز AqarFinder لـ R2، وتجربة رجوع كل شهر.",
+     "en": "A nightly copy of the AqarFinder database to R2, and a restore trial every month."
+    },
+    "next": {
+     "ar": "نجمع كل ده وننشر.",
+     "en": "Put all of this together and deploy."
+    }
+   }
+  },
+  {
+   "id": "py-20-5",
+   "kind": "terminal",
+   "minutes": 11,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: api شغال على الدومين",
+    "en": "Project: api live on the domain"
+   },
+   "goal": {
+    "ar": "تفتح https://api.example.com من موبايلك.",
+    "en": "Open https://api.example.com from your phone."
+   },
+   "explain": {
+    "ar": "ملف الإنتاج `compose.prod.yaml` مختلف عن بتاع الماك في 4 حاجات:\n\n- الصورة **جاهزة** من مخزن صور، مش بتتبني على السيرفر\n- `restart: unless-stopped`: لو السيرفر عاد التشغيل، كل حاجة تقوم لوحدها\n- Caddy بس هو اللي عنده `ports`\n- الداتابيز على Neon، فمفيش خدمة `db`\n\nوترتيب النشر ثابت: هات الصورة، وبعدها الـ **migrations**، وبعدها شغّل الكود الجديد، وبعدها اتأكد من **بره**. الجداول قبل الكود، عشان الكود الجديد ما يلاقيش عمود ناقص.\n\nالملف كامل في مهمة الأسبوع. هنا هتمشي الخطوات.",
+    "en": "The production file `compose.prod.yaml` differs from the one on the Mac in 4 things:\n\n- The image is **ready** from an image store, not built on the server\n- `restart: unless-stopped`: if the server restarts, everything starts by itself\n- Only Caddy has `ports`\n- The database is on Neon, so there is no `db` service\n\nAnd the order of a deploy is fixed: get the image, then the **migrations**, then start the new code, then check from **outside**. Tables before code, so the new code never meets a missing column.\n\nThe full file is in the week's mission. Here you walk through the steps."
+   },
+   "demo": {
+    "language": "python",
+    "prompt": "deploy@aqar:/srv/aqar $",
+    "projectFiles": {
+     "compose.prod.yaml": "services:\n  caddy: ...\n  api:\n    image: ghcr.io/you/aqar-api:1.0.0\n    restart: unless-stopped\n  worker: ...\n  redis: ...",
+     "Caddyfile": "api.example.com {\n\treverse_proxy api:8000\n}"
+    },
+    "steps": [
+     {
+      "say": {
+       "ar": "من الماك: ابعت ملفات التشغيل للسيرفر",
+       "en": "From the Mac: send the run files to the server"
+      },
+      "command": "scp compose.prod.yaml Caddyfile .env.prod deploy@203.0.113.10:/srv/aqar/",
+      "accept": "^scp compose\\.prod\\.yaml Caddyfile \\.env\\.prod deploy@203\\.0\\.113\\.10:/srv/aqar/?$",
+      "output": "compose.prod.yaml  100%\nCaddyfile          100%\n.env.prod          100%",
+      "prompt": "mac $"
+     },
+     {
+      "say": {
+       "ar": "على السيرفر: محدش يقرا الأسرار غيرك",
+       "en": "On the server: nobody reads the secrets but you"
+      },
+      "command": "chmod 600 .env.prod",
+      "accept": "^chmod (600|400) \\.env\\.prod$",
+      "output": "",
+      "effect": [
+       [
+        "on",
+        "env"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "اتأكد إن الدومين متوجّه هنا",
+       "en": "Make sure the domain points here"
+      },
+      "command": "dig +short api.example.com",
+      "accept": "^dig \\+short api\\.example\\.com$",
+      "output": "203.0.113.10"
+     }
+    ],
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "كل حاجة في مكانها. انشر النسخة الأولى بالترتيب الصح. كل أوامر compose هنا معاها `-f compose.prod.yaml`.",
+     "en": "Everything is in place. Deploy the first version in the right order. Every compose command here carries `-f compose.prod.yaml`."
+    },
+    "prompt": "deploy@aqar:/srv/aqar $",
+    "steps": [
+     {
+      "say": {
+       "ar": "هات الصور الجاهزة",
+       "en": "Get the ready images"
+      },
+      "command": "docker compose -f compose.prod.yaml pull",
+      "accept": "^docker compose -f compose\\.prod\\.yaml pull$",
+      "output": " ✔ api Pulled\n ✔ worker Pulled\n ✔ caddy Pulled\n ✔ redis Pulled",
+      "hint": {
+       "ar": "docker compose -f compose.prod.yaml pull",
+       "en": "docker compose -f compose.prod.yaml pull"
+      }
+     },
+     {
+      "say": {
+       "ar": "طبّق الـ migrations في حاوية مؤقتة من خدمة `api`: `run --rm`",
+       "en": "Apply the migrations in a temporary container of the `api` service: `run --rm`"
+      },
+      "command": "docker compose -f compose.prod.yaml run --rm api alembic upgrade head",
+      "accept": "^docker compose -f compose\\.prod\\.yaml run --rm api alembic upgrade head$",
+      "output": "INFO  Running upgrade 8f2c -> 91bd, add search_text",
+      "hint": {
+       "ar": "docker compose -f compose.prod.yaml run --rm api alembic upgrade head",
+       "en": "docker compose -f compose.prod.yaml run --rm api alembic upgrade head"
+      },
+      "effect": [
+       [
+        "on",
+        "mig"
+       ]
+      ],
+      "x_no": "الجداول قبل الكود: run --rm api وبعدها أمر alembic."
+     },
+     {
+      "say": {
+       "ar": "شغّل كل الخدمات في الخلفية",
+       "en": "Start all the services in the background"
+      },
+      "command": "docker compose -f compose.prod.yaml up -d",
+      "accept": "^docker compose -f compose\\.prod\\.yaml up (-d|--detach)$",
+      "output": " ✔ Container aqar-redis-1   Started\n ✔ Container aqar-api-1     Started\n ✔ Container aqar-worker-1  Started\n ✔ Container aqar-caddy-1   Started",
+      "hint": {
+       "ar": "نفس البداية وبعدها up -d",
+       "en": "The same beginning and then up -d"
+      },
+      "effect": [
+       [
+        "on",
+        "api,worker,caddy"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "Caddy خد الشهادة؟ اقرا سجله",
+       "en": "Did Caddy get the certificate? Read its log"
+      },
+      "command": "docker compose -f compose.prod.yaml logs caddy",
+      "accept": "^docker compose -f compose\\.prod\\.yaml logs (-f |--tail \\d+ |--tail=\\d+ )*caddy$",
+      "output": "caddy-1  | certificate obtained successfully  identifier=api.example.com",
+      "hint": {
+       "ar": "logs وبعدها اسم الخدمة caddy",
+       "en": "logs and then the service name caddy"
+      },
+      "effect": [
+       [
+        "on",
+        "tls"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "الاختبار الحقيقي من بره: اطلب `/health` بـ HTTPS واعرض الهيدرات بـ `-i`",
+       "en": "The real test is from outside: request `/health` over HTTPS and show the headers with `-i`"
+      },
+      "command": "curl -i https://api.example.com/health",
+      "accept": "^curl -(i|sSi|si|is) https://api\\.example\\.com/health$",
+      "output": "HTTP/2 200\nstrict-transport-security: max-age=31536000\ncontent-type: application/json\n\n{\"status\":\"ok\"}",
+      "hint": {
+       "ar": "curl -i https://api.example.com/health",
+       "en": "curl -i https://api.example.com/health"
+      },
+      "prompt": "mac $",
+      "x_no": "بـ https وبالدومين، مش بالـ IP."
+     }
+    ],
+    "visual": {
+     "type": "stack",
+     "nodes": [
+      {
+       "id": "env",
+       "label": {
+        "ar": "الأسرار",
+        "en": "The secrets"
+       }
+      },
+      {
+       "id": "mig",
+       "label": {
+        "ar": "الجداول",
+        "en": "The tables"
+       }
+      },
+      {
+       "id": "caddy",
+       "label": {
+        "ar": "Caddy",
+        "en": "Caddy"
+       }
+      },
+      {
+       "id": "api",
+       "label": {
+        "ar": "API",
+        "en": "API"
+       }
+      },
+      {
+       "id": "worker",
+       "label": {
+        "ar": "العامل",
+        "en": "The worker"
+       }
+      },
+      {
+       "id": "tls",
+       "label": {
+        "ar": "HTTPS",
+        "en": "HTTPS"
+       }
+      }
+     ],
+     "on": []
+    },
+    "hints": [
+     {
+      "ar": "الترتيب: pull، ثم migrations، ثم up، ثم logs، ثم curl.",
+      "en": "The order: pull, then migrations, then up, then logs, then curl."
+     },
+     {
+      "ar": "كل أمر بيبدأ بـ `docker compose -f compose.prod.yaml`.",
+      "en": "Every command starts with `docker compose -f compose.prod.yaml`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "يوم نقل المحل: البضاعة توصل (الصورة)، وتتركّب الرفوف (الجداول)، وتفتح الباب (up)، وبعدين تخرج الشارع وتدخل **كزبون** (curl من بره). مش كفاية إن النور منوّر من جوه.",
+     "en": "Moving day for a shop: the goods arrive (the image), the shelves go up (the tables), the door opens (up), and then you go out to the street and walk in **as a customer** (curl from outside). It is not enough that the light is on inside."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "السيرفر عمل إعادة تشغيل الساعة 4 الفجر. مين يقوّم الـ API؟",
+     "en": "The server restarted at 4 in the morning. Who starts the API?"
+    },
+    "options": [
+     {
+      "ar": "إنت",
+      "en": "You"
+     },
+     {
+      "ar": "Docker، بسبب restart: unless-stopped",
+      "en": "Docker, because of restart: unless-stopped"
+     },
+     {
+      "ar": "Caddy",
+      "en": "Caddy"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "ومن غيرها هتصحى على رسايل المكاتب.",
+     "en": "Without it you would wake up to messages from the offices."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "نشر كامل بترتيبه على سيرفر حقيقي.",
+     "en": "A full deploy in the right order on a real server."
+    },
+    "inYourProject": {
+     "ar": "تطبيق الآيفون يغيّر عنوان واحد ويكلّم الإنترنت.",
+     "en": "The iPhone app changes one address and talks to the internet."
+    },
+    "next": {
+     "ar": "اختبار الأرض، وبعده نخلي النشر يحصل لوحده.",
+     "en": "The land test, and after it we make the deploy happen by itself."
+    }
+   }
+  }
+ ],
+ "test": [
+  {
+   "id": "py-20-test-1",
+   "kind": "quiz",
+   "title": {
+    "ar": "مواقف على السيرفر",
+    "en": "Situations on the server"
+   },
+   "task": {
+    "ar": "6 مواقف. لازم كلهم صح.",
+    "en": "6 situations. All of them must be right."
+   },
+   "questions": [
+    {
+     "question": {
+      "ar": "في compose كتبت `ports: \"6379:6379\"` لـ Redis، وufw قافل 6379",
+      "en": "In compose you wrote `ports: \"6379:6379\"` for Redis, and ufw blocks 6379"
+     },
+     "options": [
+      {
+       "ar": "آمن، الجدار قافله",
+       "en": "Safe, the wall blocks it"
+      },
+      {
+       "ar": "مفتوح للعالم، Docker بيعدّي الجدار",
+       "en": "Open to the world, Docker goes past the wall"
+      },
+      {
+       "ar": "مش هيشتغل",
+       "en": "It will not work"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "شيل ports خالص، أو اربطها بـ 127.0.0.1.",
+      "en": "Remove ports completely, or bind it to 127.0.0.1."
+     }
+    },
+    {
+     "question": {
+      "ar": "غيّرت إعدادات SSH. أأمن ترتيب؟",
+      "en": "You changed the SSH settings. What is the safest order?"
+     },
+     "options": [
+      {
+       "ar": "reload وأقفل الجلسة",
+       "en": "reload and close the session"
+      },
+      {
+       "ar": "`sshd -t`، ثم reload، ثم أجرّب من نافذة تانية والجلسة القديمة مفتوحة",
+       "en": "`sshd -t`, then reload, then try from another window with the old session open"
+      },
+      {
+       "ar": "أعيد تشغيل السيرفر",
+       "en": "Restart the server"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "الباب الجديد يتجرّب قبل ما القديم يتقفل.",
+      "en": "Try the new door before you lock the old one."
+     }
+    },
+    {
+     "question": {
+      "ar": "الـ migrations تشتغل إمتى في النشر؟",
+      "en": "When do the migrations run in a deploy?"
+     },
+     "options": [
+      {
+       "ar": "بعد الكود الجديد",
+       "en": "After the new code"
+      },
+      {
+       "ar": "قبل الكود الجديد",
+       "en": "Before the new code"
+      },
+      {
+       "ar": "مرة في الشهر",
+       "en": "Once a month"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "وبشرط إنها توسّع بس، عشان الكود القديم لسه شغال (أسبوع 10).",
+      "en": "And only if they expand, because the old code is still running (week 10)."
+     }
+    },
+    {
+     "question": {
+      "ar": "النسخة الاحتياطية على نفس السيرفر في فولدر `backups`",
+      "en": "The backup is on the same server in a `backups` folder"
+     },
+     "options": [
+      {
+       "ar": "كفاية",
+       "en": "Enough"
+      },
+      {
+       "ar": "مش كفاية: لو الجهاز راح، راحت معاه",
+       "en": "Not enough: if the machine goes, it goes with it"
+      },
+      {
+       "ar": "أسرع فتبقى أحسن",
+       "en": "Faster, so better"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "واحدة على الأقل بره.",
+      "en": "At least one copy outside."
+     }
+    },
+    {
+     "question": {
+      "ar": "الدومين شغال، والمتصفح بيقول الشهادة لموقع تاني",
+      "en": "The domain works, and the browser says the certificate belongs to another site"
+     },
+     "options": [
+      {
+       "ar": "الداتابيز واقعة",
+       "en": "The database is down"
+      },
+      {
+       "ar": "الدومين متوجّه لعنوان سيرفر تاني غالبًا",
+       "en": "The domain most likely points to another server address"
+      },
+      {
+       "ar": "Python قديمة",
+       "en": "Python is old"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "`dig +short` أول أمر.",
+      "en": "`dig +short` is the first command."
+     }
+    },
+    {
+     "question": {
+      "ar": "زميلك ساب الشركة وكان بيدخل بمفتاحه",
+      "en": "Your colleague left the company, and he used to enter with his key"
+     },
+     "options": [
+      {
+       "ar": "أغيّر كلمة مرور deploy",
+       "en": "I change the deploy password"
+      },
+      {
+       "ar": "أمسح سطر مفتاحه من `authorized_keys`",
+       "en": "I remove the line of his key from `authorized_keys`"
+      },
+      {
+       "ar": "أعمل سيرفر جديد",
+       "en": "I make a new server"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "عشان كده كل واحد بمفتاح لوحده. وراجع أي سر كان شايفه.",
+      "en": "That is why each person has his own key. And review every secret he could see."
+     }
+    }
+   ]
+  },
+  {
+   "id": "py-20-test-2",
+   "kind": "file",
+   "title": {
+    "ar": "ملف إنتاج فيه مشاكل",
+    "en": "A production file with problems"
+   },
+   "task": {
+    "ar": "الملف ده شغال على سيرفر حقيقي وفيه 5 مشاكل:\n- الـ API مفتوح للإنترنت من غير Caddy: شيل `ports` بتاعه\n- Redis كمان: شيل `ports`\n- الصورة `latest`: خليها `1.4.0` في الخدمتين\n- التلات خدمات `api` و`worker` و`redis` مش بيقوموا لوحدهم: `restart: unless-stopped`\n- شهادات Caddy بتضيع مع كل تحديث: ضيف volume `caddy_data:/data` وعرّفه تحت",
+    "en": "This file runs on a real server and has 5 problems:\n- The API is open to the internet without Caddy: remove its `ports`\n- Redis too: remove `ports`\n- The image is `latest`: make it `1.4.0` in both services\n- The three services `api`, `worker` and `redis` do not start by themselves: `restart: unless-stopped`\n- Caddy's certificates are lost with every update: add the volume `caddy_data:/data` and declare it at the bottom"
+   },
+   "starter": "services:\n  caddy:\n    image: caddy:2\n    restart: unless-stopped\n    ports:\n      - \"80:80\"\n      - \"443:443\"\n    volumes:\n      - ./Caddyfile:/etc/caddy/Caddyfile:ro\n\n  api:\n    image: ghcr.io/you/aqar-api:latest\n    env_file: .env.prod\n    ports:\n      - \"8000:8000\"\n\n  worker:\n    image: ghcr.io/you/aqar-api:latest\n    env_file: .env.prod\n    command: celery -A app.worker worker\n\n  redis:\n    image: redis:8\n    ports:\n      - \"6379:6379\"\n",
+   "fileName": "compose.prod.yaml",
+   "rules": [
+    {
+     "pattern": "8000:8000",
+     "flags": "",
+     "label": {
+      "ar": "الـ API مش مفتوح للخارج",
+      "en": "The API is not open to the outside"
+     },
+     "mustNotMatch": true
+    },
+    {
+     "pattern": "6379:6379",
+     "flags": "",
+     "label": {
+      "ar": "Redis مش مفتوح للخارج",
+      "en": "Redis is not open to the outside"
+     },
+     "mustNotMatch": true
+    },
+    {
+     "pattern": ":latest",
+     "flags": "",
+     "label": {
+      "ar": "مفيش latest",
+      "en": "No latest"
+     },
+     "mustNotMatch": true
+    },
+    {
+     "pattern": "^ {2}api:\\n(?: {4}.*\\n)*? {4}image: ghcr\\.io/you/aqar-api:1\\.4\\.0$[\\s\\S]*^ {2}worker:\\n(?: {4}.*\\n)*? {4}image: ghcr\\.io/you/aqar-api:1\\.4\\.0$",
+     "flags": "m",
+     "label": {
+      "ar": "نفس النسخة 1.4.0 في الخدمتين",
+      "en": "The same version 1.4.0 in both services"
+     },
+     "mustNotMatch": false
+    },
+    {
+     "pattern": "(?=[\\s\\S]*^ {2}api:\\n(?: {4}.*\\n)*? {4}restart: unless-stopped)(?=[\\s\\S]*^ {2}worker:\\n(?: {4}.*\\n)*? {4}restart: unless-stopped)(?=[\\s\\S]*^ {2}redis:\\n(?: {4}.*(?:\\n|$))*? {4}restart: unless-stopped)",
+     "flags": "m",
+     "label": {
+      "ar": "التلات خدمات بيقوموا لوحدهم",
+      "en": "The three services start by themselves"
+     },
+     "mustNotMatch": false
+    },
+    {
+     "pattern": "^ {6}- \"?caddy_data:/data\"?$[\\s\\S]*^volumes:\\n {2}caddy_data:",
+     "flags": "m",
+     "label": {
+      "ar": "الشهادات محفوظة في volume",
+      "en": "The certificates are kept in a volume"
+     },
+     "mustNotMatch": false
+    },
+    {
+     "pattern": "^ {6}- \"?443:443\"?$",
+     "flags": "m",
+     "label": {
+      "ar": "Caddy لسه بيستقبل العالم",
+      "en": "Caddy still receives the world"
+     },
+     "mustNotMatch": false
+    }
+   ],
+   "solution": "services:\n  caddy:\n    image: caddy:2\n    restart: unless-stopped\n    ports:\n      - \"80:80\"\n      - \"443:443\"\n    volumes:\n      - ./Caddyfile:/etc/caddy/Caddyfile:ro\n      - caddy_data:/data\n\n  api:\n    image: ghcr.io/you/aqar-api:1.4.0\n    env_file: .env.prod\n    restart: unless-stopped\n\n  worker:\n    image: ghcr.io/you/aqar-api:1.4.0\n    env_file: .env.prod\n    command: celery -A app.worker worker\n    restart: unless-stopped\n\n  redis:\n    image: redis:8\n    restart: unless-stopped\n\nvolumes:\n  caddy_data:\n"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "aqar-api على الإنترنت فعلًا",
+   "en": "aqar-api really on the internet"
+  },
+  "why": {
+   "ar": "لينك تبعته لأي حد في العالم ويرد. ده الفرق بين كود ومنتج.",
+   "en": "A link you send to anyone in the world, and it answers. That is the difference between code and a product."
+  },
+  "steps": [
+   {
+    "ar": "استأجر أصغر VPS بنظام Ubuntu LTS، وادخله بمفتاح، واعمل `deploy`، وشغّل الجدار بالقواعد التلاتة.",
+    "en": "Rent the smallest VPS with Ubuntu LTS, enter it with a key, create `deploy`, and turn on the wall with the three rules."
+   },
+   {
+    "ar": "حط `10-aqar.conf` في `/etc/ssh/sshd_config.d/`، افحصه بـ `sshd -t`، وجرّب من نافذة تانية قبل ما تقفل.",
+    "en": "Put `10-aqar.conf` in `/etc/ssh/sshd_config.d/`, check it with `sshd -t`, and try from another window before you close."
+   },
+   {
+    "ar": "ضيف سجل A لاسم زي `api-learn` على الدومين بتاعك، وانشر بـ `compose.prod.yaml` و`Caddyfile`. الداتابيز فرع `learn` على Neon.",
+    "en": "Add an A record for a name like `api-learn` on your domain, and deploy with `compose.prod.yaml` and the `Caddyfile`. The database is the `learn` branch on Neon."
+   },
+   {
+    "ar": "جدول `backup.sh` كل ليلة بـ `crontab -e`، وجرّب ترجّع نسخة منه على داتابيز فاضية.",
+    "en": "Schedule `backup.sh` every night with `crontab -e`, and try restoring a copy of it into an empty database."
+   }
+  ],
+  "question": {
+   "ar": "خدت كام دقيقة من سيرفر فاضي لحد ما `/health` رد بـ HTTPS؟ وإيه اللي وقفك؟",
+   "en": "How many minutes from an empty server until `/health` answered over HTTPS? And what stopped you?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "10-aqar.conf",
+     "en": "10-aqar.conf"
+    },
+    "code": "PermitRootLogin no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nAllowUsers deploy\nMaxAuthTries 3\n",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "compose.prod.yaml",
+     "en": "compose.prod.yaml"
+    },
+    "code": "services:\n  caddy:\n    image: caddy:2\n    restart: unless-stopped\n    ports:\n      - \"80:80\"\n      - \"443:443\"\n    volumes:\n      - ./Caddyfile:/etc/caddy/Caddyfile:ro\n      - caddy_data:/data\n\n  api: &app\n    image: ghcr.io/you/aqar-api:${TAG:?set TAG in .env}\n    env_file: .env.prod\n    restart: unless-stopped\n    healthcheck:\n      test: [\"CMD\", \"python\", \"-c\", \"import urllib.request as u; u.urlopen('http://localhost:8000/health')\"]\n      interval: 10s\n      retries: 6\n    logging:\n      options:\n        max-size: \"10m\"\n        max-file: \"5\"\n\n  worker:\n    <<: *app\n    command: celery -A app.worker worker --loglevel=info\n    healthcheck:\n      disable: true\n\n  redis:\n    image: redis:8\n    restart: unless-stopped\n    volumes:\n      - redis_data:/data\n\nvolumes:\n  caddy_data:\n  redis_data:\n",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "Caddyfile",
+     "en": "Caddyfile"
+    },
+    "code": "api-learn.example.com {\n\tencode zstd gzip\n\trequest_body {\n\t\tmax_size 10MB\n\t}\n\theader Strict-Transport-Security \"max-age=31536000\"\n\treverse_proxy api:8000\n}\n",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "backup.sh",
+     "en": "backup.sh"
+    },
+    "code": "#!/usr/bin/env bash\n# crontab -e  ->  15 3 * * * /srv/aqar/backup.sh\n# needs: sudo apt install rclone\nset -euo pipefail\ncd /srv/aqar\nset -a; source .env.backup; set +a     # DIRECT_URL=postgresql://... and the R2 keys below\n\nfile=\"aqar-$(date +%F).dump\"\ndocker run --rm postgres:18 pg_dump -Fc \"$DIRECT_URL\" > \"$file\"\ntest -s \"$file\"                        # stop here if the file is empty\nrclone copy \"$file\" \"r2:$BACKUP_BUCKET\"\nrm \"$file\"\n",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": ".env.backup",
+     "en": ".env.backup"
+    },
+    "code": "DIRECT_URL=postgresql://user:password@host/aqar?sslmode=require\nBACKUP_BUCKET=aqar-backups\nRCLONE_CONFIG_R2_TYPE=s3\nRCLONE_CONFIG_R2_PROVIDER=Cloudflare\nRCLONE_CONFIG_R2_ACCESS_KEY_ID=...\nRCLONE_CONFIG_R2_SECRET_ACCESS_KEY=...\nRCLONE_CONFIG_R2_ENDPOINT=https://ACCOUNT_ID.r2.cloudflarestorage.com\n",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "أول صورة من الماك لمخزن GitHub",
+     "en": "The first image from the Mac to the GitHub store"
+    },
+    "code": "docker login ghcr.io -u YOUR_GITHUB_NAME\ndocker build --platform linux/amd64 -t ghcr.io/you/aqar-api:1.0.0 .\ndocker push ghcr.io/you/aqar-api:1.0.0\n# on the server, next to compose.prod.yaml:\necho \"TAG=1.0.0\" > .env\n",
+    "language": "sh"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "Caddy: البداية",
+   "url": "https://caddyserver.com/docs/quick-starts/reverse-proxy"
+  },
+  {
+   "title": "Docker وufw",
+   "url": "https://docs.docker.com/engine/network/packet-filtering-firewalls/"
+  },
+  {
+   "title": "Neon: الرجوع بالزمن",
+   "url": "https://neon.com/docs/introduction/branch-restore"
+  }
+ ]
+}

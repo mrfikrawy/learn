@@ -1,0 +1,118 @@
+{
+ "id": "sw-03-2",
+ "kind": "code",
+ "run": "canvas",
+ "minutes": 11,
+ "note": "The quality bar for the whole tower. It was written without a Swift compiler at hand: compile it and run its checks in milestone 0. The starter must fail all three checks and the solution must pass them.",
+ "title": {
+  "ar": "حقيقة واحدة لشاشتين",
+  "en": "One truth, two views"
+ },
+ "goal": {
+  "ar": "تخلّي View جوه View تغيّر قيمة عند اللي فوقها.",
+  "en": "Let a child view change its parent's value."
+ },
+ "explain": {
+  "ar": "`@State` معناها: **القيمة دي بتاعتي أنا**. و`@Binding` معناها: **صاحبها حد تاني، وأنا من حقي أقراها وأغيّرها**.\n\nشاشة الفلاتر هي صاحبة `rooms`، واختيار الغرف جزء صغير منها. لو الجزء ده عنده `@State` لوحده، يبقى فيه رقمين بيبدأوا زي بعض ويفترقوا من أول ضغطة.\n\nصاحب القيمة بيبعتها بعلامة الدولار: `RoomsPicker(rooms: $rooms)`. والابن بيكتب `@Binding var rooms: Int` ويستخدمها زي أي متغير. التغيير بيروح لصاحبها، والاتنين بيتحدثوا.\n\nسؤال واحد عن كل قيمة في الشاشة: **مين صاحبها؟** واحدة بس تاخد `@State`. والباقي ياخد `let` لو بيقرا بس، أو `@Binding` لو بيغيّر.",
+  "en": "`@State` says: **I own this value**. `@Binding` says: **someone else owns it, and I may read it and change it**.\n\nThe filter sheet owns `rooms`. The picker is a small part of that sheet. If the picker keeps its own `@State`, there are two numbers that start equal and drift apart at the first tap.\n\nThe owner sends the value with a dollar sign: `RoomsPicker(rooms: $rooms)`. The child writes `@Binding var rooms: Int` and uses it like any variable. A change goes to the owner, and both views update.\n\nOne question for every value on a screen: **who owns it?** One view gets `@State`. The others get a `let` if they only read, or a `@Binding` if they change it."
+ },
+ "compare": {
+  "uikit": "protocol RoomsPickerDelegate: AnyObject {\n    func roomsPicker(_ picker: RoomsPicker, didChoose rooms: Int)\n}\n\n// in the filter screen\nfunc roomsPicker(_ picker: RoomsPicker, didChoose rooms: Int) {\n    self.rooms = rooms\n    summaryLabel.text = \"\\(rooms) rooms\"\n}",
+  "swiftui": "struct RoomsPicker: View {\n    @Binding var rooms: Int\n    // ...\n}\n\n// in the filter screen\nRoomsPicker(rooms: $rooms)\nText(\"\\(rooms) rooms\")"
+ },
+ "demo": {
+  "code": "import SwiftUI\n\nstruct FurnishedSwitch: View {\n    @Binding var isOn: Bool\n\n    var body: some View {\n        Button {\n            isOn.toggle()\n        } label: {\n            Label(isOn ? \"Furnished only\" : \"Any flat\",\n                  systemImage: isOn ? \"checkmark.circle.fill\" : \"circle\")\n        }\n    }\n}\n\nstruct SearchHeader: View {\n    @State private var furnishedOnly = false\n\n    var body: some View {\n        VStack(spacing: 12) {\n            FurnishedSwitch(isOn: $furnishedOnly)\n            Text(furnishedOnly ? \"12 flats\" : \"40 flats\")\n        }\n        .padding()\n    }\n}\n\n#Preview {\n    SearchHeader()\n}\n",
+  "language": "swift",
+  "fileName": "SearchHeader.swift",
+  "entry": "SearchHeader()"
+ },
+ "exercise": {
+  "task": {
+   "ar": "اضغط على 3 في الـ canvas: الزرار بيبقى أزرق، بس السطر اللي تحته لسه بيقول \"2 rooms\". خلّي `RoomsPicker` يستخدم الرقم اللي `FilterView` صاحبته، عشان الاتنين عمرهم ما يختلفوا. وسيب شكل الشاشة زي ما هو.",
+   "en": "Tap 3 in the canvas: the button turns blue, but the line below still says \"2 rooms\". Make `RoomsPicker` use the number that `FilterView` owns, so the two can never disagree. Leave the look of the screen as it is."
+  },
+  "fileName": "FilterView.swift",
+  "entry": "FilterView()",
+  "starter": "import SwiftUI\n\nstruct RoomsPicker: View {\n    @State private var rooms = 2\n\n    var body: some View {\n        HStack {\n            ForEach(1..<5) { number in\n                Button(\"\\(number)\") { rooms = number }\n                    .buttonStyle(.bordered)\n                    .tint(number == rooms ? .blue : .gray)\n                    .accessibilityAddTraits(number == rooms ? .isSelected : [])\n            }\n        }\n    }\n}\n\nstruct FilterView: View {\n    @State private var rooms: Int\n\n    init(rooms: Int = 2) {\n        _rooms = State(initialValue: rooms)\n    }\n\n    var body: some View {\n        VStack(spacing: 16) {\n            RoomsPicker()\n            Text(\"\\(rooms) rooms\")\n                .accessibilityIdentifier(\"summary\")\n            Button(\"Reset\") { rooms = 2 }\n        }\n        .padding()\n    }\n}\n\n#Preview {\n    FilterView()\n}\n",
+  "checks": "check(\"tap-updates-summary\") {\n    let screen = try await Probe(FilterView())\n    try await screen.tap(\"3\")\n    try expect(screen.text(\"summary\"), is: \"3 rooms\")\n}\n\ncheck(\"starts-from-parent\") {\n    let screen = try await Probe(FilterView(rooms: 4))\n    try expect(screen.isSelected(\"4\"), is: true)\n}\n\ncheck(\"reset-reaches-picker\") {\n    let screen = try await Probe(FilterView(rooms: 4))\n    try await screen.tap(\"3\")\n    try await screen.tap(\"Reset\")\n    try expect(screen.isSelected(\"2\"), is: true)\n    try expect(screen.text(\"summary\"), is: \"2 rooms\")\n}\n",
+  "checkLabels": {
+   "tap-updates-summary": {
+    "ar": "الضغط على 3 بيغيّر السطر اللي تحت",
+    "en": "Tapping 3 changes the summary"
+   },
+   "starts-from-parent": {
+    "ar": "اختيار الغرف بيبدأ من رقم الشاشة",
+    "en": "The picker starts from its parent's number"
+   },
+   "reset-reaches-picker": {
+    "ar": "زرار Reset بيرجّع اختيار الغرف كمان",
+    "en": "Reset moves the picker too"
+   }
+  },
+  "solution": "import SwiftUI\n\nstruct RoomsPicker: View {\n    @Binding var rooms: Int\n\n    var body: some View {\n        HStack {\n            ForEach(1..<5) { number in\n                Button(\"\\(number)\") { rooms = number }\n                    .buttonStyle(.bordered)\n                    .tint(number == rooms ? .blue : .gray)\n                    .accessibilityAddTraits(number == rooms ? .isSelected : [])\n            }\n        }\n    }\n}\n\nstruct FilterView: View {\n    @State private var rooms: Int\n\n    init(rooms: Int = 2) {\n        _rooms = State(initialValue: rooms)\n    }\n\n    var body: some View {\n        VStack(spacing: 16) {\n            RoomsPicker(rooms: $rooms)\n            Text(\"\\(rooms) rooms\")\n                .accessibilityIdentifier(\"summary\")\n            Button(\"Reset\") { rooms = 2 }\n        }\n        .padding()\n    }\n}\n\n#Preview {\n    FilterView()\n}\n",
+  "hints": [
+   {
+    "ar": "في الملف ده قيمتين اسمهم `rooms`. السطر اللي تحت بيقرا أنهي واحدة، والزراير بتغيّر أنهي واحدة؟",
+    "en": "This file has two values called `rooms`. Which one does the summary read, and which one do the buttons change?"
+   },
+   {
+    "ar": "اختيار الغرف مش المفروض يملك رقم. `@Binding var rooms: Int` مالهاش قيمة في البداية، لأن صاحبها هو اللي بيبعتها.",
+    "en": "The picker should not own a number. `@Binding var rooms: Int` has no starting value, because the owner sends it."
+   },
+   {
+    "ar": "دلوقتي Swift بيطلب مدخل ناقص. ابعت الوصلة مش الرقم: `RoomsPicker(rooms: $rooms)`.",
+    "en": "Swift now asks for a missing argument. Send the connection, not the number: `RoomsPicker(rooms: $rooms)`."
+   }
+  ]
+ },
+ "watch": [
+  "FilterView",
+  "RoomsPicker"
+ ],
+ "angle": {
+  "text": {
+   "ar": "تخيّل ملف Google Sheet مشترك. صاحب المكتب عنده الملف: ده `@State`. ما بعتلكش نسخة، بعتلك لينك بصلاحية تعديل: ده `$rooms`. إنت تغيّر خانة وهو يشوفها. لو كان بعتلك نسخة، كان هيبقى فيه ملفين بنفس الاسم وفيهم رقمين مختلفين.",
+   "en": "Think of a shared Google Sheet. The office owner has the file: that is `@State`. He does not email you a copy. He sends a link that allows editing: that is `$rooms`. You change a cell, and he sees it. If he had sent a copy, there would be two files with the same name and two different numbers."
+  },
+  "code": "@State private var price = 350      // the owner's file\n\nPriceField(price: $price)           // a link that allows editing\nPriceLabel(price: price)            // a printout: read only"
+ },
+ "quiz": {
+  "question": {
+   "ar": "صف بيعرض السعر وعمره ما بيغيّره. ياخد إيه؟",
+   "en": "A row shows the price and never changes it. What should it take?"
+  },
+  "options": [
+   {
+    "ar": "`@State var price: Int`",
+    "en": "`@State var price: Int`"
+   },
+   {
+    "ar": "`@Binding var price: Int`",
+    "en": "`@Binding var price: Int`"
+   },
+   {
+    "ar": "`let price: Int`",
+    "en": "`let price: Int`"
+   }
+  ],
+  "answer": 2,
+  "why": {
+   "ar": "بيقرا بس، فقيمة عادية كفاية. الـ binding كان هيديله حق يغيّر حاجة مش شغلته.",
+   "en": "It only reads, so a plain value is enough. A binding would give it the right to change something that is not its business."
+  }
+ },
+ "wrap": {
+  "learned": {
+   "ar": "صاحب واحد معاه `@State`، و`@Binding` لأي حد بيغيّر القيمة.",
+   "en": "One owner with `@State`, and a `@Binding` for whoever changes the value."
+  },
+  "inYourProject": {
+   "ar": "كل عنصر في شاشة فلاتر Dar هيكتب في قيمة `Filter` واحدة، والشاشة هي صاحبتها.",
+   "en": "Every control on the filter sheet of Dar will write into one `Filter` value that the sheet owns."
+  },
+  "next": {
+   "ar": "عناصر Apple الجاهزة: كلها بتاخد binding.",
+   "en": "Apple's ready controls: all of them take a binding."
+  }
+ }
+}

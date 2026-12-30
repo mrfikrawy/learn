@@ -1,0 +1,13 @@
+# The packages the Python Tower's lessons list in their "packages" field.
+# The app installs exactly requirements.lock into its private Python 3.14.
+fastapi[standard]
+pydantic
+pydantic-settings
+sqlalchemy
+psycopg[binary]
+redis
+celery
+pyjwt[crypto]
+pwdlib[argon2]
+httpx
+pytest

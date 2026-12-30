@@ -1,0 +1,1080 @@
+{
+ "n": 21,
+ "title": {
+  "ar": "خط الإنتاج",
+  "en": "The production line"
+ },
+ "topics": {
+  "ar": "CI/CD من push للسيرفر",
+  "en": "CI/CD from push to server"
+ },
+ "ships": {
+  "ar": "نشر أوتوماتيك بيرجع لو فشل",
+  "en": "Automatic deploys that roll back on failure"
+ },
+ "story": {
+  "ar": "كل نشر بإيدك 9 أوامر، وكل أمر فرصة غلط. ويوم الخميس بالليل هتنسى تشغّل الاختبارات. محتاجين خط إنتاج: تعمل push، والخط يفحص ويبني ويشحن، ولو حاجة وقعت يرجّع القديم لوحده وإنت نايم.",
+  "en": "Every deploy by hand is 9 commands, and each one is a chance for a mistake. And on Thursday night you will forget to run the tests. We need a production line: you push, and the line checks, builds and ships, and if something falls it brings the old one back by itself while you sleep."
+ },
+ "lessons": [
+  {
+   "id": "py-21-1",
+   "kind": "file",
+   "minutes": 9,
+   "title": {
+    "ar": "أول خط: فحص مع كل push",
+    "en": "The first pipeline: a check on every push"
+   },
+   "goal": {
+    "ar": "كود مكسور ما يوصلش main أبدًا.",
+    "en": "Broken code never reaches main."
+   },
+   "explain": {
+    "ar": "**CI** معناها: مع كل push، جهاز نضيف عند GitHub ينزّل الكود، يثبّت المكتبات، ويشغّل الفحوص. نفس الأوامر اللي بتشغّلها على الماك، بس مايقدرش \"ينسى\".\n\nالملف في `.github/workflows/`:\n\n- `on`: إمتى يشتغل\n- `permissions`: أقل صلاحيات ممكنة. الافتراضي أوسع من اللازم\n- `jobs` وجواها `steps`: الخطوات بالترتيب، وأول خطوة تقع بتوقّف الباقي\n\nليه `actions/checkout@3d3c42e5...` مش `@v7`؟ لأن الرقم القصير ممكن صاحبه يغيّر اللي وراه، وحصلت سرقات أسرار كده. البصمة الطويلة ما بتتغيرش.",
+    "en": "**CI** means: on every push, a clean machine at GitHub downloads the code, installs the libraries and runs the checks. The same commands you run on the Mac, except that it cannot \"forget\".\n\nThe file lives in `.github/workflows/`:\n\n- `on`: when it runs\n- `permissions`: the least power possible. The default is wider than it should be\n- `jobs` with `steps` inside: the steps in order, and the first one that falls stops the rest\n\nWhy `actions/checkout@3d3c42e5...` and not `@v7`? Because the owner can move what stands behind the short name, and secrets have been stolen that way. The long fingerprint does not change."
+   },
+   "compare": {
+    "swift": "// Xcode Cloud\n// start condition: push\n// actions: build, test",
+    "python": "# GitHub Actions\n# on: push\n# steps: ruff, pytest"
+   },
+   "demo": {
+    "code": "name: ci\non:\n  push:\n    branches: [main]\n\npermissions:\n  contents: read\n\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0\n        with:\n          enable-cache: true\n      - run: uv sync --locked\n      - run: uv run ruff check .\n",
+    "language": "yaml",
+    "fileName": ".github/workflows/ci.yml",
+    "note": {
+     "ar": "- `uses` خطوة جاهزة من حد تاني، و`run` أمر طرفية\n- `--locked` يقع لو `uv.lock` مش مطابق لـ `pyproject.toml`: كده مفيش \"نسيت أرفع القفل\"\n- مجاني للمستودعات العامة، وللخاصة فيه دقايق مجانية كل شهر حسب باقتك\n- فيه أقوى من البصمة: **ملف قفل** للـ actions نفسها، زي `uv.lock`. ابدأ بالبصمة عشان تفهمها، واللينك في آخر الأسبوع",
+     "en": "- `uses` is a ready step from someone else, and `run` is a terminal command\n- `--locked` fails if `uv.lock` does not match `pyproject.toml`: so there is no \"I forgot to push the lock\"\n- Free for public repositories, and private ones get free minutes every month depending on your plan\n- There is something stronger than the fingerprint: a **lock file** for the actions themselves, like `uv.lock`. Start with the fingerprint to understand it, and the link is at the end of the week"
+    },
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل الخط:\n- يشتغل كمان على كل `pull_request`\n- صلاحيات `contents: read` بس\n- الوظيفة اسمها `test` ولها حد `timeout-minutes: 10`\n- بعد `uv sync --locked`: `uv run ruff check .` ثم `uv run pytest`\n- الـ checkout بالبصمة الطويلة مش بـ `@v7`",
+     "en": "Complete the pipeline:\n- It also runs on every `pull_request`\n- Permissions `contents: read` only\n- The job is named `test` and has a limit `timeout-minutes: 10`\n- After `uv sync --locked`: `uv run ruff check .` and then `uv run pytest`\n- The checkout uses the long fingerprint, not `@v7`"
+    },
+    "starter": "name: ci\non:\n  push:\n    branches: [main]\n\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0\n        with:\n          enable-cache: true\n      - run: uv sync --locked\n",
+    "fileName": ".github/workflows/ci.yml",
+    "rules": [
+     {
+      "pattern": "^on:\\n(?: {2}.*\\n)*? {2}pull_request:",
+      "flags": "m",
+      "label": {
+       "ar": "بيشتغل على كل PR",
+       "en": "It runs on every PR"
+      },
+      "mustNotMatch": false,
+      "hint": {
+       "ar": "سطر pull_request: تحت on وبنفس مستوى push",
+       "en": "A pull_request line: under on, at the same level as push"
+      }
+     },
+     {
+      "pattern": "^permissions:\\n {2}contents: read$",
+      "flags": "m",
+      "label": {
+       "ar": "أقل صلاحيات",
+       "en": "The least permissions"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^permissions:\\s*write-all|contents: write",
+      "flags": "m",
+      "label": {
+       "ar": "مفيش صلاحية كتابة",
+       "en": "No write permission"
+      },
+      "mustNotMatch": true
+     },
+     {
+      "pattern": "^ {2}test:\\n(?: {4}.*\\n)*? {4}timeout-minutes: 10$",
+      "flags": "m",
+      "label": {
+       "ar": "حد زمني 10 دقايق",
+       "en": "A time limit of 10 minutes"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "flags": "",
+      "label": {
+       "ar": "checkout بالبصمة الكاملة",
+       "en": "checkout with the full fingerprint"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "run: uv sync --locked[\\s\\S]*run: uv run ruff check \\.[\\s\\S]*run: uv run pytest",
+      "flags": "",
+      "label": {
+       "ar": "المكتبات ثم الفحص ثم الاختبارات",
+       "en": "Libraries, then the check, then the tests"
+      },
+      "mustNotMatch": false
+     }
+    ],
+    "solution": "name: ci\non:\n  push:\n    branches: [main]\n  pull_request:\n\npermissions:\n  contents: read\n\njobs:\n  test:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0\n        with:\n          enable-cache: true\n      - run: uv sync --locked\n      - run: uv run ruff check .\n      - run: uv run pytest\n",
+    "hints": [
+     {
+      "ar": "انسخ سطر الـ checkout من المثال بالبصمة.",
+      "en": "Copy the checkout line from the example with its fingerprint."
+     },
+     {
+      "ar": "`permissions` على أول السطر، زي `on` و`jobs`.",
+      "en": "`permissions` starts at the beginning of the line, like `on` and `jobs`."
+     },
+     {
+      "ar": "الاختبارات آخر خطوة: `- run: uv run pytest`",
+      "en": "The tests are the last step: `- run: uv run pytest`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "مفتّش جودة على باب المصنع: مش أشطر منك، بس عمره ما بيقول \"خلاص دي بسيطة\". كل قطعة تعدّي عليه، حتى قطعة المدير الساعة 11 بالليل.",
+     "en": "A quality inspector at the factory door: he is not smarter than you, but he never says \"come on, it is a small one\". Every piece passes him, even the manager's piece at 11 at night."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "الاختبارات خضرا على الماك وحمرا في الـ CI. أشهر سبب؟",
+     "en": "The tests are green on the Mac and red in CI. The most common reason?"
+    },
+    "options": [
+     {
+      "ar": "GitHub بطيء",
+      "en": "GitHub is slow"
+     },
+     {
+      "ar": "حاجة موجودة عندك ومش مترفّعة: ملف أو متغير أو مكتبة",
+      "en": "Something exists on your side and was not pushed: a file, a variable or a library"
+     },
+     {
+      "ar": "بايثون مختلفة دايمًا",
+      "en": "Python is always different"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الجهاز النضيف بيكشف \"عندي شغال\".",
+     "en": "The clean machine exposes \"it works on my machine\"."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "workflow، وصلاحيات أقل، وبصمة للـ actions.",
+     "en": "A workflow, fewer permissions, and a fingerprint for actions."
+    },
+    "inYourProject": {
+     "ar": "كل PR على aqar-api يبقى عليه علامة خضرا أو حمرا قبل الدمج.",
+     "en": "Every PR on aqar-api gets a green or a red mark before the merge."
+    },
+    "next": {
+     "ar": "الاختبارات محتاجة PostgreSQL حقيقي جوه الخط.",
+     "en": "The tests need a real PostgreSQL inside the pipeline."
+    }
+   }
+  },
+  {
+   "id": "py-21-2",
+   "kind": "file",
+   "minutes": 9,
+   "title": {
+    "ar": "داتابيز جوه الخط",
+    "en": "A database inside the pipeline"
+   },
+   "goal": {
+    "ar": "اختباراتك على PostgreSQL وRedis حقيقيين مع كل push.",
+    "en": "Your tests on a real PostgreSQL and Redis with every push."
+   },
+   "explain": {
+    "ar": "الاختبار على داتابيز مزيفة بيعدّي حاجات PostgreSQL الحقيقي بيرفضها. GitHub يقدر يشغّلك خدمات جنب الوظيفة: `services`، نفس فكرة Compose.\n\nملاحظات بتوقّع ناس كتير:\n\n- لازم **فحص صحة** في `options`، وإلا الاختبارات تبدأ قبل ما PostgreSQL يقوم\n- الخطوات بتشتغل على الجهاز نفسه، فالعنوان هنا `localhost` مش اسم الخدمة\n- شغّل الـ **migrations** قبل الاختبارات: كده بتختبر الـ migrations نفسها ببلاش\n- كلمة مرور الاختبار مش سر: داتابيز بتعيش دقيقتين",
+    "en": "Testing on a fake database lets through things the real PostgreSQL refuses. GitHub can run services for you beside the job: `services`, the same idea as Compose.\n\nNotes that trip many people:\n\n- You need a **health check** in `options`, or the tests start before PostgreSQL is up\n- The steps run on the machine itself, so the address here is `localhost` and not the service name\n- Run the **migrations** before the tests: that way you test the migrations themselves for free\n- The test password is not a secret: it is a database that lives for two minutes"
+   },
+   "demo": {
+    "code": "jobs:\n  test:\n    runs-on: ubuntu-latest\n    services:\n      redis:\n        image: redis:8\n        ports: [\"6379:6379\"]\n        options: >-\n          --health-cmd \"redis-cli ping\"\n          --health-interval 5s\n          --health-retries 10\n    env:\n      REDIS_URL: redis://localhost:6379/0\n    steps:\n      - run: echo \"Redis is ready here\"\n",
+    "language": "yaml",
+    "fileName": ".github/workflows/ci.yml",
+    "note": {
+     "ar": "- `>-` في YAML معناها: السطور دي كلها سطر واحد\n- `env` على مستوى الوظيفة بيوصل لكل الخطوات",
+     "en": "- `>-` in YAML means: all these lines are one line\n- `env` at the job level reaches every step"
+    },
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "ضيف PostgreSQL للوظيفة:\n- خدمة `postgres` بصورة `postgres:18`، و`POSTGRES_PASSWORD: test`، ومنفذ `5432:5432`\n- فحص صحة بـ `pg_isready`\n- `DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/postgres`\n- خطوة `uv run alembic upgrade head` قبل `pytest`",
+     "en": "Add PostgreSQL to the job:\n- A `postgres` service with the image `postgres:18`, `POSTGRES_PASSWORD: test`, and the port `5432:5432`\n- A health check with `pg_isready`\n- `DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/postgres`\n- A step `uv run alembic upgrade head` before `pytest`"
+    },
+    "starter": "jobs:\n  test:\n    runs-on: ubuntu-latest\n    services:\n      redis:\n        image: redis:8\n        ports: [\"6379:6379\"]\n        options: >-\n          --health-cmd \"redis-cli ping\"\n          --health-interval 5s\n          --health-retries 10\n    env:\n      REDIS_URL: redis://localhost:6379/0\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0\n      - run: uv sync --locked\n      - run: uv run pytest\n",
+    "fileName": ".github/workflows/ci.yml",
+    "rules": [
+     {
+      "pattern": "^ {6}postgres:\\n(?: {8}.*\\n)*? {8}image: postgres:18$",
+      "flags": "m",
+      "label": {
+       "ar": "خدمة postgres",
+       "en": "A postgres service"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^ {6}postgres:\\n(?: {8}.*\\n)*? {8}env:\\n {10}POSTGRES_PASSWORD: \"?test\"?$",
+      "flags": "m",
+      "label": {
+       "ar": "كلمة مرور الاختبار",
+       "en": "The test password"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^ {6}postgres:\\n(?: {8}.*\\n)*? {8}ports: \\[\"5432:5432\"\\]$|^ {6}postgres:\\n(?: {8}.*\\n)*? {8}ports:\\n {8,10}- \"?5432:5432\"?$",
+      "flags": "m",
+      "label": {
+       "ar": "المنفذ مفتوح للوظيفة",
+       "en": "The port is open to the job"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "--health-cmd \"?pg_isready[^\\n]*",
+      "flags": "",
+      "label": {
+       "ar": "فحص صحة PostgreSQL",
+       "en": "A PostgreSQL health check"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "DATABASE_URL: \"?postgresql\\+psycopg://postgres:test@localhost:5432/postgres\"?",
+      "flags": "",
+      "label": {
+       "ar": "رابط الداتابيز على localhost",
+       "en": "The database URL on localhost"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "run: uv run alembic upgrade head[\\s\\S]*run: uv run pytest",
+      "flags": "",
+      "label": {
+       "ar": "الـ migrations قبل الاختبارات",
+       "en": "Migrations before the tests"
+      },
+      "mustNotMatch": false
+     }
+    ],
+    "solution": "jobs:\n  test:\n    runs-on: ubuntu-latest\n    services:\n      postgres:\n        image: postgres:18\n        env:\n          POSTGRES_PASSWORD: test\n        ports: [\"5432:5432\"]\n        options: >-\n          --health-cmd pg_isready\n          --health-interval 5s\n          --health-retries 10\n      redis:\n        image: redis:8\n        ports: [\"6379:6379\"]\n        options: >-\n          --health-cmd \"redis-cli ping\"\n          --health-interval 5s\n          --health-retries 10\n    env:\n      DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/postgres\n      REDIS_URL: redis://localhost:6379/0\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0\n      - run: uv sync --locked\n      - run: uv run alembic upgrade head\n      - run: uv run pytest\n",
+    "hints": [
+     {
+      "ar": "انسخ بلوك `redis` كله، وغيّر الاسم والصورة والمنفذ، وزوّد `env`.",
+      "en": "Copy the whole `redis` block, change the name, the image and the port, and add `env`."
+     },
+     {
+      "ar": "أمر الصحة: `--health-cmd pg_isready`",
+      "en": "The health command: `--health-cmd pg_isready`"
+     },
+     {
+      "ar": "`DATABASE_URL` سطر جنب `REDIS_URL` بالظبط.",
+      "en": "`DATABASE_URL` is a line right beside `REDIS_URL`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "بروفة بالأكل الحقيقي مش البلاستيك: المطبخ بيتعمل من الصفر، وبيتهد بعد ساعة. لو الطبق طلع مظبوط هنا، هيطلع مظبوط قدام الزبون.",
+     "en": "A rehearsal with real food, not plastic: the kitchen is built from zero and torn down after an hour. If the dish comes out right here, it will come out right in front of the customer."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه العنوان `localhost` هنا وفي Compose كان `db`؟",
+     "en": "Why is the address `localhost` here, when in Compose it was `db`?"
+    },
+    "options": [
+     {
+      "ar": "غلطة في واحد منهم",
+      "en": "One of them is a mistake"
+     },
+     {
+      "ar": "الخطوات هنا شغالة على الجهاز نفسه، مش جوه حاوية",
+      "en": "The steps here run on the machine itself, not inside a container"
+     },
+     {
+      "ar": "GitHub بيطلب كده",
+      "en": "GitHub requires it"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "لو الوظيفة نفسها جوه container، ساعتها تستخدم اسم الخدمة.",
+     "en": "If the job itself runs inside a container, then you use the service name."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "services وفحص الصحة وmigrations جوه الخط.",
+     "en": "services, the health check, and migrations inside the pipeline."
+    },
+    "inYourProject": {
+     "ar": "أي migration مكسورة في AqarFinder هتتمسك في PR مش على Neon.",
+     "en": "Any broken migration in AqarFinder gets caught in the PR, not on Neon."
+    },
+    "next": {
+     "ar": "الفحص نجح؟ نبني الصورة.",
+     "en": "Did the check pass? We build the image."
+    }
+   }
+  },
+  {
+   "id": "py-21-3",
+   "kind": "file",
+   "minutes": 9,
+   "title": {
+    "ar": "صورة لكل commit",
+    "en": "An image for every commit"
+   },
+   "goal": {
+    "ar": "كل نسخة على main ليها صورة باسمها، وتقدر ترجعلها.",
+    "en": "Every version on main has an image with its own name, and you can go back to it."
+   },
+   "explain": {
+    "ar": "لو كل الصور اسمها `latest`، مش هتعرف أنهي نسخة شغالة، ومش هتعرف ترجع. سمّي كل صورة ببصمة الـ commit: `aqar-api:3d3c42e`. الصورة اللي اتفحصت هي **نفسها** اللي بتروح الإنتاج.\n\nالمخزن هنا **GHCR**، مخزن صور GitHub. والدخول بـ `GITHUB_TOKEN`: مفتاح مؤقت GitHub بيعمله للوظيفة دي ويموت بعدها.\n\n3 قواعد:\n\n- `needs: test`: مفيش بناء لو الفحص وقع\n- `if`: على main بس. الـ PR مالوش صورة\n- `packages: write` للوظيفة دي **بس**، مش للملف كله",
+    "en": "If every image is called `latest`, you will not know which version is running, and you will not know how to go back. Name each image with the commit fingerprint: `aqar-api:3d3c42e`. The image that was checked is the **same one** that goes to production.\n\nThe store here is **GHCR**, GitHub's image store. The login uses `GITHUB_TOKEN`: a temporary key that GitHub makes for this job and that dies afterwards.\n\n3 rules:\n\n- `needs: test`: no build if the check falls\n- `if`: on main only. A PR has no image\n- `packages: write` for this job **only**, not for the whole file"
+   },
+   "demo": {
+    "code": "  hello:\n    needs: test\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"commit ${{ github.sha }} by ${{ github.actor }}\"\n      - run: echo \"$TOKEN\" | wc -c\n        env:\n          TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+    "language": "yaml",
+    "fileName": ".github/workflows/ci.yml",
+    "note": {
+     "ar": "- `${{ ... }}` قيمة GitHub بيحطها قبل ما الأمر يشتغل\n- السر دايمًا في `env`، وبعدها `\"$TOKEN\"` في الأمر. كده ما بيظهرش في نص الأمر",
+     "en": "- `${{ ... }}` is a value GitHub fills in before the command runs\n- The secret always goes in `env`, and then `\"$TOKEN\"` in the command. That way it does not show in the command text"
+    },
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "وظيفة `image` فيها 5 مشاكل:\n- بتشتغل حتى لو الاختبارات وقعت: ضيف `needs: test`\n- بتشتغل على أي فرع: ضيف `if: github.ref == 'refs/heads/main'`\n- ناقصها صلاحية `packages: write` (مع `contents: read`)\n- الصورة `latest`: خليها `${{ github.sha }}` في البناء والرفع\n- السر مكتوب جوه الأمر: انقله لـ `env` باسم `TOKEN`",
+     "en": "The `image` job has 5 problems:\n- It runs even if the tests fell: add `needs: test`\n- It runs on any branch: add `if: github.ref == 'refs/heads/main'`\n- It lacks the permission `packages: write` (with `contents: read`)\n- The image is `latest`: make it `${{ github.sha }}` in the build and the push\n- The secret is written inside the command: move it to `env` as `TOKEN`"
+    },
+    "starter": "  image:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - run: echo \"${{ secrets.GITHUB_TOKEN }}\" | docker login ghcr.io -u ${{ github.actor }} --password-stdin\n      - run: docker build -t ghcr.io/you/aqar-api:latest .\n      - run: docker push ghcr.io/you/aqar-api:latest\n",
+    "fileName": ".github/workflows/ci.yml",
+    "rules": [
+     {
+      "pattern": "^ {4}needs: (test|\\[test\\])$",
+      "flags": "m",
+      "label": {
+       "ar": "بعد نجاح الفحص",
+       "en": "After the check passes"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^ {4}if: .*github\\.ref == 'refs/heads/main'",
+      "flags": "m",
+      "label": {
+       "ar": "على main بس",
+       "en": "On main only"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^ {4}permissions:\\n(?=(?: {6}.*\\n)*? {6}packages: write)(?=(?: {6}.*\\n)*? {6}contents: read)",
+      "flags": "m",
+      "label": {
+       "ar": "صلاحية الصور للوظيفة دي",
+       "en": "The image permission for this job"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "docker build[^\\n]*-t ghcr\\.io/you/aqar-api:\\$\\{\\{ *github\\.sha *\\}\\} \\.",
+      "flags": "",
+      "label": {
+       "ar": "البناء باسم الـ commit",
+       "en": "Built with the commit name"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "docker push ghcr\\.io/you/aqar-api:\\$\\{\\{ *github\\.sha *\\}\\}",
+      "flags": "",
+      "label": {
+       "ar": "الرفع بنفس الاسم",
+       "en": "Pushed with the same name"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "aqar-api:latest",
+      "flags": "",
+      "label": {
+       "ar": "مفيش latest",
+       "en": "No latest"
+      },
+      "mustNotMatch": true
+     },
+     {
+      "pattern": "run:[^\\n]*secrets\\.",
+      "flags": "",
+      "label": {
+       "ar": "السر مش جوه نص الأمر",
+       "en": "The secret is not inside the command text"
+      },
+      "mustNotMatch": true
+     },
+     {
+      "pattern": "run: echo \"\\$TOKEN\" \\| docker login[^\\n]*\\n {8}env:\\n {10}TOKEN: \\$\\{\\{ *secrets\\.GITHUB_TOKEN *\\}\\}",
+      "flags": "",
+      "label": {
+       "ar": "السر جاي من env",
+       "en": "The secret comes from env"
+      },
+      "mustNotMatch": false,
+      "hint": {
+       "ar": "تحت سطر docker login: env: وتحتها TOKEN",
+       "en": "Under the docker login line: env: and TOKEN below it"
+      }
+     }
+    ],
+    "solution": "  image:\n    needs: test\n    if: github.ref == 'refs/heads/main'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      packages: write\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - run: echo \"$TOKEN\" | docker login ghcr.io -u ${{ github.actor }} --password-stdin\n        env:\n          TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      - run: docker build -t ghcr.io/you/aqar-api:${{ github.sha }} .\n      - run: docker push ghcr.io/you/aqar-api:${{ github.sha }}\n",
+    "hints": [
+     {
+      "ar": "`needs` و`if` و`permissions` بنفس مستوى `runs-on`.",
+      "en": "`needs`, `if` and `permissions` are at the same level as `runs-on`."
+     },
+     {
+      "ar": "شكل السر موجود في المثال: `env` تحت `run` وبنفس بداية الكلمة.",
+      "en": "The shape of the secret is in the example: `env` under `run`, starting at the same column."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "مخبز بيختم كل رغيف برقم الدفعة. زبون اشتكى؟ تعرف أنهي دفعة، وترجّع اللي قبلها على الرف. لو كل الأرغفة مكتوب عليها \"رغيف\"، مش هتعرف غير إن فيه واحد بايظ.",
+     "en": "A bakery that stamps every loaf with a batch number. A customer complained? You know which batch, and you put the one before it back on the shelf. If every loaf just says \"loaf\", all you know is that one of them is bad."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه نبني الصورة **مرة** ونستخدمها في كل البيئات؟",
+     "en": "Why build the image **once** and use it in every environment?"
+    },
+    "options": [
+     {
+      "ar": "أوفر في المساحة",
+      "en": "It saves space"
+     },
+     {
+      "ar": "اللي اتفحص هو اللي هيشتغل بالحرف",
+      "en": "What was checked is exactly what will run"
+     },
+     {
+      "ar": "Docker بيطلب كده",
+      "en": "Docker requires it"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "بناء جديد ممكن يجيب نسخة مكتبة مختلفة.",
+     "en": "A new build may bring a different library version."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "needs وif وصلاحية محددة وصورة بالـ SHA.",
+     "en": "needs, if, a specific permission, and an image with the SHA."
+    },
+    "inYourProject": {
+     "ar": "كل دمج على main يطلّع نسخة aqar-api جاهزة للنشر.",
+     "en": "Every merge to main produces an aqar-api version ready to deploy."
+    },
+    "next": {
+     "ar": "ولو النسخة الجديدة طلعت بايظة؟",
+     "en": "And what if the new version turns out bad?"
+    }
+   }
+  },
+  {
+   "id": "py-21-4",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "النشر اللي بيرجع لوحده",
+    "en": "The deploy that goes back by itself"
+   },
+   "goal": {
+    "ar": "نسخة بايظة ما توصلش لأي زائر.",
+    "en": "A bad version never reaches any visitor."
+   },
+   "explain": {
+    "ar": "النشر الآمن مش \"وقّف القديم وشغّل الجديد\". ده:\n\n1. شغّل الجديد **جنب** القديم\n2. اسأله كام مرة: جاهز؟ (`/health`)\n3. جاهز؟ حوّل الزوار عليه، وبعدها وقّف القديم\n4. مش جاهز؟ وقّف **الجديد**. الزوار ما حسّوش بحاجة\n\nاسمها **blue-green**. أهم سطر فيها إن التحويل بيحصل **بعد** الفحص مش قبله.\n\nوالتطبيق ممكن ياخد كام ثانية يقوم، فمتحكمش من أول محاولة: 5 محاولات وبينهم ثانيتين.",
+    "en": "A safe deploy is not \"stop the old one and start the new one\". It is:\n\n1. Start the new one **beside** the old one\n2. Ask it a few times: ready? (`/health`)\n3. Ready? Move the visitors to it, and then stop the old one\n4. Not ready? Stop the **new** one. The visitors felt nothing\n\nIt is called **blue-green**. Its most important line is that the switch happens **after** the check, not before.\n\nAnd the app may need a few seconds to start, so do not judge from the first try: 5 tries with two seconds between them."
+   },
+   "demo": {
+    "code": "import time\nfrom app.server import Server\n\nserver = Server(live=\"1.4\", boot={\"1.5\": 4})\nprint(\"before:\", server.visitor())\n\n# the dangerous way: stop, then start, then hope\nserver.stop(\"1.4\")\nserver.start(\"1.5\")\nserver.switch(\"1.5\")\nfor second in range(6):\n    print(second, \"s ->\", server.visitor())\n    time.sleep(1)\n",
+    "language": "python",
+    "files": {
+     "app/server.py": "import time\n\nclass Server:\n    \"\"\"A pretend machine. boot = seconds until a version answers, None = never.\"\"\"\n    def __init__(self, live, boot):\n        self.live, self.boot, self.running, self.log = live, boot, {live: -1e9}, []\n\n    def start(self, version):\n        self.running[version] = time.monotonic(); self.log.append(f\"start {version}\")\n\n    def healthy(self, version):\n        boot = self.boot.get(version, 0)\n        return version in self.running and boot is not None and time.monotonic() - self.running[version] >= boot\n\n    def switch(self, version):\n        self.live = version; self.log.append(f\"switch {version}\")\n\n    def stop(self, version):\n        self.running.pop(version, None); self.log.append(f\"stop {version}\")\n\n    def visitor(self):\n        return 200 if self.healthy(self.live) else 502\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `release(server, new, tries=5, pause=2)`:\n- شغّل الجديد، واسأل `server.healthy(new)` لحد `tries` مرة، وبين كل مرة `pause` ثانية\n- جاهز: `switch` عليه، وبعدها `stop` للقديم، ورجّع `True`\n- مش جاهز: `stop` للجديد بس، ورجّع `False`\n\nالزائر لازم ياخد 200 في كل لحظة.",
+     "en": "Write `release(server, new, tries=5, pause=2)`:\n- Start the new one, and ask `server.healthy(new)` up to `tries` times, with `pause` seconds between them\n- Ready: `switch` to it, then `stop` the old one, and return `True`\n- Not ready: `stop` the new one only, and return `False`\n\nThe visitor must get 200 at every moment."
+    },
+    "starter": "import time\nfrom app.server import Server\n\ndef release(server, new, tries=5, pause=2):\n    old = server.live\n    server.stop(old)\n    server.start(new)\n    server.switch(new)\n    return True\n\nserver = Server(live=\"1.4\", boot={\"1.5\": 4})\nprint(release(server, \"1.5\"), server.live, server.log)\n",
+    "files": {
+     "app/server.py": "import time\n\nclass Server:\n    \"\"\"A pretend machine. boot = seconds until a version answers, None = never.\"\"\"\n    def __init__(self, live, boot):\n        self.live, self.boot, self.running, self.log = live, boot, {live: -1e9}, []\n\n    def start(self, version):\n        self.running[version] = time.monotonic(); self.log.append(f\"start {version}\")\n\n    def healthy(self, version):\n        boot = self.boot.get(version, 0)\n        return version in self.running and boot is not None and time.monotonic() - self.running[version] >= boot\n\n    def switch(self, version):\n        self.live = version; self.log.append(f\"switch {version}\")\n\n    def stop(self, version):\n        self.running.pop(version, None); self.log.append(f\"stop {version}\")\n\n    def visitor(self):\n        return 200 if self.healthy(self.live) else 502\n"
+    },
+    "checks": "from app.server import Server as _S\nfrom lab import seconds\nclass _W(_S):\n    def __init__(self, live, boot): super().__init__(live, boot); self.seen = []\n    def _v(self): self.seen.append(self.visitor())\n    def start(self, v): super().start(v); self._v()\n    def healthy(self, v): return super().healthy(v)\n    def switch(self, v): super().switch(v); self._v()\n    def stop(self, v): super().stop(v); self._v()\n_a = _W(\"1.4\", {\"1.5\": 4}); _ra = release(_a, \"1.5\")\nT(\"النسخة السليمة بقت شغالة\", lambda: (_ra, _a.live) == (True, \"1.5\"))\nT(\"الزائر دايمًا 200\", lambda: set(_a.seen) == {200}, \"التحويل بعد الفحص، وإيقاف القديم بعد التحويل\")\nT(\"القديم اتوقف في الآخر\", lambda: _a.log[-1] == \"stop 1.4\")\n_b = _W(\"1.4\", {\"1.5\": None}); _rb = release(_b, \"1.5\")\nT(\"النسخة البايظة ترجّع False\", lambda: _rb is False)\nT(\"القديم لسه شغال\", lambda: (_b.live, _b.visitor()) == (\"1.4\", 200), \"متوقفش القديم لو الجديد مش جاهز\")\nT(\"الجديد البايظ اتوقف\", lambda: \"1.5\" not in _b.running)\nT(\"الزائر ما حسّش\", lambda: set(_b.seen) == {200})\n_c = _W(\"1.4\", {\"1.5\": 7})\nT(\"بيصبر على نسخة بطيئة 7 ثواني\", lambda: release(_c, \"1.5\") is True, \"5 محاولات وبينهم ثانيتين\")\n_d = _W(\"1.4\", {\"1.5\": 30})\nT(\"مش بيصبر للأبد\", lambda: release(_d, \"1.5\", tries=3, pause=1) is False)\nT(\"النسخة الجاهزة فورًا مش بتستنى\", lambda: seconds(release, _W(\"1\", {}), \"2\") < 1, \"افحص الأول، ونام بين المحاولات بس\")",
+    "checkLabels": {
+     "النسخة السليمة بقت شغالة": "The healthy version is now live",
+     "الزائر دايمًا 200": "The visitor always gets 200",
+     "التحويل بعد الفحص، وإيقاف القديم بعد التحويل": "Switch after the check, and stop the old one after the switch",
+     "القديم اتوقف في الآخر": "The old one stopped at the end",
+     "النسخة البايظة ترجّع False": "A bad version returns False",
+     "القديم لسه شغال": "The old one is still running",
+     "متوقفش القديم لو الجديد مش جاهز": "Do not stop the old one if the new one is not ready",
+     "الجديد البايظ اتوقف": "The bad new one was stopped",
+     "الزائر ما حسّش": "The visitor felt nothing",
+     "بيصبر على نسخة بطيئة 7 ثواني": "It is patient with a version that needs 7 seconds",
+     "5 محاولات وبينهم ثانيتين": "5 tries with two seconds between them",
+     "مش بيصبر للأبد": "It does not wait forever",
+     "النسخة الجاهزة فورًا مش بتستنى": "A version that is ready at once does not wait",
+     "افحص الأول، ونام بين المحاولات بس": "Check first, and sleep only between tries"
+    },
+    "solution": "import time\nfrom app.server import Server\n\ndef release(server, new, tries=5, pause=2):\n    old = server.live\n    server.start(new)\n    for attempt in range(tries):\n        if server.healthy(new):\n            server.switch(new)\n            server.stop(old)\n            return True\n        time.sleep(pause)\n    server.stop(new)\n    return False\n\nserver = Server(live=\"1.4\", boot={\"1.5\": 4})\nprint(release(server, \"1.5\"), server.live, server.log)\n",
+    "hints": [
+     {
+      "ar": "الترتيب: start للجديد، لوب فيه فحص ونوم، وجواه النجاح.",
+      "en": "The order: start the new one, then a loop with a check and a sleep, and success inside it."
+     },
+     {
+      "ar": "النجاح جوه اللوب: `switch` ثم `stop(old)` ثم `return True`.",
+      "en": "Success inside the loop: `switch`, then `stop(old)`, then `return True`."
+     },
+     {
+      "ar": "لو اللوب خلص من غير نجاح: `server.stop(new)` و`return False`.",
+      "en": "If the loop ends without success: `server.stop(new)` and `return False`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "بتغيّر لاعب في الماتش: البديل بيسخّن على الخط الأول (start)، والمدرب يبص عليه (healthy)، وبعدين ينزل (switch)، وبعدين القديم يخرج (stop). لو البديل عرج وهو بيسخّن، يقعد، والماتش مكمّل.",
+     "en": "You are changing a player during the match: the substitute warms up on the line first (start), the coach looks at him (healthy), then he goes in (switch), and then the old one comes off (stop). If the substitute limps while warming up, he sits down and the match goes on."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "النسخة الجديدة سليمة، والـ migration مسحت عمود القديمة لسه بتقراه. الرجوع شغال؟",
+     "en": "The new version is healthy, and the migration dropped a column the old one still reads. Does going back work?"
+    },
+    "options": [
+     {
+      "ar": "آه",
+      "en": "Yes"
+     },
+     {
+      "ar": "لأ، القديمة هتقع لأن العمود راح",
+      "en": "No, the old one will fall because the column is gone"
+     },
+     {
+      "ar": "لو الكاش شغال بس",
+      "en": "Only if the cache is running"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "عشان كده وسّع الأول، والمسح في نشر لوحده بعدين (أسبوع 10).",
+     "en": "That is why you expand first, and drop later in a deploy of its own (week 10)."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "blue-green، وفحص قبل التحويل، ورجوع تلقائي.",
+     "en": "blue-green, a check before the switch, and an automatic way back."
+    },
+    "inYourProject": {
+     "ar": "تحديث aqar-api في عز الضهر من غير ما مكتب واحد يحس.",
+     "en": "Updating aqar-api at midday without a single office noticing."
+    },
+    "next": {
+     "ar": "نكتب السكريبت الحقيقي ونوصّله بالخط.",
+     "en": "We write the real script and connect it to the pipeline."
+    }
+   },
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-21-5",
+   "kind": "file",
+   "minutes": 11,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: من push للإنتاج",
+    "en": "Project: from push to production"
+   },
+   "goal": {
+    "ar": "سكريبت نشر بيرجع لو فشل، والخط بيشغّله.",
+    "en": "A deploy script that goes back if it fails, and the pipeline runs it."
+   },
+   "explain": {
+    "ar": "آخر حلقة: وظيفة `deploy` في الخط بتدخل السيرفر وتشغّل سكريبت واحد ومعاه رقم النسخة.\n\nمميزات السكريبت اللي هتكتبه:\n\n- `set -euo pipefail`: أول أمر يقع، السكريبت يقف. من غيرها بيكمّل على خراب\n- `up -d --wait`: Compose بيستنى فحص الصحة، ويرجّع فشل لو ما عدّاش\n- النسخة بتتكتب في `.env` **بعد** النجاح بس. الملف ده دايمًا بيقول آخر نسخة سليمة\n- `exit 1` في الآخر عشان الخط يحمرّ ويوصلك إيميل\n\nوفي الخط نفسه `environment: production`: تقدر تطلب **موافقة** بضغطة قبل ما أي حاجة تلمس الإنتاج.",
+    "en": "The last link: a `deploy` job in the pipeline enters the server and runs one script with the version number.\n\nWhat the script you will write does:\n\n- `set -euo pipefail`: the first command that falls stops the script. Without it, it carries on over ruins\n- `up -d --wait`: Compose waits for the health check, and returns a failure if it does not pass\n- The version is written to `.env` only **after** success. This file always tells the last healthy version\n- `exit 1` at the end, so the pipeline turns red and an email reaches you\n\nAnd in the pipeline itself `environment: production`: you can ask for an **approval** click before anything touches production."
+   },
+   "demo": {
+    "code": "# .github/workflows/ci.yml, the last job\n  deploy:\n    needs: image\n    runs-on: ubuntu-latest\n    environment: production      # asks for your approval\n    concurrency: production      # one release at a time\n    steps:\n      - run: |\n          install -m 600 /dev/null key\n          echo \"$SSH_KEY\" > key\n          echo \"$HOST_KEY\" > known_hosts\n          ssh -i key -o UserKnownHostsFile=known_hosts \"deploy@$HOST\" \"/srv/aqar/deploy.sh $SHA\"\n        env:\n          SSH_KEY: ${{ secrets.DEPLOY_KEY }}\n          HOST_KEY: ${{ vars.HOST_KEY }}\n          HOST: ${{ vars.HOST }}\n          SHA: ${{ github.sha }}\n",
+    "language": "text",
+    "fileName": "deploy.sh",
+    "note": {
+     "ar": "- `DEPLOY_KEY` مفتاح SSH جديد للخط لوحده، مش مفتاحك\n- `HOST_KEY` بصمة السيرفر من `ssh-keyscan`: من غيرها الخط ممكن يكلّم سيرفر مزيف\n- الأسرار جاية من `env`، ومفيش واحد منهم في نص الأمر",
+     "en": "- `DEPLOY_KEY` is a new SSH key for the pipeline alone, not your key\n- `HOST_KEY` is the server fingerprint from `ssh-keyscan`: without it the pipeline could be talking to a fake server\n- The secrets come from `env`, and none of them is in the command text"
+    },
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل `deploy.sh`:\n- أول سطر بعد الـ shebang: `set -euo pipefail`\n- الـ migrations (`run --rm api alembic upgrade head`) قبل التشغيل\n- النجاح: اكتب `TAG=$new` في `.env`\n- الفشل: رجّع القديم بـ `TAG=\"$old\"`، واطبع رسالة، واخرج بـ `exit 1`",
+     "en": "Complete `deploy.sh`:\n- The first line after the shebang: `set -euo pipefail`\n- The migrations (`run --rm api alembic upgrade head`) before starting\n- Success: write `TAG=$new` in `.env`\n- Failure: bring the old one back with `TAG=\"$old\"`, print a message, and leave with `exit 1`"
+    },
+    "starter": "#!/usr/bin/env bash\ncd /srv/aqar\n\nnew=\"$1\"\nold=\"$(sed -n 's/^TAG=//p' .env)\"\ndc() { docker compose -f compose.prod.yaml \"$@\"; }\n\nTAG=\"$new\" dc pull --quiet api worker\necho \"TAG=$new\" > .env\n\nif TAG=\"$new\" dc up -d --wait --wait-timeout 60 api worker; then\n  echo \"released $new\"\nelse\n  echo \"it failed\"\nfi\n",
+    "fileName": "deploy.sh",
+    "rules": [
+     {
+      "pattern": "^#!/usr/bin/env bash\\nset -euo pipefail$",
+      "flags": "m",
+      "label": {
+       "ar": "بيقف عند أول غلطة",
+       "en": "It stops at the first mistake"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "pull[\\s\\S]*TAG=\"?\\$new\"? dc run --rm api alembic upgrade head[\\s\\S]*if TAG=\"?\\$new\"? dc up",
+      "flags": "",
+      "label": {
+       "ar": "الـ migrations بين pull وup",
+       "en": "The migrations between pull and up"
+      },
+      "mustNotMatch": false,
+      "hint": {
+       "ar": "TAG=\"$new\" dc run --rm api alembic upgrade head",
+       "en": "TAG=\"$new\" dc run --rm api alembic upgrade head"
+      }
+     },
+     {
+      "pattern": "if TAG=\"?\\$new\"? dc up[^\\n]*; then\\n(?:(?!^else).*\\n)*? {2}echo \"TAG=\\$new\" > \\.env",
+      "flags": "m",
+      "label": {
+       "ar": "النسخة بتتكتب بعد النجاح",
+       "en": "The version is written after success"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^echo \"TAG=\\$new\" > \\.env$",
+      "flags": "m",
+      "label": {
+       "ar": "مش بتتكتب قبل الفحص",
+       "en": "It is not written before the check"
+      },
+      "mustNotMatch": true
+     },
+     {
+      "pattern": "^else\\n(?:(?!^fi).*\\n)*? {2}TAG=\"?\\$old\"? dc up -d[^\\n]*",
+      "flags": "m",
+      "label": {
+       "ar": "الفشل بيرجّع القديم",
+       "en": "Failure brings the old one back"
+      },
+      "mustNotMatch": false,
+      "hint": {
+       "ar": "TAG=\"$old\" dc up -d --wait api worker",
+       "en": "TAG=\"$old\" dc up -d --wait api worker"
+      }
+     },
+     {
+      "pattern": "^else\\n(?:(?!^fi).*\\n)*? {2}exit 1$",
+      "flags": "m",
+      "label": {
+       "ar": "والخط يعرف إنه فشل",
+       "en": "And the pipeline knows it failed"
+      },
+      "mustNotMatch": false
+     }
+    ],
+    "solution": "#!/usr/bin/env bash\nset -euo pipefail\ncd /srv/aqar\n\nnew=\"$1\"\nold=\"$(sed -n 's/^TAG=//p' .env)\"\ndc() { docker compose -f compose.prod.yaml \"$@\"; }\n\nTAG=\"$new\" dc pull --quiet api worker\nTAG=\"$new\" dc run --rm api alembic upgrade head\n\nif TAG=\"$new\" dc up -d --wait --wait-timeout 60 api worker; then\n  echo \"TAG=$new\" > .env\n  echo \"released $new\"\nelse\n  echo \"failed, back to $old\" >&2\n  TAG=\"$old\" dc up -d --wait api worker\n  exit 1\nfi\n",
+    "hints": [
+     {
+      "ar": "انقل سطر `echo \"TAG=$new\" > .env` جوه الـ if.",
+      "en": "Move the line `echo \"TAG=$new\" > .env` inside the if."
+     },
+     {
+      "ar": "سطر الـ migrations زي سطر الـ pull في بدايته: `TAG=\"$new\" dc run --rm ...`",
+      "en": "The migrations line starts like the pull line: `TAG=\"$new\" dc run --rm ...`"
+     },
+     {
+      "ar": "جوه else: رجوع، وبعدها `exit 1`.",
+      "en": "Inside else: go back, and then `exit 1`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "متسلّق جبال: بيثبّت الحبل الجديد، يشدّ عليه، وبعدين يفك القديم. ودفتر الرحلة بيتكتب فيه المكان بعد ما يوصله، مش وهو ناوي يوصله. عشان لو وقع، الدفتر يقول آخر نقطة سليمة.",
+     "en": "A mountain climber: he fixes the new rope, pulls on it, and then unties the old one. And the travel log gets the place after he reaches it, not while he intends to. So if he falls, the log says the last safe point."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه `.env` بيتكتب بعد النجاح مش قبله؟",
+     "en": "Why is `.env` written after success and not before?"
+    },
+    "options": [
+     {
+      "ar": "أسرع",
+      "en": "Faster"
+     },
+     {
+      "ar": "لو كتبناه الأول وفشلنا، أي restart جاي هيشغّل النسخة البايظة",
+      "en": "If we wrote it first and failed, any later restart would run the bad version"
+     },
+     {
+      "ar": "عشان شكله",
+      "en": "For the looks"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الملف ده مصدر الحقيقة لأي أمر compose بعد كده.",
+     "en": "This file is the source of truth for every compose command after it."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "سكريبت نشر بـ migrations وفحص ورجوع، ووظيفة deploy بموافقة.",
+     "en": "A deploy script with migrations, a check and a way back, and a deploy job with approval."
+    },
+    "inYourProject": {
+     "ar": "دمج PR على aqar-api = نسخة جديدة على السيرفر في كام دقيقة.",
+     "en": "Merging a PR on aqar-api = a new version on the server in a few minutes."
+    },
+    "next": {
+     "ar": "اختبار خط الإنتاج.",
+     "en": "The pipeline test."
+    }
+   }
+  }
+ ],
+ "test": [
+  {
+   "id": "py-21-test-1",
+   "kind": "quiz",
+   "title": {
+    "ar": "مواقف خط الإنتاج",
+    "en": "Pipeline situations"
+   },
+   "task": {
+    "ar": "6 مواقف. لازم كلهم صح.",
+    "en": "6 situations. All of them must be right."
+   },
+   "questions": [
+    {
+     "question": {
+      "ar": "اختبار واحد بيفشل مرة كل 10 مرات من غير سبب واضح",
+      "en": "One test fails once every 10 runs for no clear reason"
+     },
+     "options": [
+      {
+       "ar": "أعيد تشغيل الخط لحد ما يخضرّ",
+       "en": "I re-run the pipeline until it turns green"
+      },
+      {
+       "ar": "أصلّحه أو أعزله النهارده، وإلا محدش هيصدّق الأحمر",
+       "en": "I fix it or isolate it today, or nobody will believe red again"
+      },
+      {
+       "ar": "أمسح الاختبارات",
+       "en": "I delete the tests"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "اسمه flaky test. أول ما الناس تتعود تتجاهل الأحمر، الخط مات.",
+      "en": "It is called a flaky test. Once people get used to ignoring red, the pipeline is dead."
+     }
+    },
+    {
+     "question": {
+      "ar": "PR من حد غريب على مستودع عام. أسرار الخط توصله؟",
+      "en": "A PR from a stranger on a public repository. Do the pipeline's secrets reach him?"
+     },
+     "options": [
+      {
+       "ar": "آه دايمًا",
+       "en": "Yes, always"
+      },
+      {
+       "ar": "لأ مع `pull_request`، وده مقصود",
+       "en": "No with `pull_request`, and that is on purpose"
+      },
+      {
+       "ar": "لو طلب",
+       "en": "If he asks"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "و`pull_request_target` بيوصّلها، فمتستخدمهاش مع كود غريب.",
+      "en": "And `pull_request_target` does deliver them, so do not use it with a stranger's code."
+     }
+    },
+    {
+     "question": {
+      "ar": "فين تحط مفتاح السيرفر؟",
+      "en": "Where do you put the server key?"
+     },
+     "options": [
+      {
+       "ar": "في ملف الـ workflow",
+       "en": "In the workflow file"
+      },
+      {
+       "ar": "في أسرار بيئة `production`، ومعاها موافقة",
+       "en": "In the secrets of the `production` environment, with an approval"
+      },
+      {
+       "ar": "في README",
+       "en": "In the README"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "كده مفيش فرع تجربة يقدر يقراه.",
+      "en": "That way no trial branch can read it."
+     }
+    },
+    {
+     "question": {
+      "ar": "النسخة الجديدة نجحت في `/health` وبعد 10 دقايق الأخطاء زادت",
+      "en": "The new version passed `/health`, and after 10 minutes the errors went up"
+     },
+     "options": [
+      {
+       "ar": "أستنى",
+       "en": "I wait"
+      },
+      {
+       "ar": "أرجّع القديمة الأول، وأحقق بعدين",
+       "en": "I bring the old one back first, and investigate later"
+      },
+      {
+       "ar": "أصلّح على السيرفر مباشرة",
+       "en": "I fix it directly on the server"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "الرجوع دقيقة، والتحقيق ساعات. والزوار مش ذنبهم.",
+      "en": "Going back takes a minute, and investigating takes hours. The visitors are not to blame."
+     }
+    },
+    {
+     "question": {
+      "ar": "نشرتين اتعملوا في نفس الدقيقة",
+      "en": "Two deploys were made in the same minute"
+     },
+     "options": [
+      {
+       "ar": "مفيش مشكلة",
+       "en": "No problem"
+      },
+      {
+       "ar": "`concurrency` تخلي واحدة تستنى التانية",
+       "en": "`concurrency` makes one wait for the other"
+      },
+      {
+       "ar": "الأسرع يكسب",
+       "en": "The faster one wins"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "من غيرها سكريبتين بيكتبوا على بعض.",
+      "en": "Without it, two scripts write over each other."
+     }
+    },
+    {
+     "question": {
+      "ar": "عدّلت ملف على السيرفر بإيدك عشان تصلّح بسرعة",
+      "en": "You edited a file on the server by hand for a quick fix"
+     },
+     "options": [
+      {
+       "ar": "حل ممتاز",
+       "en": "An excellent solution"
+      },
+      {
+       "ar": "أول نشر جاي هيمسحه، فلازم يدخل Git حالًا",
+       "en": "The next deploy will wipe it, so it must go into Git right now"
+      },
+      {
+       "ar": "السيرفر هيرفعه لـ Git",
+       "en": "The server will push it to Git"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "السيرفر نسخة من Git، مش العكس.",
+      "en": "The server is a copy of Git, not the other way around."
+     }
+    }
+   ]
+  },
+  {
+   "id": "py-21-test-2",
+   "kind": "file",
+   "title": {
+    "ar": "خط بيسرّب",
+    "en": "A pipeline that leaks"
+   },
+   "task": {
+    "ar": "الخط ده شغال على مستودع عام وفيه 5 مشاكل:\n- `pull_request_target` بيدّي أسرارك لكود غريب: خليها `pull_request`\n- الصلاحيات `write-all`: خليها `contents: read`\n- الـ checkout بـ `@v7`: حط البصمة `3d3c42e5aac5ba805825da76410c181273ba90b1`\n- خطوة `debug` بتطبع السر: امسحها كلها\n- `deploy` مش مستنية `test`، وبتشتغل على أي فرع",
+    "en": "This pipeline runs on a public repository and has 5 problems:\n- `pull_request_target` gives your secrets to a stranger's code: make it `pull_request`\n- The permissions are `write-all`: make them `contents: read`\n- The checkout uses `@v7`: put the fingerprint `3d3c42e5aac5ba805825da76410c181273ba90b1`\n- The `debug` step prints the secret: delete all of it\n- `deploy` does not wait for `test`, and it runs on any branch"
+   },
+   "starter": "name: ci\non:\n  push:\n  pull_request_target:\n\npermissions: write-all\n\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - name: debug\n        run: echo \"${{ secrets.DEPLOY_KEY }}\" | base64\n      - run: uv run pytest\n\n  deploy:\n    runs-on: ubuntu-latest\n    environment: production\n    steps:\n      - run: ./deploy.sh ${{ github.sha }}\n",
+   "fileName": ".github/workflows/ci.yml",
+   "rules": [
+    {
+     "pattern": "pull_request_target",
+     "flags": "",
+     "label": {
+      "ar": "مفيش pull_request_target",
+      "en": "No pull_request_target"
+     },
+     "mustNotMatch": true
+    },
+    {
+     "pattern": "^ {2}pull_request:",
+     "flags": "m",
+     "label": {
+      "ar": "لسه بيشتغل على الـ PR",
+      "en": "It still runs on PRs"
+     },
+     "mustNotMatch": false
+    },
+    {
+     "pattern": "^permissions:\\n {2}contents: read$",
+     "flags": "m",
+     "label": {
+      "ar": "أقل صلاحيات",
+      "en": "The least permissions"
+     },
+     "mustNotMatch": false
+    },
+    {
+     "pattern": "uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "flags": "",
+     "label": {
+      "ar": "checkout بالبصمة",
+      "en": "checkout with the fingerprint"
+     },
+     "mustNotMatch": false
+    },
+    {
+     "pattern": "base64|name: debug|echo \"\\$\\{\\{ *secrets",
+     "flags": "",
+     "label": {
+      "ar": "السر مش بيتطبع",
+      "en": "The secret is not printed"
+     },
+     "mustNotMatch": true
+    },
+    {
+     "pattern": "^ {2}deploy:\\n(?=(?: {4}.*\\n)*? {4}needs: \\[?test\\]?$)(?=(?: {4}.*\\n)*? {4}if: .*github\\.ref == 'refs/heads/main')",
+     "flags": "m",
+     "label": {
+      "ar": "النشر بعد الفحص وعلى main بس",
+      "en": "Deploy after the check, and on main only"
+     },
+     "mustNotMatch": false
+    },
+    {
+     "pattern": "run: uv run pytest",
+     "flags": "",
+     "label": {
+      "ar": "الاختبارات موجودة",
+      "en": "The tests are there"
+     },
+     "mustNotMatch": false
+    }
+   ],
+   "solution": "name: ci\non:\n  push:\n  pull_request:\n\npermissions:\n  contents: read\n\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - run: uv run pytest\n\n  deploy:\n    needs: test\n    if: github.ref == 'refs/heads/main'\n    runs-on: ubuntu-latest\n    environment: production\n    steps:\n      - run: ./deploy.sh ${{ github.sha }}\n"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "أول نشر من غير ما تلمس السيرفر",
+   "en": "The first deploy without touching the server"
+  },
+  "why": {
+   "ar": "بعد النهارده، إيدك ما تلمسش السيرفر غير لو فيه حريق.",
+   "en": "After today your hand does not touch the server unless there is a fire."
+  },
+  "steps": [
+   {
+    "ar": "حط `ci.yml` في aqar-api، وافتح PR صغير، واتفرج عليه وهو بيفحص.",
+    "en": "Put `ci.yml` in aqar-api, open a small PR, and watch it being checked."
+   },
+   {
+    "ar": "من إعدادات المستودع: خلي `main` ما يقبلش دمج غير بعلامة `test` خضرا.",
+    "en": "From the repository settings: make `main` refuse a merge without a green `test` mark."
+   },
+   {
+    "ar": "اعمل مفتاح SSH جديد للخط، وحط الأسرار في بيئة `production` مع موافقة منك.",
+    "en": "Create a new SSH key for the pipeline, and put the secrets in the `production` environment with your approval."
+   },
+   {
+    "ar": "اكسر النسخة عمدًا (خلي `/health` يرجّع 500) وادمجها. اتأكد إن السكريبت رجّع القديمة والموقع ما وقفش.",
+    "en": "Break the version on purpose (make `/health` return 500) and merge it. Make sure the script brought the old one back and the site did not stop."
+   }
+  ],
+  "question": {
+   "ar": "لما كسرت النسخة عمدًا، الزائر كان هيشوف إيه؟ والرجوع خد كام ثانية؟",
+   "en": "When you broke the version on purpose, what would a visitor have seen? And how many seconds did going back take?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": ".github/workflows/ci.yml",
+     "en": ".github/workflows/ci.yml"
+    },
+    "code": "name: ci\non:\n  push:\n    branches: [main]\n  pull_request:\n\npermissions:\n  contents: read\n\njobs:\n  test:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    services:\n      postgres:\n        image: postgres:18\n        env:\n          POSTGRES_PASSWORD: test\n        ports: [\"5432:5432\"]\n        options: >-\n          --health-cmd pg_isready\n          --health-interval 5s\n          --health-retries 10\n      redis:\n        image: redis:8\n        ports: [\"6379:6379\"]\n        options: >-\n          --health-cmd \"redis-cli ping\"\n          --health-interval 5s\n          --health-retries 10\n    env:\n      DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/postgres\n      REDIS_URL: redis://localhost:6379/0\n      JWT_SECRET: only-for-tests-0123456789abcdef0123456789\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0\n        with:\n          enable-cache: true\n      - run: uv sync --locked\n      - run: uv run ruff check .\n      - run: uv run alembic upgrade head\n      - run: uv run pytest\n\n  image:\n    needs: test\n    if: github.ref == 'refs/heads/main'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      packages: write\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - run: echo \"$TOKEN\" | docker login ghcr.io -u ${{ github.actor }} --password-stdin\n        env:\n          TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      - run: docker build -t ghcr.io/you/aqar-api:${{ github.sha }} .\n      - run: docker push ghcr.io/you/aqar-api:${{ github.sha }}\n\n  deploy:\n    needs: image\n    runs-on: ubuntu-latest\n    environment: production\n    concurrency: production\n    steps:\n      - run: |\n          install -m 600 /dev/null key\n          echo \"$SSH_KEY\" > key\n          echo \"$HOST_KEY\" > known_hosts\n          ssh -i key -o UserKnownHostsFile=known_hosts \"deploy@$HOST\" \"/srv/aqar/deploy.sh $SHA\"\n        env:\n          SSH_KEY: ${{ secrets.DEPLOY_KEY }}\n          HOST_KEY: ${{ vars.HOST_KEY }}\n          HOST: ${{ vars.HOST }}\n          SHA: ${{ github.sha }}\n",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "مفتاح الخط وبصمة السيرفر",
+     "en": "The pipeline key and the server fingerprint"
+    },
+    "code": "ssh-keygen -t ed25519 -f deploy_key -C \"github-actions\" -N \"\"\nssh-copy-id -i deploy_key.pub deploy@YOUR_SERVER\ngh secret set DEPLOY_KEY --env production < deploy_key\ngh variable set HOST --env production --body \"YOUR_SERVER\"\ngh variable set HOST_KEY --env production --body \"$(ssh-keyscan -t ed25519 YOUR_SERVER)\"\nrm deploy_key deploy_key.pub\n# once, on the server: a token with read:packages only\ndocker login ghcr.io -u YOUR_GITHUB_NAME\n",
+    "language": "sh"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "GitHub Actions: تأمين الاستخدام",
+   "url": "https://docs.github.com/en/actions/reference/security/secure-use"
+  },
+  {
+   "title": "uv في GitHub Actions",
+   "url": "https://docs.astral.sh/uv/guides/integration/github/"
+  }
+ ]
+}

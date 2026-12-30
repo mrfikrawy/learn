@@ -1,0 +1,134 @@
+{
+ "note": "Plain words for messages of the Swift compiler and of SwiftUI at run time. Take the first pattern that matches, ignoring case; $1 and $2 are its groups. The original message always stays visible. Add to this list whenever a lesson produces a message that is not here.",
+ "messages": [
+  {
+   "pattern": "missing argument for parameter '(.+?)' in call",
+   "ar": "الـ View أو الدالة دي محتاجة `$1` وإنت ما بعتهاش.",
+   "en": "This view or function needs `$1` and you did not pass it."
+  },
+  {
+   "pattern": "extra argument '(.+?)' in call",
+   "ar": "مالهاش مدخل اسمه `$1`. راجع الاسم أو الترتيب.",
+   "en": "It takes no argument called `$1`. Check the name, or the order."
+  },
+  {
+   "pattern": "cannot convert value of type '(.+?)' to expected argument type 'Binding<(.+?)>'",
+   "ar": "عايزة وصلة للقيمة مش القيمة نفسها. حط `$` قبل الاسم.",
+   "en": "It wants a connection to the value, not the value. Put `$` before the name."
+  },
+  {
+   "pattern": "cannot convert value of type 'Binding<(.+?)>' to expected argument type",
+   "ar": "عايزة القيمة نفسها. شيل الـ `$`.",
+   "en": "It wants the value itself. Remove the `$`."
+  },
+  {
+   "pattern": "'self' is immutable",
+   "ar": "الـ View نوعها struct، فـ `body` ما يقدرش يغيّر خاصية عادية. لو الـ View دي صاحبة القيمة حط `@State`، ولو صاحبها اللي فوقها استخدم `@Binding`.",
+   "en": "A view is a struct, so `body` cannot change an ordinary property. If this view owns the value, mark it `@State`. If its parent does, use `@Binding`."
+  },
+  {
+   "pattern": "unable to type-check this expression in reasonable time",
+   "ar": "غالبًا فيه غلطة صغيرة جوه body طويل. اقفل نصه بتعليق عشان تعرف الغلطة في أنهي نص، وبعدين قسّمه.",
+   "en": "There is usually one small mistake inside a long body. Comment out half of it to find the half that has it, then split the body."
+  },
+  {
+   "pattern": "type '\\(\\)' cannot conform to 'View'",
+   "ar": "فيه سطر جوه الـ View مش View، زي تخزين قيمة أو نداء دالة. انقله لـ action أو `onChange`.",
+   "en": "There is a line inside the view that is not a view, such as an assignment or a function call. Move it to an action or to `onChange`."
+  },
+  {
+   "pattern": "value of type 'some View' has no member '(.+?)'",
+   "ar": "`$1` مش موجودة هنا. يا إما الاسم مكتوب غلط، يا إما بتاعة نوع معيّن زي `Text` ولازم تيجي قبل الـ modifiers العامة.",
+   "en": "`$1` does not exist here. It is misspelled, or it belongs to a specific type such as `Text` and has to come before the general modifiers."
+  },
+  {
+   "pattern": "value of type '(.+?)' has no member '(.+?)'",
+   "ar": "`$1` ما فيهاش حاجة اسمها `$2`. راجع الإملاء أو النوع.",
+   "en": "`$1` has nothing called `$2`. Check the spelling or the type."
+  },
+  {
+   "pattern": "cannot find '(.+?)' in scope",
+   "ar": "Swift مش شايف `$1` من هنا. الاسم مكتوب غلط، أو جوه View تانية، أو ناقص import.",
+   "en": "Swift does not see `$1` from here. It is misspelled, in another view, or missing an import."
+  },
+  {
+   "pattern": "requires that '(.+?)' conform to 'Identifiable'",
+   "ar": "`ForEach` و`List` لازم يميّزوا الصفوف. ادّي `$1` رقم `id` ثابت وخليه `Identifiable`.",
+   "en": "`ForEach` and `List` need to tell rows apart. Give `$1` a stable `id` and mark it `Identifiable`."
+  },
+  {
+   "pattern": "requires that '(.+?)' conform to 'Hashable'",
+   "ar": "القيمة اللي بتتنقل أو بتتختار لازم تبقى `Hashable`. غالبًا كفاية تضيف الكلمة للنوع.",
+   "en": "A value used for navigation or selection must be `Hashable`. Usually adding the word to the type is enough."
+  },
+  {
+   "pattern": "do not have matching underlying types",
+   "ar": "كل فرع بيرجّع نوع مختلف. حط `@ViewBuilder` فوق الدالة.",
+   "en": "The branches return two different types. Mark the function `@ViewBuilder`."
+  },
+  {
+   "pattern": "no return statements in its body from which to infer an underlying type",
+   "ar": "`body` فاضي، أو فيه غلطة فوق مخبية محتواه.",
+   "en": "`body` is empty, or a mistake above it hides its content."
+  },
+  {
+   "pattern": "initializer is inaccessible due to 'private' protection level",
+   "ar": "خاصية private من غير قيمة خلّت الـ init التلقائي private كمان. ادّيها قيمة أو اكتب الـ init بنفسك.",
+   "en": "A private property without a starting value makes the automatic init private too. Give it a value or write the init."
+  },
+  {
+   "pattern": "'async' call in a function that does not support concurrency",
+   "ar": "الشغل ده بيستنى، والمكان اللي بتناديه منه ما يعرفش يستنى. استخدم `.task` أو `Task { }`.",
+   "en": "This work waits, and the place you call it from cannot wait. Use `.task` or wrap it in `Task { }`."
+  },
+  {
+   "pattern": "is 'async' but is not marked with 'await'",
+   "ar": "حط `await` قبل النداء.",
+   "en": "Add `await` before the call."
+  },
+  {
+   "pattern": "call can throw,? but it is not marked with 'try'",
+   "ar": "النداء ده ممكن يفشل. حط `try`، وقرر مين هيتعامل مع الفشل.",
+   "en": "This call can fail. Add `try`, and decide who handles the failure."
+  },
+  {
+   "pattern": "main actor-isolated .+ can ?not be",
+   "ar": "دي تبع الـ main actor وإنت بتلمسها من بره. اعملها على الـ main actor أو استخدم `await`.",
+   "en": "This belongs to the main actor, and you touch it from outside. Do it on the main actor, or `await` it."
+  },
+  {
+   "pattern": "sending '(.+?)' risks causing data races",
+   "ar": "`$1` هتتستخدم من مكانين في نفس الوقت. ابعت قيمة أو رقم تعريف بدل الكائن نفسه.",
+   "en": "`$1` would be used from two places at once. Send a value type, or an identifier, instead of the object."
+  },
+  {
+   "pattern": "value of optional type '(.+?)' must be unwrapped",
+   "ar": "دي ممكن تكون فاضية. استخدم `if let` أو قيمة بديلة بـ `??`.",
+   "en": "This may be empty. Use `if let`, or give a default with `??`."
+  },
+  {
+   "pattern": "No Observable object of type (.+?) found",
+   "ar": "فيه View بتقرا `$1` من البيئة ومحدش فوقها حطه. ضيف `.environment(...)` على الشاشة المنبثقة أو الـ preview أو الأصل.",
+   "en": "A view reads `$1` from the environment and nobody above it put it there. Add `.environment(...)` on the sheet, the preview or the root."
+  },
+  {
+   "pattern": "the ID (.+?) occurs multiple times",
+   "ar": "صفين ليهم نفس الـ id، فـ SwiftUI بيلخبط بينهم. خلي الـ id فريد.",
+   "en": "Two rows have the same id, so SwiftUI mixes them up. Make the id unique."
+  },
+  {
+   "pattern": "Modifying state during view update",
+   "ar": "`body` بيغيّر القيمة اللي بيعرضها. انقل التغيير لـ action أو `onChange` أو `.task`.",
+   "en": "`body` changes the value that it is showing. Move the change to an action, `onChange` or `.task`."
+  },
+  {
+   "pattern": "Index out of range",
+   "ar": "طلبت عنصر بعد آخر المصفوفة، وغالبًا بعد مسح. لف على العناصر مش على أرقامها.",
+   "en": "An item was asked for past the end of the array, often after a delete. Loop over the items, not over their numbers."
+  }
+ ],
+ "fallback": {
+  "ar": "اقرا أول خطأ بس وصلّحه. اللي بعده غالبًا صدى ليه.",
+  "en": "Read the first error only and fix it. The ones after it are often its echo."
+ }
+}

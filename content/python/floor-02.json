@@ -1,0 +1,598 @@
+{
+ "n": 2,
+ "title": {
+  "ar": "ماكينة البيانات",
+  "en": "The data machine"
+ },
+ "topics": {
+  "ar": "الدوال والفلترة والترتيب والنصوص",
+  "en": "Functions, filtering, sorting and text"
+ },
+ "ships": {
+  "ar": "محرك بحث إعلانات في الذاكرة",
+  "en": "An in-memory search engine for listings"
+ },
+ "story": {
+  "ar": "المكتب الأول انبسط، وفي أسبوع بقى معاك 6 مكاتب ومئات الإعلانات. الزبون بيسأل \"عايز غرفتين في حولي تحت 400\" وعايز الرد قبل ما يقفل التليفون. محتاج ماكينة، مش لوب بتنسخه كل مرة.",
+  "en": "The first office was happy, and within a week you had 6 offices and hundreds of listings. A customer asks for \"two rooms in Hawally under 400\" and wants the answer before hanging up. You need a machine, not a loop you copy every time."
+ },
+ "lessons": [
+  {
+   "id": "py-02-1",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "الدوال",
+    "en": "Functions"
+   },
+   "goal": {
+    "ar": "تغلّف منطق في دالة ليها مدخلات وناتج وقيم افتراضية.",
+    "en": "Wrap logic in a function with inputs, a result and default values."
+   },
+   "explain": {
+    "ar": "`def` بتعرّف دالة، و`return` بترجّع الناتج. من غير return الدالة بترجع `None`.\n\nالـ **type hints** اختيارية وبايثون مش بتجبرك عليها وقت التشغيل، بس اكتبها دايمًا: FastAPI بيبني عليها كل حاجة.\n\nالمدخل اللي ليه قيمة افتراضية ممكن تسيبه، وتقدر تنادي بالاسم: `fmt(350, currency=\"USD\")`.",
+    "en": "`def` defines a function and `return` sends the result back. Without return, a function gives you `None`.\n\n**Type hints** are optional and Python does not enforce them at run time, but always write them: FastAPI builds everything on them.\n\nYou can skip a parameter that has a default value, and you can pass by name: `fmt(350, currency=\"USD\")`."
+   },
+   "compare": {
+    "swift": "func fmt(_ price: Int, currency: String = \"KWD\") -> String {\n  return \"\\(price) \\(currency)\"\n}",
+    "python": "def fmt(price: int, currency: str = \"KWD\") -> str:\n    return f\"{price} {currency}\""
+   },
+   "demo": {
+    "code": "def monthly_cost(rent: int, services: int = 20) -> int:\n    \"\"\"Rent plus services.\"\"\"\n    return rent + services\n\nprint(monthly_cost(350))\nprint(monthly_cost(350, 45))\nprint(monthly_cost(services=0, rent=500))\n\ndef stats(prices: list[int]):\n    return min(prices), max(prices)   # returns two values\n\nlow, high = stats([350, 280, 900])\nprint(low, high)",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب دالة `commission(price, rate=0.5)` بترجع عمولة المكتب: السعر مضروب في `rate`. ولو السعر أقل من 100 ترجع 50 كحد أدنى.",
+     "en": "Write a function `commission(price, rate=0.5)` that returns the office's commission: the price times `rate`. If the price is under 100, return 50 as the minimum."
+    },
+    "starter": "def commission(price: int, rate: float = 0.5) -> float:\n    # write here\n    return 0\n\nprint(commission(400))\nprint(commission(80))\nprint(commission(1000, rate=0.25))",
+    "checks": "T(\"400 تدي 200\", lambda: commission(400) == 200)\nT(\"أقل من 100 تدي الحد الأدنى 50\", lambda: commission(80) == 50)\nT(\"rate بيتغير\", lambda: commission(1000, rate=0.25) == 250)\nT(\"100 بالظبط مش حد أدنى\", lambda: commission(100, 1) == 100)",
+    "checkLabels": {
+     "400 تدي 200": "400 gives 200",
+     "أقل من 100 تدي الحد الأدنى 50": "Under 100 gives the minimum of 50",
+     "rate بيتغير": "rate can change",
+     "100 بالظبط مش حد أدنى": "Exactly 100 is not the minimum case"
+    },
+    "solution": "def commission(price: int, rate: float = 0.5) -> float:\n    if price < 100:\n        return 50\n    return price * rate\n\nprint(commission(400))\nprint(commission(80))\nprint(commission(1000, rate=0.25))",
+    "hints": [
+     {
+      "ar": "ابدأ بالحالة الخاصة: `if price < 100: return 50`",
+      "en": "Start with the special case: `if price < 100: return 50`"
+     },
+     {
+      "ar": "بعدها `return price * rate`. مش محتاج else لأن return بيخرج.",
+      "en": "Then `return price * rate`. No else needed, because return leaves the function."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "زي `guard` في سويفت: اطرد الحالة الغريبة الأول وارجع بدري، وسيب باقي الدالة للحالة العادية. ده أسلوب هتشوفه في كل endpoint: لو الإعلان مش موجود ارجع 404 وخلاص.",
+     "en": "Like `guard` in Swift: deal with the odd case first, return early, and leave the rest of the function for the normal case. You will see this style in every endpoint: if the listing does not exist, return 404 and you are done."
+    },
+    "code": "def whatsapp_link(phone, text=\"Hello\"):\n    if not phone:\n        return None\n    return f\"https://wa.me/965{phone}?text={text}\"\n\nprint(whatsapp_link(\"55512345\"))\nprint(whatsapp_link(\"\"))"
+   },
+   "quiz": {
+    "question": {
+     "ar": "دالة من غير return بترجع إيه؟",
+     "en": "What does a function without return give back?"
+    },
+    "options": [
+     {
+      "ar": "0",
+      "en": "0"
+     },
+     {
+      "ar": "None",
+      "en": "None"
+     },
+     {
+      "ar": "خطأ",
+      "en": "An error"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "None هي nil بتاعة بايثون.",
+     "en": "None is Python's nil."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "def، return، قيم افتراضية، type hints.",
+     "en": "def, return, default values and type hints."
+    },
+    "inYourProject": {
+     "ar": "كل endpoint هتكتبه في aqar-api هو دالة بالشكل ده.",
+     "en": "Every endpoint you write in aqar-api is a function shaped like this."
+    },
+    "next": {
+     "ar": "نفلتر ونحوّل لستة في سطر واحد.",
+     "en": "Next: filter and transform a list in one line."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-02-2",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "Comprehension",
+    "en": "Comprehension"
+   },
+   "goal": {
+    "ar": "تفلتر وتحوّل لستات في سطر واحد مقروء.",
+    "en": "Filter and transform lists in one readable line."
+   },
+   "explain": {
+    "ar": "الشكل: `[result for item in items if condition]`. بتتقرا زي الجملة: هات العنوان لكل إعلان لو سعره أقل من 400.\n\nدي `filter` و`map` في سويفت مع بعض. ونفس الفكرة بأقواس معقوفة بتعمل قاموس: `{ad[\"id\"]: ad for ad in ads}`، وده مفيد جدًا للبحث السريع بالرقم.\n\nلو السطر بقى صعب يتقري، ارجع للوب العادي. الوضوح أهم من الشطارة.",
+    "en": "The shape: `[result for item in items if condition]`. It reads like a sentence: give me the title for each listing if its price is under 400.\n\nThis is Swift's `filter` and `map` together. The same idea with curly brackets makes a dictionary: `{ad[\"id\"]: ad for ad in ads}`, which is great for quick lookups by id.\n\nIf the line gets hard to read, go back to a normal loop. Clear beats clever."
+   },
+   "compare": {
+    "swift": "let titles = ads.filter { $0.price < 400 }.map { $0.title }",
+    "python": "titles = [ad[\"title\"] for ad in ads if ad[\"price\"] < 400]"
+   },
+   "demo": {
+    "code": "ads = [\n    {\"id\": 1, \"title\": \"Flat\", \"area\": \"Hawally\", \"price\": 300},\n    {\"id\": 2, \"title\": \"Floor\", \"area\": \"Salmiya\", \"price\": 750},\n    {\"id\": 3, \"title\": \"Studio\", \"area\": \"Hawally\", \"price\": 220},\n]\n\nprint([ad[\"title\"] for ad in ads if ad[\"price\"] < 400])\nprint([ad[\"price\"] * 12 for ad in ads])\n\nby_id = {ad[\"id\"]: ad for ad in ads}\nprint(by_id[2][\"title\"])\n\nprint(sum(ad[\"price\"] for ad in ads))\nprint(any(ad[\"area\"] == \"Jahra\" for ad in ads))",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب دالة `in_area(ads, area)` بترجع لستة إعلانات المنطقة، ودالة `price_map(ads)` بترجع قاموس من العنوان للسعر. الاتنين بـ comprehension.",
+     "en": "Write a function `in_area(ads, area)` that returns the listings in an area, and a function `price_map(ads)` that returns a dictionary from title to price. Both with a comprehension."
+    },
+    "starter": "ads = [\n    {\"title\": \"Flat\", \"area\": \"Hawally\", \"price\": 300},\n    {\"title\": \"Floor\", \"area\": \"Salmiya\", \"price\": 750},\n    {\"title\": \"Studio\", \"area\": \"Hawally\", \"price\": 220},\n]\n\ndef in_area(ads, area):\n    return []\n\ndef price_map(ads):\n    return {}\n\nprint(in_area(ads, \"Hawally\"))\nprint(price_map(ads))",
+    "checks": "T(\"in_area بترجع إعلانين حولي\", lambda: [a[\"title\"] for a in in_area(ads, \"Hawally\")] == [\"Flat\", \"Studio\"])\nT(\"منطقة مش موجودة ترجع لستة فاضية\", lambda: in_area(ads, \"Jahra\") == [])\nT(\"price_map قاموس عنوان وسعر\", lambda: price_map(ads) == {\"Flat\": 300, \"Floor\": 750, \"Studio\": 220})\nT(\"بـ comprehension\", lambda: src.count(\" for \") >= 2 and \"append\" not in src)",
+    "checkLabels": {
+     "in_area بترجع إعلانين حولي": "in_area returns two Hawally listings",
+     "منطقة مش موجودة ترجع لستة فاضية": "An unknown area returns an empty list",
+     "price_map قاموس عنوان وسعر": "price_map maps title to price",
+     "بـ comprehension": "With a comprehension"
+    },
+    "solution": "ads = [\n    {\"title\": \"Flat\", \"area\": \"Hawally\", \"price\": 300},\n    {\"title\": \"Floor\", \"area\": \"Salmiya\", \"price\": 750},\n    {\"title\": \"Studio\", \"area\": \"Hawally\", \"price\": 220},\n]\n\ndef in_area(ads, area):\n    return [ad for ad in ads if ad[\"area\"] == area]\n\ndef price_map(ads):\n    return {ad[\"title\"]: ad[\"price\"] for ad in ads}\n\nprint(in_area(ads, \"Hawally\"))\nprint(price_map(ads))",
+    "hints": [
+     {
+      "ar": "`[ad for ad in ads if ad[\"area\"] == area]`",
+      "en": "`[ad for ad in ads if ad[\"area\"] == area]`"
+     },
+     {
+      "ar": "للقاموس: `{key: value for ad in ads}`",
+      "en": "For the dictionary: `{key: value for ad in ads}`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "اقراها من النص: ابدأ بـ `for ad in ads` (بعدّي على مين؟)، بعدين `if` (مين يدخل؟)، وآخر حاجة أول السطر (باخد منه إيه؟). بالترتيب ده عمرك ما هتتلخبط.",
+     "en": "Read it from the middle: start with `for ad in ads` (who am I going through?), then `if` (who gets in?), and last the beginning of the line (what do I take from each?). In that order you will never get lost."
+    },
+    "code": "offices = [{\"slug\": \"almadar\", \"active\": True}, {\"slug\": \"sidra\", \"active\": False}]\nlive = [f\"/{o['slug']}/\" for o in offices if o[\"active\"]]\nprint(live)"
+   },
+   "quiz": {
+    "question": {
+     "ar": "`[x * 2 for x in [1, 2, 3] if x > 1]` ناتجها؟",
+     "en": "What does `[x * 2 for x in [1, 2, 3] if x > 1]` give?"
+    },
+    "options": [
+     {
+      "ar": "[2, 4, 6]",
+      "en": "[2, 4, 6]"
+     },
+     {
+      "ar": "[4, 6]",
+      "en": "[4, 6]"
+     },
+     {
+      "ar": "[1, 2, 3]",
+      "en": "[1, 2, 3]"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الشرط بيفلتر الأول، وبعدين الضرب.",
+     "en": "The condition filters first, then the multiplication happens."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "فلترة وتحويل وفهرسة في سطر.",
+     "en": "Filtering, transforming and indexing in one line."
+    },
+    "inYourProject": {
+     "ar": "لينكات صفحات المكاتب النشطة في AqarFinder تطلع من سطر زي ده.",
+     "en": "The links to active office pages in AqarFinder can come from a line like this."
+    },
+    "next": {
+     "ar": "الترتيب: الأرخص والأحدث والأكبر.",
+     "en": "Sorting: cheapest, newest, biggest."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-02-3",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "الترتيب والتجميع",
+    "en": "Sorting and grouping"
+   },
+   "goal": {
+    "ar": "ترتب بأي معيار وتجمّع أرقام لكل منطقة.",
+    "en": "Sort by anything and total up numbers per area."
+   },
+   "explain": {
+    "ar": "`sorted(ads, key=...)` بترجع لستة جديدة مترتبة. الـ `key` دالة صغيرة بتقول \"رتّب على أساس إيه\"، وغالبًا `lambda`: دالة من غير اسم في سطر.\n\n`reverse=True` للتنازلي. وللترتيب بمعيارين رجّع tuple: `(ad[\"area\"], ad[\"price\"])`.\n\nللعدّ: `Counter`. وللمجموعات: `defaultdict(list)`، قاموس بيعمل لستة فاضية لوحده أول ما تلمس مفتاح جديد.",
+    "en": "`sorted(ads, key=...)` returns a new sorted list. `key` is a small function that says \"sort by what\", usually a `lambda`: a one-line function with no name.\n\n`reverse=True` gives descending order. To sort by two things, return a tuple: `(ad[\"area\"], ad[\"price\"])`.\n\nFor counting: `Counter`. For groups: `defaultdict(list)`, a dictionary that creates an empty list by itself the first time you touch a new key."
+   },
+   "compare": {
+    "swift": "ads.sorted { $0.price < $1.price }\nDictionary(grouping: ads) { $0.area }",
+    "python": "sorted(ads, key=lambda ad: ad[\"price\"])"
+   },
+   "demo": {
+    "code": "from collections import Counter, defaultdict\n\nads = [\n    {\"title\": \"Flat\", \"area\": \"Hawally\", \"price\": 300},\n    {\"title\": \"Floor\", \"area\": \"Salmiya\", \"price\": 750},\n    {\"title\": \"Studio\", \"area\": \"Hawally\", \"price\": 220},\n]\n\nfor ad in sorted(ads, key=lambda a: a[\"price\"]):\n    print(ad[\"price\"], ad[\"title\"])\n\ncheapest = min(ads, key=lambda a: a[\"price\"])\nprint(\"Cheapest:\", cheapest[\"title\"])\n\nprint(Counter(ad[\"area\"] for ad in ads).most_common(1))\n\ngroups = defaultdict(list)\nfor ad in ads:\n    groups[ad[\"area\"]].append(ad[\"price\"])\nprint(dict(groups))",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `avg_by_area(ads)` بترجع قاموس: كل منطقة ومتوسط سعرها. واكتب `top(ads, n)` بترجع أغلى `n` إعلانات بالترتيب من الأغلى.",
+     "en": "Write `avg_by_area(ads)` that returns a dictionary of each area and its average price. And write `top(ads, n)` that returns the `n` most expensive listings, most expensive first."
+    },
+    "starter": "from collections import defaultdict\n\nads = [\n    {\"title\": \"A\", \"area\": \"Hawally\", \"price\": 300},\n    {\"title\": \"B\", \"area\": \"Salmiya\", \"price\": 750},\n    {\"title\": \"C\", \"area\": \"Hawally\", \"price\": 220},\n    {\"title\": \"D\", \"area\": \"Salmiya\", \"price\": 450},\n]\n\ndef avg_by_area(ads):\n    groups = defaultdict(list)\n    # fill the groups and return the averages\n\ndef top(ads, n):\n    return []\n\nprint(avg_by_area(ads))\nprint(top(ads, 2))",
+    "checks": "T(\"متوسط كل منطقة\", lambda: avg_by_area(ads) == {\"Hawally\": 260.0, \"Salmiya\": 600.0})\nT(\"top 2 من الأغلى\", lambda: [a[\"title\"] for a in top(ads, 2)] == [\"B\", \"D\"])\nT(\"top 1\", lambda: len(top(ads, 1)) == 1)\nT(\"اللستة الأصلية مترتبتش\", lambda: [a[\"title\"] for a in ads] == [\"A\", \"B\", \"C\", \"D\"], \"استخدم sorted مش ads.sort\")",
+    "checkLabels": {
+     "متوسط كل منطقة": "The average of each area",
+     "top 2 من الأغلى": "top 2 from the most expensive",
+     "اللستة الأصلية مترتبتش": "The original list was not reordered",
+     "استخدم sorted مش ads.sort": "Use sorted, not ads.sort"
+    },
+    "solution": "from collections import defaultdict\n\nads = [\n    {\"title\": \"A\", \"area\": \"Hawally\", \"price\": 300},\n    {\"title\": \"B\", \"area\": \"Salmiya\", \"price\": 750},\n    {\"title\": \"C\", \"area\": \"Hawally\", \"price\": 220},\n    {\"title\": \"D\", \"area\": \"Salmiya\", \"price\": 450},\n]\n\ndef avg_by_area(ads):\n    groups = defaultdict(list)\n    for ad in ads:\n        groups[ad[\"area\"]].append(ad[\"price\"])\n    return {area: sum(p) / len(p) for area, p in groups.items()}\n\ndef top(ads, n):\n    return sorted(ads, key=lambda a: a[\"price\"], reverse=True)[:n]\n\nprint(avg_by_area(ads))\nprint(top(ads, 2))",
+    "hints": [
+     {
+      "ar": "املى `groups[ad[\"area\"]].append(ad[\"price\"])` وبعدين comprehension على `groups.items()`.",
+      "en": "Fill `groups[ad[\"area\"]].append(ad[\"price\"])` and then use a comprehension over `groups.items()`."
+     },
+     {
+      "ar": "أول n عناصر: `[:n]` بعد `sorted(..., reverse=True)`",
+      "en": "The first n items: `[:n]` after `sorted(..., reverse=True)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "`key` مش بتغيّر البيانات، بس بتلزق على كل إعلان ورقة فيها رقم، وبايثون بترتب الورق. عايز ترتب بالسعر؟ الورقة فيها السعر. بالأقرب للعميل؟ الورقة فيها المسافة.",
+     "en": "`key` does not change the data. It sticks a note with a number on each listing, and Python sorts the notes. Sorting by price? The note says the price. By closest to the customer? The note says the distance."
+    },
+    "code": "offices = [(\"Almadar\", 12), (\"Sedra\", 30), (\"Alshiraa\", 12)]\nprint(sorted(offices, key=lambda o: (-o[1], o[0])))"
+   },
+   "quiz": {
+    "question": {
+     "ar": "الفرق بين `sorted(xs)` و`xs.sort()`؟",
+     "en": "What is the difference between `sorted(xs)` and `xs.sort()`?"
+    },
+    "options": [
+     {
+      "ar": "مفيش",
+      "en": "There is none"
+     },
+     {
+      "ar": "الأولى بترجع لستة جديدة والتانية بتعدّل نفس اللستة",
+      "en": "The first returns a new list and the second changes the same list"
+     },
+     {
+      "ar": "التانية أسرع بس",
+      "en": "The second is just faster"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "و`xs.sort()` بترجع None، فأوعى تكتب `xs = xs.sort()`.",
+     "en": "And `xs.sort()` returns None, so never write `xs = xs.sort()`."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "sorted وkey وlambda وCounter وdefaultdict.",
+     "en": "sorted, key, lambda, Counter and defaultdict."
+    },
+    "inYourProject": {
+     "ar": "\"ترتيب حسب: الأرخص، الأحدث\" في صفحة البحث.",
+     "en": "\"Sort by: cheapest, newest\" on the search page."
+    },
+    "next": {
+     "ar": "النصوص العربية وأرقام التليفونات ومشاكلها.",
+     "en": "Arabic text, phone numbers and their problems."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-02-4",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "تنضيف النصوص والأرقام",
+    "en": "Cleaning text and numbers"
+   },
+   "goal": {
+    "ar": "توحّد أرقام التليفونات والعربي قبل ما تخزّن.",
+    "en": "Bring phone numbers and Arabic text into one form before you store them."
+   },
+   "explain": {
+    "ar": "الناس بتكتب الرقم بعشر طرق: `+965 5551 2345`، `٥٥٥١٢٣٤٥`، `00965-55512345`. لو خزّنتهم زي ما هم، نفس العميل هيبقى 3 عملاء.\n\nالوصفة: `strip` للمسافات، `replace` للرموز، و`str.translate` لتحويل الأرقام العربية.\n\nوللبحث العربي: وحّد أ وإ وآ لـ ا، وة لـ ه، وى لـ ي. قارن **النسخة الموحّدة**، واعرض الأصل.",
+    "en": "People write the same number ten ways: `+965 5551 2345`, `٥٥٥١٢٣٤٥`, `00965-55512345`. Store them as they come and one customer becomes 3 customers.\n\nThe recipe: `strip` for spaces, `replace` for symbols, and `str.translate` to convert Arabic digits.\n\nFor Arabic search: turn أ, إ and آ into ا, ة into ه, and ى into ي. Compare the **normalized copy**, and show the original."
+   },
+   "demo": {
+    "code": "raw = \"  +965 ٥٥٥١-2345 \"\n\ndigits = str.maketrans(\"٠١٢٣٤٥٦٧٨٩\", \"0123456789\")\nclean = raw.translate(digits)\nclean = \"\".join(ch for ch in clean if ch.isdigit())\nprint(clean)\nprint(clean.removeprefix(\"965\"))\n\nletters = str.maketrans(\"أإآىة\", \"ااايه\")\nprint(\"شقة أرضية\".translate(letters))\nprint(\"السالميه\" == \"السالمية\".translate(letters))",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `normalize_phone(raw)` بترجع 8 أرقام كويتية بس، وتشيل `00965` أو `965` من الأول. ولو الناتج مش 8 أرقام ترجع `None`.",
+     "en": "Write `normalize_phone(raw)` that returns only the 8 Kuwaiti digits and removes `00965` or `965` from the start. If the result is not 8 digits, return `None`."
+    },
+    "starter": "DIGITS = str.maketrans(\"٠١٢٣٤٥٦٧٨٩\", \"0123456789\")\n\ndef normalize_phone(raw: str) -> str | None:\n    # 1) convert Arabic digits\n    # 2) keep digits only\n    # 3) drop the country code\n    # 4) make sure there are 8\n    return raw\n\nfor p in [\"+965 5551 2345\", \"٥٥٥١٢٣٤٥\", \"00965-55512345\", \"123\"]:\n    print(p, \"=>\", normalize_phone(p))",
+    "checks": "T(\"+965 5551 2345\", lambda: normalize_phone(\"+965 5551 2345\") == \"55512345\")\nT(\"أرقام عربية\", lambda: normalize_phone(\"٥٥٥١٢٣٤٥\") == \"55512345\")\nT(\"00965 بشرطة\", lambda: normalize_phone(\"00965-55512345\") == \"55512345\")\nT(\"رقم قصير يرجع None\", lambda: normalize_phone(\"123\") is None)\nT(\"رقم بيبدأ بـ 965 وهو 8 أرقام ما يتقصش\", lambda: normalize_phone(\"96512345\") == \"96512345\", \"شيل الكود بس لو الطول أكتر من 8\")",
+    "checkLabels": {
+     "أرقام عربية": "Arabic digits",
+     "٥٥٥١٢٣٤٥": "٥٥٥١٢٣٤٥",
+     "00965 بشرطة": "00965 with a dash",
+     "رقم قصير يرجع None": "A short number returns None",
+     "رقم بيبدأ بـ 965 وهو 8 أرقام ما يتقصش": "An 8-digit number that starts with 965 is not cut",
+     "شيل الكود بس لو الطول أكتر من 8": "Remove the code only if the length is more than 8"
+    },
+    "solution": "DIGITS = str.maketrans(\"٠١٢٣٤٥٦٧٨٩\", \"0123456789\")\n\ndef normalize_phone(raw: str) -> str | None:\n    text = raw.translate(DIGITS)\n    text = \"\".join(ch for ch in text if ch.isdigit())\n    if len(text) > 8:\n        text = text.removeprefix(\"00\").removeprefix(\"965\")\n    if len(text) != 8:\n        return None\n    return text\n\nfor p in [\"+965 5551 2345\", \"٥٥٥١٢٣٤٥\", \"00965-55512345\", \"123\"]:\n    print(p, \"=>\", normalize_phone(p))",
+    "hints": [
+     {
+      "ar": "`\"\".join(ch for ch in text if ch.isdigit())` بتسيب الأرقام بس.",
+      "en": "`\"\".join(ch for ch in text if ch.isdigit())` keeps only the digits."
+     },
+     {
+      "ar": "اعمل الشيل جوه `if len(text) > 8:` بـ `removeprefix(\"00\")` ثم `removeprefix(\"965\")`.",
+      "en": "Do the removal inside `if len(text) > 8:` with `removeprefix(\"00\")` and then `removeprefix(\"965\")`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "اعتبرها محطة تنقية ميّه: المية بتدخل بأي شكل، وبتعدّي على فلتر ورا فلتر، وتطلع بشكل واحد. لو الفلتر الأخير مش راضي عنها، ارجع None ومتكدبش.",
+     "en": "Think of a water treatment plant: water comes in any state, passes filter after filter, and leaves in one form. If the last filter is not satisfied, return None and do not pretend."
+    },
+    "code": "def fold(text):\n    return text.strip().translate(str.maketrans(\"أإآىة\", \"ااايه\"))\n\nareas = [\"السالمية\", \"الأحمدي\"]\nsearch = \"الاحمدي\"\nprint([a for a in areas if fold(search) == fold(a)])"
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه نوحّد الرقم قبل التخزين مش وقت العرض؟",
+     "en": "Why normalize the number before storing it and not when showing it?"
+    },
+    "options": [
+     {
+      "ar": "عشان الشكل",
+      "en": "For the looks"
+     },
+     {
+      "ar": "عشان نفس العميل ما يتكررش ونقدر نقارن",
+      "en": "So the same customer is not repeated and we can compare"
+     },
+     {
+      "ar": "عشان المساحة",
+      "en": "To save space"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "المقارنة ومنع التكرار بيعتمدوا على شكل واحد ثابت.",
+     "en": "Comparing and avoiding duplicates both depend on one fixed form."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "strip وtranslate وjoin وremoveprefix.",
+     "en": "strip, translate, join and removeprefix."
+    },
+    "inYourProject": {
+     "ar": "أرقام العملاء في فورم AqarFinder تتوحّد قبل ما تروح لـ Neon.",
+     "en": "Customer numbers in the AqarFinder form are normalized before they go to Neon."
+    },
+    "next": {
+     "ar": "مشروع الأسبوع: محرك البحث.",
+     "en": "This week's project: the search engine."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-02-5",
+   "kind": "code",
+   "minutes": 15,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: محرك بحث",
+    "en": "Project: search engine"
+   },
+   "goal": {
+    "ar": "دالة بحث واحدة بفلاتر اختيارية وترتيب.",
+    "en": "One search function with optional filters and sorting."
+   },
+   "explain": {
+    "ar": "المدخلات الاختيارية قيمتها الافتراضية `None`، ومعناها \"المستخدم ما طلبش الفلتر ده\". قارن بـ `is not None` مش بـ `if x`، عشان 0 قيمة حقيقية مش فراغ.\n\nابني النتيجة خطوة خطوة: ابدأ بالكل، وكل فلتر موجود يصغّر اللستة. نفس الطريقة دي هتبني بيها استعلام SQL في الأسبوع 11.",
+    "en": "Optional inputs default to `None`, which means \"the user did not ask for this filter\". Compare with `is not None`, not with `if x`, because 0 is a real value and not a blank.\n\nBuild the result step by step: start with everything, and each filter that is present makes the list smaller. You will build SQL queries the same way in week 11."
+   },
+   "demo": {
+    "code": "def search(items, max_price=None):\n    result = items\n    if max_price is not None:\n        result = [i for i in result if i <= max_price]\n    return result\n\nprint(search([300, 750, 220]))\nprint(search([300, 750, 220], max_price=400))\nprint(search([300, 750, 220], max_price=0))",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل `search`: فلتر `area` بالتطابق، `q` كلمة جوه العنوان، `max_price`، وترتيب `sort` بقيمة `\"price\"` أو `\"-price\"` (تنازلي) أو `None`.",
+     "en": "Complete `search`: an exact `area` filter, `q` as a word inside the title, `max_price`, and `sort` with the value `\"price\"`, `\"-price\"` (descending) or `None`."
+    },
+    "starter": "ads = [\n    {\"id\": 1, \"title\": \"Flat, 2 bedrooms\", \"area\": \"Hawally\", \"price\": 380},\n    {\"id\": 2, \"title\": \"Full floor\", \"area\": \"Salmiya\", \"price\": 750},\n    {\"id\": 3, \"title\": \"Studio\", \"area\": \"Hawally\", \"price\": 220},\n    {\"id\": 4, \"title\": \"Flat, sea view\", \"area\": \"Salmiya\", \"price\": 520},\n]\n\ndef search(ads, q=None, area=None, max_price=None, sort=None):\n    result = ads\n    # one filter at a time, then the sort\n    return result\n\nfound = search(ads, q=\"Flat\", sort=\"-price\")\nfor ad in found:\n    print(ad[\"price\"], ad[\"title\"], \"-\", ad[\"area\"])",
+    "checks": "ids = lambda r: [a[\"id\"] for a in r]\nT(\"من غير فلاتر يرجع الكل\", lambda: ids(search(ads)) == [1, 2, 3, 4])\nT(\"بحث بكلمة Flat\", lambda: ids(search(ads, q=\"Flat\")) == [1, 4])\nT(\"منطقة وسعر مع بعض\", lambda: ids(search(ads, area=\"Hawally\", max_price=300)) == [3])\nT(\"ترتيب تصاعدي\", lambda: ids(search(ads, sort=\"price\")) == [3, 1, 4, 2])\nT(\"ترتيب تنازلي\", lambda: ids(search(ads, sort=\"-price\")) == [2, 4, 1, 3])\nT(\"max_price=0 يرجع فاضي مش الكل\", lambda: search(ads, max_price=0) == [], \"قارن بـ is not None\")",
+    "checkLabels": {
+     "من غير فلاتر يرجع الكل": "No filters returns everything",
+     "بحث بكلمة Flat": "Search for the word Flat",
+     "منطقة وسعر مع بعض": "Area and price together",
+     "ترتيب تصاعدي": "Ascending order",
+     "ترتيب تنازلي": "Descending order",
+     "max_price=0 يرجع فاضي مش الكل": "max_price=0 returns nothing, not everything",
+     "قارن بـ is not None": "Compare with is not None"
+    },
+    "preview": {
+     "type": "phoneList",
+     "expression": "found"
+    },
+    "solution": "ads = [\n    {\"id\": 1, \"title\": \"Flat, 2 bedrooms\", \"area\": \"Hawally\", \"price\": 380},\n    {\"id\": 2, \"title\": \"Full floor\", \"area\": \"Salmiya\", \"price\": 750},\n    {\"id\": 3, \"title\": \"Studio\", \"area\": \"Hawally\", \"price\": 220},\n    {\"id\": 4, \"title\": \"Flat, sea view\", \"area\": \"Salmiya\", \"price\": 520},\n]\n\ndef search(ads, q=None, area=None, max_price=None, sort=None):\n    result = ads\n    if q is not None:\n        result = [a for a in result if q in a[\"title\"]]\n    if area is not None:\n        result = [a for a in result if a[\"area\"] == area]\n    if max_price is not None:\n        result = [a for a in result if a[\"price\"] <= max_price]\n    if sort is not None:\n        result = sorted(result, key=lambda a: a[\"price\"], reverse=sort.startswith(\"-\"))\n    return result\n\nfound = search(ads, q=\"Flat\", sort=\"-price\")\nfor ad in found:\n    print(ad[\"price\"], ad[\"title\"], \"-\", ad[\"area\"])",
+    "hints": [
+     {
+      "ar": "كل فلتر بنفس القالب: `if x is not None: result = [...]`",
+      "en": "Every filter follows the same pattern: `if x is not None: result = [...]`"
+     },
+     {
+      "ar": "للترتيب: `reverse=sort.startswith(\"-\")`",
+      "en": "For sorting: `reverse=sort.startswith(\"-\")`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "تخيّل مصفّي فوق بعضها: كل مصفى اختيارية، ولو العميل ما طلبهاش بتشيلها من السكة. الإعلانات بتنزل من واحدة للتانية، واللي وصل تحت هو النتيجة.",
+     "en": "Picture sieves stacked on top of each other. Each one is optional, and if the customer did not ask for it you take it out of the stack. Listings fall from one to the next, and whatever reaches the bottom is the result."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه `if max_price:` غلط هنا؟",
+     "en": "Why is `if max_price:` wrong here?"
+    },
+    "options": [
+     {
+      "ar": "أبطأ",
+      "en": "It is slower"
+     },
+     {
+      "ar": "0 بتتحسب False فالفلتر يتلغي",
+      "en": "0 counts as False, so the filter is skipped"
+     },
+     {
+      "ar": "مش بايثون",
+      "en": "It is not Python"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "القيمة 0 والنص الفاضي واللستة الفاضية كلهم False.",
+     "en": "0, empty text and an empty list all count as False."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "محرك بحث كامل بفلاتر اختيارية.",
+     "en": "A full search engine with optional filters."
+    },
+    "inYourProject": {
+     "ar": "نفس توقيع الدالة ده هو `GET /listings?q=&area=&max_price=&sort=`.",
+     "en": "This same function signature is `GET /listings?q=&area=&max_price=&sort=`."
+    },
+    "next": {
+     "ar": "اختبار الدور التاني.",
+     "en": "The second floor test."
+    }
+   },
+   "verifiedOn": "cpython"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-02-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "تقرير مكتب",
+    "en": "Office report"
+   },
+   "task": {
+    "ar": "اكتب `report(ads)` بترجع قاموس فيه: `count`، و`cheapest` عنوان الأرخص، و`areas` لستة المناطق من غير تكرار ومترتبة أبجديًا.",
+    "en": "Write `report(ads)` that returns a dictionary with: `count`, `cheapest` as the title of the cheapest listing, and `areas` as a list of areas with no repeats, in alphabetical order."
+   },
+   "starter": "def report(ads):\n    pass\n\nads = [\n    {\"title\": \"Flat\", \"area\": \"Hawally\", \"price\": 300},\n    {\"title\": \"Floor\", \"area\": \"Salmiya\", \"price\": 750},\n    {\"title\": \"Studio\", \"area\": \"Hawally\", \"price\": 220},\n]\nprint(report(ads))",
+   "checks": "T(\"count\", lambda: report(ads)[\"count\"] == 3)\nT(\"cheapest\", lambda: report(ads)[\"cheapest\"] == \"Studio\")\nT(\"areas من غير تكرار ومترتبة\", lambda: report(ads)[\"areas\"] == [\"Hawally\", \"Salmiya\"])\nT(\"شغالة على بيانات تانية\", lambda: report([{\"title\": \"x\", \"area\": \"B\", \"price\": 9}]) == {\"count\": 1, \"cheapest\": \"x\", \"areas\": [\"B\"]})",
+   "checkLabels": {
+    "areas من غير تكرار ومترتبة": "areas has no repeats and is sorted",
+    "شغالة على بيانات تانية": "Works on other data"
+   },
+   "solution": "def report(ads):\n    return {\n        \"count\": len(ads),\n        \"cheapest\": min(ads, key=lambda a: a[\"price\"])[\"title\"],\n        \"areas\": sorted({a[\"area\"] for a in ads}),\n    }\n\nads = [\n    {\"title\": \"Flat\", \"area\": \"Hawally\", \"price\": 300},\n    {\"title\": \"Floor\", \"area\": \"Salmiya\", \"price\": 750},\n    {\"title\": \"Studio\", \"area\": \"Hawally\", \"price\": 220},\n]\nprint(report(ads))",
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-02-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "منع التكرار",
+    "en": "Removing duplicates"
+   },
+   "task": {
+    "ar": "اكتب `unique_leads(leads)`: لو نفس التليفون اتكرر، سيب **أول** طلب بس، وحافظ على الترتيب.",
+    "en": "Write `unique_leads(leads)`: if the same phone appears again, keep only the **first** request, and keep the order."
+   },
+   "starter": "leads = [\n    {\"name\": \"Sara\", \"phone\": \"55511111\"},\n    {\"name\": \"Ali\", \"phone\": \"55522222\"},\n    {\"name\": \"Sara M\", \"phone\": \"55511111\"},\n]\n\ndef unique_leads(leads):\n    pass\n\nprint(unique_leads(leads))",
+   "checks": "T(\"اتشال التكرار\", lambda: len(unique_leads(leads)) == 2)\nT(\"أول طلب هو اللي فضل\", lambda: [l[\"name\"] for l in unique_leads(leads)] == [\"Sara\", \"Ali\"])\nT(\"لستة فاضية\", lambda: unique_leads([]) == [])",
+   "checkLabels": {
+    "اتشال التكرار": "Duplicates are gone",
+    "أول طلب هو اللي فضل": "The first request is the one that stayed",
+    "لستة فاضية": "An empty list"
+   },
+   "solution": "leads = [\n    {\"name\": \"Sara\", \"phone\": \"55511111\"},\n    {\"name\": \"Ali\", \"phone\": \"55522222\"},\n    {\"name\": \"Sara M\", \"phone\": \"55511111\"},\n]\n\ndef unique_leads(leads):\n    seen = set()\n    result = []\n    for lead in leads:\n        if lead[\"phone\"] not in seen:\n            seen.add(lead[\"phone\"])\n            result.append(lead)\n    return result\n\nprint(unique_leads(leads))",
+   "verifiedOn": "cpython"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "بحث على بياناتك الحقيقية",
+   "en": "Search your real data"
+  },
+  "why": {
+   "ar": "محرك البحث بتاعك يشتغل على إعلانات مكتب حقيقي.",
+   "en": "Your search engine running on a real office's listings."
+  },
+  "steps": [
+   {
+    "ar": "انسخ 8 إعلانات حقيقية من صفحة مكتب في AqarFinder للستة `ads` في ملف جديد.",
+    "en": "Copy 8 real listings from an office page in AqarFinder into an `ads` list in a new file."
+   },
+   {
+    "ar": "جرّب 3 أسئلة زبون حقيقية: مثلًا \"غرفتين في حولي تحت 400\".",
+    "en": "Try 3 real customer questions, such as \"two rooms in Hawally under 400\"."
+   },
+   {
+    "ar": "شغّل `normalize_phone` على كل أرقام المكتب وشوف كام رقم متكتب بشكل مختلف.",
+    "en": "Run `normalize_phone` on all the office's numbers and see how many are written differently."
+   },
+   {
+    "ar": "اكتب فلتر جديد واحد إنت شايفه ناقص (زي عدد الغرف).",
+    "en": "Write one new filter that you think is missing (such as number of rooms)."
+   }
+  ],
+  "question": {
+   "ar": "إيه السؤال اللي البحث ماقدرش يجاوبه؟",
+   "en": "Which question could the search not answer?"
+  },
+  "snippets": []
+ },
+ "references": [
+  {
+   "title": "بايثون: هياكل البيانات",
+   "url": "https://docs.python.org/3/tutorial/datastructures.html"
+  },
+  {
+   "title": "بايثون: collections",
+   "url": "https://docs.python.org/3/library/collections.html"
+  }
+ ]
+}

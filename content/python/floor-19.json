@@ -1,0 +1,1299 @@
+{
+ "n": 19,
+ "title": {
+  "ar": "صندوق الشحن",
+  "en": "The shipping container"
+ },
+ "topics": {
+  "ar": "Docker وCompose",
+  "en": "Docker and Compose"
+ },
+ "ships": {
+  "ar": "النظام كله بأمر واحد",
+  "en": "The whole system with one command"
+ },
+ "story": {
+  "ar": "البرج شغال على الماك بتاعك. نقلته لجهاز تاني؟ نسخة بايثون مختلفة، ومكتبة ناقصة، وPostgreSQL إصدار قديم. جملة \"عندي شغال\" بتكلّف أيام. الحل صندوق شحن: كل اللي التطبيق محتاجه جواه، وبيتفتح بنفس الشكل في أي ميناء.",
+  "en": "The tower runs on your Mac. You moved it to another machine? A different Python version, a missing library, an old PostgreSQL. The sentence \"it works on my machine\" costs days. The answer is a shipping container: everything the app needs is inside, and it opens the same way in any port."
+ },
+ "lessons": [
+  {
+   "id": "py-19-1",
+   "kind": "file",
+   "minutes": 10,
+   "title": {
+    "ar": "Dockerfile: وصفة الصندوق",
+    "en": "Dockerfile: the recipe of the box"
+   },
+   "goal": {
+    "ar": "تكتب وصفة بتطلّع نفس التطبيق على أي جهاز.",
+    "en": "Write a recipe that produces the same app on any machine."
+   },
+   "explain": {
+    "ar": "الـ **image** (الصورة) صندوق مقفول: نظام صغير، وبايثون، ومكتباتك، وكودك. والـ **container** هو الصندوق وهو شغال. صورة واحدة تشغّل منها عشرة.\n\nالـ `Dockerfile` هو الوصفة، سطر سطر:\n\n- `FROM`: نبدأ من إيه. حدد النسخة، عشان بكرة ما تتغيرش من وراك\n- `COPY`: ندخّل ملفات\n- `RUN`: أمر بيتنفذ وقت **البناء**\n- `CMD`: الأمر اللي بيشتغل لما الصندوق يتفتح\n\nقاعدتين أمان: التطبيق ما يشتغلش كـ root، ومفيش أي سر جوه الصورة. أي حد معاه الصورة يقدر يفتحها.",
+    "en": "The **image** is a sealed box: a small system, Python, your libraries and your code. The **container** is that box while it is running. From one image you can run ten.\n\nThe `Dockerfile` is the recipe, line by line:\n\n- `FROM`: what we start from. Pin the version, so tomorrow does not change it behind your back\n- `COPY`: bring files in\n- `RUN`: a command that runs at **build** time\n- `CMD`: the command that runs when the box opens\n\nTwo safety rules: the app does not run as root, and no secret goes inside the image. Anyone who has the image can open it."
+   },
+   "compare": {
+    "swift": "// Xcode archive\n// = app + frameworks\n// = the same .ipa everywhere",
+    "python": "# docker build\n# = code + libraries + Python\n# = the same image everywhere"
+   },
+   "demo": {
+    "code": "FROM python:3.14-slim\n\n# uv, copied from its official image\nCOPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/\n\nWORKDIR /app\n\n# 1) libraries first: they rarely change\nCOPY pyproject.toml uv.lock ./\nRUN uv sync --frozen --no-dev --no-install-project\n\n# 2) the code last: it changes every day\nCOPY . .\n\n# 3) a normal user, not root\nRUN useradd --system app\nUSER app\n\nCMD [\".venv/bin/python\", \"main.py\"]\n",
+    "language": "dockerfile",
+    "fileName": "Dockerfile",
+    "note": {
+     "ar": "- `slim` نسخة خفيفة: صورة أصغر، ومكتبات نظام أقل يعني ثغرات أقل\n- `--frozen` بياخد النسخ من `uv.lock` بالحرف\n- `CMD` مكتوبة كلستة، فإشارة الإيقاف توصل لبايثون نفسها والسيرفر يقفل بهدوء",
+     "en": "- `slim` is a light version: a smaller image, and fewer system libraries means fewer holes\n- `--frozen` takes the versions from `uv.lock` to the letter\n- `CMD` is written as a list, so the stop signal reaches Python itself and the server closes calmly"
+    },
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "الوصفة دي بتشتغل، وفيها 5 عيوب. صلّحها:\n- النسخة `latest`: خليها `python:3.14-slim`\n- الكود بيتنسخ قبل المكتبات: انسخ `pyproject.toml uv.lock` الأول، ثبّت بـ `--no-install-project`، وبعدها الكود\n- مفيش `PATH` للبيئة: ضيف `ENV PATH=\"/app/.venv/bin:$PATH\"`\n- شغالة كـ root: اعمل مستخدم اسمه `app` واستخدمه\n- `CMD` نص: خليها لستة، ومعاها `--proxy-headers` و`--port` بـ 8000",
+     "en": "This recipe works, and it has 5 flaws. Fix them:\n- The version is `latest`: make it `python:3.14-slim`\n- The code is copied before the libraries: copy `pyproject.toml uv.lock` first, install with `--no-install-project`, and then the code\n- No `PATH` for the environment: add `ENV PATH=\"/app/.venv/bin:$PATH\"`\n- It runs as root: create a user named `app` and use it\n- `CMD` is text: make it a list, with `--proxy-headers` and `--port` set to 8000"
+    },
+    "starter": "FROM python:latest\nCOPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/\nENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_NO_DEV=1\nWORKDIR /app\n\nCOPY . .\nRUN uv sync --locked\n\nCMD fastapi run app/main.py\n",
+    "fileName": "Dockerfile",
+    "rules": [
+     {
+      "pattern": "^FROM python:3\\.14(\\.\\d+)?-slim\\S*$",
+      "flags": "m",
+      "label": {
+       "ar": "نسخة بايثون محددة",
+       "en": "A pinned Python version"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^COPY (--\\S+ )*pyproject\\.toml uv\\.lock (\\./?|/app/?)$[\\s\\S]*^RUN uv sync\\b[^\\n]*--no-install-project[^\\n]*$[\\s\\S]*^COPY (--\\S+ )*\\. \\.$",
+      "flags": "m",
+      "label": {
+       "ar": "المكتبات قبل الكود",
+       "en": "Libraries before the code"
+      },
+      "mustNotMatch": false,
+      "hint": {
+       "ar": "الترتيب: ملفين القفل، بعدها uv sync، بعدها COPY . .",
+       "en": "The order: the two lock files, then uv sync, then COPY . ."
+      }
+     },
+     {
+      "pattern": "^ENV PATH=\"?/app/\\.venv/bin:\\$\\{?PATH\\}?\"?$",
+      "flags": "m",
+      "label": {
+       "ar": "البيئة في الـ PATH",
+       "en": "The environment is in the PATH"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^RUN .*(useradd|adduser)\\b.*\\bapp\\b",
+      "flags": "m",
+      "label": {
+       "ar": "فيه مستخدم اسمه app",
+       "en": "There is a user named app"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^USER (app|\\d{3,})(:\\S+)?$[\\s\\S]*^CMD",
+      "flags": "m",
+      "label": {
+       "ar": "التشغيل بيه مش بـ root",
+       "en": "It runs as that user, not as root"
+      },
+      "mustNotMatch": false,
+      "hint": {
+       "ar": "سطر USER app قبل CMD",
+       "en": "Put the line USER app before CMD"
+      }
+     },
+     {
+      "pattern": "^CMD \\[\"fastapi\", *\"run\", *\"app/main\\.py\"(?=[^\\]]*\"--proxy-headers\")(?=[^\\]]*\"--port\", *\"8000\")[^\\]]*\\]$",
+      "flags": "m",
+      "label": {
+       "ar": "CMD لستة بالخيارين",
+       "en": "CMD is a list with both options"
+      },
+      "mustNotMatch": false
+     }
+    ],
+    "solution": "FROM python:3.14-slim\nCOPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/\nENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_NO_DEV=1\nWORKDIR /app\n\nCOPY pyproject.toml uv.lock ./\nRUN uv sync --frozen --no-install-project\n\nCOPY . .\nRUN uv sync --locked\n\nENV PATH=\"/app/.venv/bin:$PATH\"\nRUN useradd --system app\nUSER app\n\nCMD [\"fastapi\", \"run\", \"app/main.py\", \"--proxy-headers\", \"--port\", \"8000\"]\n",
+    "hints": [
+     {
+      "ar": "ابدأ من المثال: ملفين القفل، وبعدهم `uv sync`، وبعدهم `COPY . .`",
+      "en": "Start from the example: the two lock files, then `uv sync`, then `COPY . .`"
+     },
+     {
+      "ar": "المستخدم سطرين: `RUN useradd --system app` ثم `USER app`.",
+      "en": "The user takes two lines: `RUN useradd --system app` and then `USER app`."
+     },
+     {
+      "ar": "آخر سطر: `CMD [\"fastapi\", \"run\", \"app/main.py\", \"--proxy-headers\", \"--port\", \"8000\"]`",
+      "en": "The last line: `CMD [\"fastapi\", \"run\", \"app/main.py\", \"--proxy-headers\", \"--port\", \"8000\"]`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "وصفة كيكة: مش بتبعت لصاحبك \"اعمل كيكة حلوة\"، بتبعتله المقادير بالجرام والفرن بالدرجة. أي حد ينفذها تطلع نفس الكيكة. و`latest` معناها \"حط أي دقيق تلاقيه\".",
+     "en": "A cake recipe: you do not send your friend \"make a nice cake\", you send the amounts in grams and the oven in degrees. Whoever follows it gets the same cake. And `latest` means \"use whatever flour you find\"."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "حطيت رابط الداتابيز في `ENV` جوه الـ Dockerfile. المشكلة؟",
+     "en": "You put the database URL in an `ENV` inside the Dockerfile. What is the problem?"
+    },
+    "options": [
+     {
+      "ar": "مفيش",
+      "en": "There is none"
+     },
+     {
+      "ar": "أي حد معاه الصورة يقرا الباسورد",
+      "en": "Anyone who has the image can read the password"
+     },
+     {
+      "ar": "البناء أبطأ",
+      "en": "The build is slower"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الأسرار تدخل وقت التشغيل من البيئة، مش وقت البناء.",
+     "en": "Secrets come in at run time from the environment, not at build time."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "FROM وCOPY وRUN وCMD، ومستخدم عادي، ومفيش أسرار.",
+     "en": "FROM, COPY, RUN and CMD, a normal user, and no secrets."
+    },
+    "inYourProject": {
+     "ar": "aqar-api يبقى صورة واحدة تشتغل على الماك وعلى السيرفر زي ما هي.",
+     "en": "aqar-api becomes one image that runs on the Mac and on the server exactly as it is."
+    },
+    "next": {
+     "ar": "نبنيها ونشغّلها.",
+     "en": "Build it and run it."
+    }
+   }
+  },
+  {
+   "id": "py-19-2",
+   "kind": "terminal",
+   "minutes": 9,
+   "title": {
+    "ar": "ابني وشغّل وبص جواه",
+    "en": "Build, run and look inside"
+   },
+   "goal": {
+    "ar": "صندوق شغال، وتعرف ليه وقع لو وقع.",
+    "en": "A running box, and you know why it fell if it fell."
+   },
+   "explain": {
+    "ar": "4 أوامر بيعملوا 90% من الشغل:\n\n- `docker build -t name .` يبني الصورة من الفولدر ده\n- `docker run` يفتح الصندوق. `-d` في الخلفية، `-p 8000:8000` يوصّل منفذ جهازك بمنفذ الصندوق\n- `docker logs` يوريك اللي اتطبع جواه\n- `docker exec` ينفّذ أمر جوه صندوق شغال\n\nالصندوق معزول: مش شايف ملفاتك ولا متغيرات بيئتك إلا لو إنت ادّيتهاله بـ `--env-file`.\n\nملحوظة للماك: معالجات Apple من نوع ARM، وأغلب السيرفرات x86. صورة مبنية على الماك ممكن ترفض تقوم هناك. وقتها ابني بـ `--platform linux/amd64`، أو سيب خط الإنتاج يبنيها في الأسبوع 21.",
+    "en": "4 commands do 90% of the work:\n\n- `docker build -t name .` builds the image from this folder\n- `docker run` opens the box. `-d` in the background, `-p 8000:8000` connects a port on your machine to the port of the box\n- `docker logs` shows what was printed inside\n- `docker exec` runs a command inside a running box\n\nThe box is isolated: it does not see your files or your environment variables unless you hand them over with `--env-file`.\n\nA note for the Mac: Apple chips are ARM, and most servers are x86. An image built on the Mac may refuse to start there. In that case build with `--platform linux/amd64`, or let the pipeline build it in week 21."
+   },
+   "demo": {
+    "language": "python",
+    "prompt": "~/aqar-api $",
+    "projectFiles": {
+     "Dockerfile": "FROM python:3.14-slim\n...",
+     ".env": "DATABASE_URL=postgresql+psycopg://...\nJWT_SECRET=..."
+    },
+    "steps": [
+     {
+      "say": {
+       "ar": "ابني الصورة وسمّيها aqar-api",
+       "en": "Build the image and name it aqar-api"
+      },
+      "command": "docker build -t aqar-api .",
+      "accept": "^docker build (-t|--tag) aqar-api \\.$",
+      "output": " => [1/6] FROM docker.io/library/python:3.14-slim\n => [3/6] COPY pyproject.toml uv.lock ./\n => [4/6] RUN uv sync --frozen --no-install-project   38.2s\n => [5/6] COPY . .\n => naming to docker.io/library/aqar-api",
+      "effect": [
+       [
+        "on",
+        "img"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "شغّلها في الخلفية باسم api، بالمنفذ وملف البيئة",
+       "en": "Run it in the background as api, with the port and the env file"
+      },
+      "command": "docker run -d --name api -p 8000:8000 --env-file .env aqar-api",
+      "accept": "^docker run (?=.*(-d|--detach)\\b)(?=.*--name[ =]api\\b)(?=.*(-p|--publish) 8000:8000)(?=.*--env-file[ =]\\.env).* aqar-api$",
+      "output": "3f9c1b7a2e10",
+      "effect": [
+       [
+        "on",
+        "box,port"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "مين شغال؟",
+       "en": "Who is running?"
+      },
+      "command": "docker ps",
+      "accept": "^docker (ps|container ls)$",
+      "output": "CONTAINER ID   IMAGE      STATUS         PORTS                    NAMES\n3f9c1b7a2e10   aqar-api   Up 4 seconds   0.0.0.0:8000->8000/tcp   api"
+     },
+     {
+      "say": {
+       "ar": "اتفرج على اللي بيطبعه",
+       "en": "Watch what it prints"
+      },
+      "command": "docker logs -f api",
+      "accept": "^docker logs (-f |--follow )?api$",
+      "output": "INFO   Application startup complete.\nINFO   Uvicorn running on http://0.0.0.0:8000",
+      "effect": [
+       [
+        "on",
+        "log"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "نفّذ أمر جواه: نسخة بايثون",
+       "en": "Run a command inside it: the Python version"
+      },
+      "command": "docker exec api python -V",
+      "accept": "^docker exec (-it |-i |-t )?api python3? (-V|--version)$",
+      "output": "Python 3.14.2"
+     },
+     {
+      "say": {
+       "ar": "وقّفه وامسحه",
+       "en": "Stop it and remove it"
+      },
+      "command": "docker rm -f api",
+      "accept": "^docker (rm -f|rm --force|stop) api$",
+      "output": "api",
+      "effect": [
+       [
+        "off",
+        "box,port,log"
+       ]
+      ]
+     }
+    ],
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "زميلك شغّل الصورة والصفحة مش بتفتح. اعرف السبب من غير تخمين، وصلّحه.",
+     "en": "A colleague ran the image and the page does not open. Find the reason without guessing, and fix it."
+    },
+    "prompt": "~/aqar-api $",
+    "steps": [
+     {
+      "say": {
+       "ar": "شوف **كل** الحاويات، حتى اللي وقفت",
+       "en": "Look at **all** the containers, even the ones that stopped"
+      },
+      "command": "docker ps -a",
+      "accept": "^docker (ps|container ls) (-a|--all)$",
+      "output": "CONTAINER ID   IMAGE      STATUS                     NAMES\n8ad2207c51ee   aqar-api   Exited (1) 9 seconds ago   api",
+      "hint": {
+       "ar": "نفس docker ps ومعاه -a",
+       "en": "The same docker ps with -a"
+      },
+      "x_no": "الأمر ده بيوريك الشغال بس. عايزين الكل."
+     },
+     {
+      "say": {
+       "ar": "اقرا آخر كلام قاله قبل ما يقع",
+       "en": "Read the last thing it said before it fell"
+      },
+      "command": "docker logs api",
+      "accept": "^docker logs (.* )?api$",
+      "output": "pydantic_core.ValidationError: 1 validation error for Settings\ndatabase_url\n  Field required",
+      "hint": {
+       "ar": "docker logs وبعدها اسم الحاوية",
+       "en": "docker logs and then the container name"
+      },
+      "effect": [
+       [
+        "on",
+        "log"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "مفيش ملف بيئة اتبعتله. امسح الحاوية القديمة",
+       "en": "It was never given an env file. Remove the old container"
+      },
+      "command": "docker rm api",
+      "accept": "^docker rm (-f |--force )?api$",
+      "output": "api",
+      "hint": {
+       "ar": "docker rm api",
+       "en": "docker rm api"
+      },
+      "effect": [
+       [
+        "off",
+        "log"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "شغّلها صح: في الخلفية، باسم `api`، ومنفذ 8000، وملف `.env`",
+       "en": "Run it properly: in the background, named `api`, with port 8000 and the file `.env`"
+      },
+      "command": "docker run -d --name api -p 8000:8000 --env-file .env aqar-api",
+      "accept": "^docker run (?=.*(-d|--detach)\\b)(?=.*--name[ =]api\\b)(?=.*(-p|--publish) 8000:8000)(?=.*--env-file[ =]\\.env).* aqar-api$",
+      "output": "c41e90d8f733",
+      "hint": {
+       "ar": "docker run -d --name api -p 8000:8000 --env-file .env aqar-api",
+       "en": "docker run -d --name api -p 8000:8000 --env-file .env aqar-api"
+      },
+      "effect": [
+       [
+        "on",
+        "box,port"
+       ]
+      ],
+      "x_no": "ناقص حاجة: -d و--name api و-p 8000:8000 و--env-file .env، واسم الصورة في الآخر."
+     },
+     {
+      "say": {
+       "ar": "اتأكد إنها بترد على `/health`",
+       "en": "Make sure it answers on `/health`"
+      },
+      "command": "curl localhost:8000/health",
+      "accept": "^curl (-\\S+ )*(http://)?(localhost|127\\.0\\.0\\.1):8000/health$",
+      "output": "{\"status\":\"ok\"}",
+      "hint": {
+       "ar": "curl localhost:8000/health",
+       "en": "curl localhost:8000/health"
+      }
+     }
+    ],
+    "visual": {
+     "type": "stack",
+     "nodes": [
+      {
+       "id": "img",
+       "label": {
+        "ar": "الصورة",
+        "en": "The image"
+       }
+      },
+      {
+       "id": "box",
+       "label": {
+        "ar": "الحاوية",
+        "en": "The container"
+       }
+      },
+      {
+       "id": "port",
+       "label": {
+        "ar": "منفذ 8000",
+        "en": "Port 8000"
+       }
+      },
+      {
+       "id": "log",
+       "label": {
+        "ar": "السجل",
+        "en": "The log"
+       }
+      }
+     ],
+     "on": []
+    },
+    "hints": [
+     {
+      "ar": "`docker ps` بيوري الشغال بس. الواقف محتاج `-a`.",
+      "en": "`docker ps` shows only the running ones. A stopped one needs `-a`."
+     },
+     {
+      "ar": "الترتيب دايمًا: حالته إيه؟ قال إيه؟ وبعدين صلّح.",
+      "en": "The order is always: what is its state? What did it say? And only then fix it."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "الصندوق غرفة بشباك واحد. المنفذ `-p` هو الشباك، و`logs` هي السماعة على الباب، و`exec` إنك تدخل بنفسك. ولو الغرفة ضلمة ومحدش بيرد، بتسمع آخر كلمة اتقالت قبل ما تكسر الباب.",
+     "en": "The box is a room with one window. The port `-p` is the window, `logs` is an ear at the door, and `exec` is walking in yourself. And if the room is dark and nobody answers, you listen to the last word spoken before you break the door."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "الحاوية وقفت، والبيانات اللي اتكتبت جواها؟",
+     "en": "The container stopped. What about the data written inside it?"
+    },
+    "options": [
+     {
+      "ar": "بتفضل للأبد",
+      "en": "It stays forever"
+     },
+     {
+      "ar": "بتروح لو اتمسحت، إلا لو كانت في volume",
+      "en": "It is gone if the container is removed, unless it was in a volume"
+     },
+     {
+      "ar": "بتترفع على Docker Hub",
+      "en": "It is uploaded to Docker Hub"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "عشان كده الداتابيز ليها volume، والدرس الجاي بعد الجاي.",
+     "en": "That is why the database has a volume, in the lesson after next."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "build وrun وps وlogs وexec.",
+     "en": "build, run, ps, logs and exec."
+    },
+    "inYourProject": {
+     "ar": "أي حد في فريقك يشغّل aqar-api بأمرين من غير ما يثبّت بايثون.",
+     "en": "Anyone on your team runs aqar-api with two commands without installing Python."
+    },
+    "next": {
+     "ar": "ليه البناء بياخد 40 ثانية مرة، وثانيتين مرة؟",
+     "en": "Why does the build take 40 seconds once and two seconds another time?"
+    }
+   }
+  },
+  {
+   "id": "py-19-3",
+   "kind": "order",
+   "minutes": 7,
+   "title": {
+    "ar": "الطبقات: ليه الترتيب بيفرق",
+    "en": "Layers: why the order matters"
+   },
+   "goal": {
+    "ar": "بناء في ثانيتين بدل 48.",
+    "en": "A build in two seconds instead of 48."
+   },
+   "explain": {
+    "ar": "كل سطر في الـ Dockerfile **طبقة** محفوظة. Docker بيعيد استخدامها طول ما السطر ومدخلاته زي ما هم. أول طبقة تتغير، كل اللي **بعدها** يتبني من جديد.\n\nفالقاعدة: اللي بيتغير نادرًا فوق، واللي بيتغير كل يوم تحت. المكتبات بتتغير مرة في الشهر، والكود كل ساعة.\n\nوملف `.dockerignore` بيمنع اللي مالوش لازمة يدخل: `.venv` و`.git` و`.env`. من غيره، أي ملف مؤقت بيكسر الكاش، والأسوأ إن `.env` ممكن يدخل الصورة.",
+    "en": "Every line in the `Dockerfile` is a stored **layer**. Docker reuses it as long as the line and its inputs stay the same. When the first layer changes, everything **after** it is built again.\n\nSo the rule: what rarely changes goes on top, and what changes every day goes at the bottom. Libraries change once a month, and the code every hour.\n\nThe file `.dockerignore` keeps out what has no business inside: `.venv`, `.git` and `.env`. Without it, any temporary file breaks the cache, and worse, `.env` may end up inside the image."
+   },
+   "demo": {
+    "code": "GOOD = [(\"FROM python\", 8, \"base\"), (\"COPY lock files\", 1, \"lock\"), (\"uv sync\", 38, \"lock\"), (\"COPY code\", 1, \"code\")]\nBAD = [(\"FROM python\", 8, \"base\"), (\"COPY everything\", 1, \"code\"), (\"uv sync\", 38, \"code\")]\n\ndef build(layers, changed):\n    total, broken = 0, False\n    for name, seconds, depends_on in layers:\n        broken = broken or depends_on in changed   # one broken layer breaks all after it\n        total += seconds if broken else 0\n        print(\"RUN   \" if broken else \"CACHED\", name)\n    return total\n\nprint(\"I changed one line of code\\n--- bad order\")\nslow = build(BAD, {\"code\"})\nprint(\"--- good order\")\nfast = build(GOOD, {\"code\"})\n",
+    "language": "python",
+    "steppable": false,
+    "preview": {
+     "type": "bars",
+     "expression": "[(\"الترتيب الغلط\", slow, f\"{slow} ثانية\"), (\"الترتيب الصح\", fast, f\"{fast} ثانية\")]"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "رتّب سطور الـ Dockerfile بحيث تعديل الكود **ما يعيدش** تثبيت المكتبات، والتطبيق ما يشتغلش كـ root.",
+     "en": "Order the Dockerfile lines so that a code change does **not** reinstall the libraries, and the app does not run as root."
+    },
+    "correctOrder": [
+     {
+      "ar": "FROM python:3.14-slim",
+      "en": "FROM python:3.14-slim"
+     },
+     {
+      "ar": "COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/",
+      "en": "COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/"
+     },
+     {
+      "ar": "WORKDIR /app",
+      "en": "WORKDIR /app"
+     },
+     {
+      "ar": "COPY pyproject.toml uv.lock ./",
+      "en": "COPY pyproject.toml uv.lock ./"
+     },
+     {
+      "ar": "RUN uv sync --frozen --no-dev --no-install-project",
+      "en": "RUN uv sync --frozen --no-dev --no-install-project"
+     },
+     {
+      "ar": "COPY . .",
+      "en": "COPY . ."
+     },
+     {
+      "ar": "USER nobody",
+      "en": "USER nobody"
+     },
+     {
+      "ar": "CMD [\".venv/bin/fastapi\", \"run\", \"app/main.py\"]",
+      "en": "CMD [\".venv/bin/fastapi\", \"run\", \"app/main.py\"]"
+     }
+    ],
+    "orderReasons": [
+     {
+      "ar": "البداية دايمًا من الصورة الأساسية.",
+      "en": "The start is always the base image."
+     },
+     {
+      "ar": "محتاج `uv` قبل ما تنادي `uv sync`، وهو ما بيتغيرش فمكانه فوق.",
+      "en": "You need `uv` before you call `uv sync`, and it does not change, so its place is on top."
+     },
+     {
+      "ar": "حدد الفولدر قبل ما تنسخ فيه أي حاجة تخص المشروع.",
+      "en": "Set the folder before you copy anything of the project into it."
+     },
+     {
+      "ar": "ملفين القفل لوحدهم الأول، عشان الكاش يفضل سليم لما الكود يتغير.",
+      "en": "The two lock files alone first, so the cache stays whole when the code changes."
+     },
+     {
+      "ar": "التثبيت بعد ملفين القفل، وقبل الكود.",
+      "en": "Install after the two lock files and before the code."
+     },
+     {
+      "ar": "الكود بعد المكتبات: ده اللي بيتغير كل يوم.",
+      "en": "The code after the libraries: it is the part that changes every day."
+     },
+     {
+      "ar": "بعد ما كل الملفات اتنسخت والمكتبات اتثبتت، انزل من root.",
+      "en": "Once all the files are copied and the libraries installed, step down from root."
+     },
+     {
+      "ar": "أمر التشغيل آخر سطر.",
+      "en": "The start command is the last line."
+     }
+    ],
+    "hints": [
+     {
+      "ar": "اسأل عند كل سطر: بيتغير كل قد إيه؟",
+      "en": "Ask at every line: how often does this change?"
+     },
+     {
+      "ar": "المكتبات محتاجة 3 حاجات قبلها: الصورة، وuv، وملفين القفل.",
+      "en": "The libraries need 3 things before them: the image, uv, and the two lock files."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "بتبني برج مكعبات: لو سحبت المكعب التاني من تحت، كل اللي فوقه هيقع وتعيده. حط اللي بتلعب فيه كل شوية في **آخر** البرج.",
+     "en": "You are stacking blocks: pull the second one from the bottom and everything above it falls and must be rebuilt. Put the piece you play with all the time at the **end** of the tower."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "زوّدت مكتبة بـ `uv add`. إيه اللي هيتبني من جديد؟",
+     "en": "You added a library with `uv add`. What gets built again?"
+    },
+    "options": [
+     {
+      "ar": "الكود بس",
+      "en": "Only the code"
+     },
+     {
+      "ar": "من طبقة ملفات القفل لآخر الملف",
+      "en": "From the lock-files layer to the end of the file"
+     },
+     {
+      "ar": "كل حاجة حتى FROM",
+      "en": "Everything, even FROM"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "`uv.lock` اتغير، فطبقته واللي بعدها.",
+     "en": "`uv.lock` changed, so its layer and everything after it."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "الكاش بالطبقات، و.dockerignore.",
+     "en": "The layer cache, and .dockerignore."
+    },
+    "inYourProject": {
+     "ar": "كل push هيوفّر دقيقة تقريبًا في خط الإنتاج.",
+     "en": "Every push will save about a minute in the pipeline."
+    },
+    "next": {
+     "ar": "نشغّل الداتابيز وRedis والعامل جنبه.",
+     "en": "Run the database, Redis and the worker beside it."
+    }
+   }
+  },
+  {
+   "id": "py-19-4",
+   "kind": "file",
+   "minutes": 11,
+   "title": {
+    "ar": "Compose: الصناديق مع بعض",
+    "en": "Compose: the boxes together"
+   },
+   "goal": {
+    "ar": "كل خدماتك في ملف واحد بيتقري.",
+    "en": "All your services in one file you can read."
+   },
+   "explain": {
+    "ar": "التطبيق مش صندوق واحد: API، وعامل، وPostgreSQL، وRedis. ملف `compose.yaml` بيوصفهم كلهم، وبيعملهم **شبكة خاصة**: كل خدمة بتوصل للتانية **باسمها**.\n\nيعني جوه الشبكة رابط الداتابيز `@db:5432` مش `@localhost`. `localhost` جوه صندوق الـ API هو الصندوق نفسه.\n\n- `volumes`: البيانات تعيش بره الصندوق، فتفضل لو اتمسح\n- `healthcheck`: \"شغال\" غير \"جاهز\". PostgreSQL بيقوم ويفضل كام ثانية مش بيرد\n- `depends_on` مع `condition: service_healthy`: استنى لحد ما يبقى جاهز فعلًا\n- `ports`: افتح للخارج اللي محتاجه **بس**. الداتابيز مالهاش شباك",
+    "en": "The app is not one box: an API, a worker, PostgreSQL and Redis. The file `compose.yaml` describes them all and gives them a **private network**: each service reaches the other **by its name**.\n\nSo inside the network the database URL is `@db:5432`, not `@localhost`. Inside the API box, `localhost` is the box itself.\n\n- `volumes`: the data lives outside the box, so it stays when the box is removed\n- `healthcheck`: \"running\" is not \"ready\". PostgreSQL starts and does not answer for a few seconds\n- `depends_on` with `condition: service_healthy`: wait until it is really ready\n- `ports`: open to the outside **only** what needs it. The database has no window"
+   },
+   "demo": {
+    "code": "services:\n  db:\n    image: postgres:18\n    environment:\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - pgdata:/var/lib/postgresql\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U postgres\"]\n      interval: 5s\n      retries: 10\n\n  api:\n    build: .\n    env_file: .env\n    ports:\n      - \"8000:8000\"\n    depends_on:\n      db:\n        condition: service_healthy\n\nvolumes:\n  pgdata:\n",
+    "language": "yaml",
+    "fileName": "compose.yaml",
+    "note": {
+     "ar": "- `${DB_PASSWORD}` بتيجي من ملف `.env` جنب `compose.yaml`\n- مسار الـ volume في PostgreSQL 18 وبعده `/var/lib/postgresql`. النسخ الأقدم كانت `/var/lib/postgresql/data`\n- المسافات في YAML هي الأقواس: مسافتين لكل مستوى",
+     "en": "- `${DB_PASSWORD}` comes from the `.env` file beside `compose.yaml`\n- The volume path in PostgreSQL 18 and later is `/var/lib/postgresql`. Older versions used `/var/lib/postgresql/data`\n- Spaces in YAML are the brackets: two spaces per level"
+    },
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "الملف ده فيه مشاكل، وناقصه العامل:\n- الداتابيز مفتوحة للخارج: شيل `ports` بتاعها\n- كلمة المرور مكتوبة: خليها `${DB_PASSWORD}`\n- البيانات بتضيع مع الحاوية: ضيف volume اسمه `pgdata`\n- الـ `api` مش بيستنى: `db` و`redis` بـ `service_healthy`\n- ضيف خدمة `worker`: نفس البناء ونفس `env_file`، وأمرها `celery -A app.worker worker`",
+     "en": "This file has problems, and the worker is missing:\n- The database is open to the outside: remove its `ports`\n- The password is written in the file: make it `${DB_PASSWORD}`\n- The data is lost with the container: add a volume named `pgdata`\n- `api` does not wait: `db` and `redis` with `service_healthy`\n- Add a `worker` service: the same build and the same `env_file`, with the command `celery -A app.worker worker`"
+    },
+    "starter": "services:\n  db:\n    image: postgres:18\n    environment:\n      POSTGRES_PASSWORD: secret123\n    ports:\n      - \"5432:5432\"\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U postgres\"]\n      interval: 5s\n      retries: 10\n\n  redis:\n    image: redis:8\n    healthcheck:\n      test: [\"CMD\", \"redis-cli\", \"ping\"]\n      interval: 5s\n\n  api:\n    build: .\n    env_file: .env\n    ports:\n      - \"8000:8000\"\n    depends_on:\n      - db\n      - redis\n",
+    "fileName": "compose.yaml",
+    "rules": [
+     {
+      "pattern": "5432:5432",
+      "flags": "",
+      "label": {
+       "ar": "الداتابيز مالهاش منفذ للخارج",
+       "en": "The database has no port to the outside"
+      },
+      "mustNotMatch": true
+     },
+     {
+      "pattern": "POSTGRES_PASSWORD: *\"?\\$\\{DB_PASSWORD\\}\"?",
+      "flags": "",
+      "label": {
+       "ar": "كلمة المرور من البيئة",
+       "en": "The password comes from the environment"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^ {2}db:\\n(?: {4}.*\\n|\\n)*? {4}volumes:\\n {6}- \"?pgdata:/var/lib/postgresql\"?$",
+      "flags": "m",
+      "label": {
+       "ar": "volume للداتابيز",
+       "en": "A volume for the database"
+      },
+      "mustNotMatch": false,
+      "hint": {
+       "ar": "تحت db: سطر volumes: وتحته - pgdata:/var/lib/postgresql",
+       "en": "Under db: a line volumes: and below it - pgdata:/var/lib/postgresql"
+      }
+     },
+     {
+      "pattern": "^volumes:\\n {2}pgdata:",
+      "flags": "m",
+      "label": {
+       "ar": "الـ volume متعرّف في آخر الملف",
+       "en": "The volume is declared at the end of the file"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^ {2}api:\\n(?: {4}.*\\n|\\n)*? {4}depends_on:\\n(?: {6}.*\\n)*? {6}db:\\n {8}condition: service_healthy",
+      "flags": "m",
+      "label": {
+       "ar": "api بيستنى db تبقى جاهزة",
+       "en": "api waits until db is ready"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^ {2}api:\\n(?: {4}.*\\n|\\n)*? {4}depends_on:\\n(?: {6}.*\\n)*? {6}redis:\\n {8}condition: service_healthy",
+      "flags": "m",
+      "label": {
+       "ar": "api بيستنى redis يبقى جاهز",
+       "en": "api waits until redis is ready"
+      },
+      "mustNotMatch": false
+     },
+     {
+      "pattern": "^ {2}worker:\\n(?=(?: {4}.*\\n|\\n)*? {4}build: \\.)(?=(?: {4}.*\\n|\\n)*? {4}env_file:)(?: {4}.*\\n|\\n)*? {4}command: .*celery -A app\\.worker worker",
+      "flags": "m",
+      "label": {
+       "ar": "خدمة worker كاملة",
+       "en": "A complete worker service"
+      },
+      "mustNotMatch": false,
+      "hint": {
+       "ar": "worker: وتحتها build: . وenv_file: .env وcommand: celery -A app.worker worker",
+       "en": "worker: and under it build: . and env_file: .env and command: celery -A app.worker worker"
+      }
+     }
+    ],
+    "solution": "services:\n  db:\n    image: postgres:18\n    environment:\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - pgdata:/var/lib/postgresql\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U postgres\"]\n      interval: 5s\n      retries: 10\n\n  redis:\n    image: redis:8\n    healthcheck:\n      test: [\"CMD\", \"redis-cli\", \"ping\"]\n      interval: 5s\n\n  api:\n    build: .\n    env_file: .env\n    ports:\n      - \"8000:8000\"\n    depends_on:\n      db:\n        condition: service_healthy\n      redis:\n        condition: service_healthy\n\n  worker:\n    build: .\n    env_file: .env\n    command: celery -A app.worker worker\n    depends_on:\n      redis:\n        condition: service_healthy\n\nvolumes:\n  pgdata:\n",
+    "hints": [
+     {
+      "ar": "انسخ شكل `depends_on` من المثال، وكرّره لـ `redis`.",
+      "en": "Copy the shape of `depends_on` from the example and repeat it for `redis`."
+     },
+     {
+      "ar": "`worker` زي `api` بالظبط، من غير `ports`، وفيها سطر `command`.",
+      "en": "`worker` is exactly like `api`, without `ports`, and with a `command` line."
+     },
+     {
+      "ar": "الـ volume في مكانين: جوه `db`، وفي آخر الملف على أول السطر.",
+      "en": "The volume goes in two places: inside `db`, and at the end of the file at the start of the line."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "فيلا فيها 4 أوض وخط داخلي بينهم: تطلب \"المطبخ\" بالاسم، مش بالعنوان. باب واحد بس على الشارع (الـ API)، وأوضة الخزنة (الداتابيز) مالهاش باب على الشارع أصلًا.",
+     "en": "A villa with 4 rooms and an inside phone line: you ask for \"the kitchen\" by name, not by address. Only one door opens on the street (the API), and the safe room (the database) has no street door at all."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "جوه صندوق الـ API، `localhost:5432` بيشاور على إيه؟",
+     "en": "Inside the API box, what does `localhost:5432` point to?"
+    },
+    "options": [
+     {
+      "ar": "صندوق الداتابيز",
+      "en": "The database box"
+     },
+     {
+      "ar": "الصندوق نفسه، ومفيش عليه PostgreSQL",
+      "en": "The box itself, and there is no PostgreSQL in it"
+     },
+     {
+      "ar": "الماك",
+      "en": "The Mac"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "استخدم اسم الخدمة: `db:5432`.",
+     "en": "Use the service name: `db:5432`."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "services وvolumes وhealthcheck وdepends_on.",
+     "en": "services, volumes, healthcheck and depends_on."
+    },
+    "inYourProject": {
+     "ar": "أي مبرمج جديد يشغّل AqarFinder كله من ملف واحد.",
+     "en": "Any new developer runs all of AqarFinder from one file."
+    },
+    "next": {
+     "ar": "نشغّل النظام كله.",
+     "en": "Start the whole system."
+    }
+   }
+  },
+  {
+   "id": "py-19-5",
+   "kind": "terminal",
+   "minutes": 10,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: النظام كله بأمر واحد",
+    "en": "Project: the whole system in one command"
+   },
+   "goal": {
+    "ar": "أربع خدمات تقوم وتتوقف من غير ما تفقد بيانات.",
+    "en": "Four services start and stop without losing data."
+   },
+   "explain": {
+    "ar": "اللي كان 4 نوافذ طرفية بقى أمر واحد: `docker compose up -d`.\n\nأوامر هتستخدمها كل يوم:\n\n- `docker compose ps`: مين شغال ومين جاهز\n- `docker compose logs -f worker`: كلام خدمة واحدة\n- `docker compose exec api ...`: أمر جوه خدمة، زي الـ migrations\n- `docker compose up -d --scale worker=3`: 3 عمال بدل واحد\n- `docker compose down`: وقّف وامسح الصناديق، والبيانات تفضل\n\n**تحذير**: `down -v` بتمسح الـ volumes كمان، يعني الداتابيز كلها. حرف واحد فرق.",
+    "en": "What used to be 4 terminal windows is now one command: `docker compose up -d`.\n\nCommands you will use every day:\n\n- `docker compose ps`: who is running and who is ready\n- `docker compose logs -f worker`: the words of one service\n- `docker compose exec api ...`: a command inside a service, like the migrations\n- `docker compose up -d --scale worker=3`: 3 workers instead of one\n- `docker compose down`: stop and remove the boxes, and the data stays\n\n**Warning**: `down -v` removes the volumes too, which means the whole database. One letter apart."
+   },
+   "demo": {
+    "language": "python",
+    "prompt": "~/aqar-api $",
+    "projectFiles": {
+     "compose.yaml": "services:\n  db: ...\n  redis: ...\n  api: ...\n  worker: ..."
+    },
+    "steps": [
+     {
+      "say": {
+       "ar": "ابني وشغّل كل الخدمات في الخلفية",
+       "en": "Build and start all the services in the background"
+      },
+      "command": "docker compose up -d --build",
+      "accept": "^docker compose up (?=.*(-d|--detach))(?=.*--build).*$",
+      "output": " ✔ Container aqar-api-db-1      Healthy\n ✔ Container aqar-api-redis-1   Healthy\n ✔ Container aqar-api-api-1     Started\n ✔ Container aqar-api-worker-1  Started",
+      "effect": [
+       [
+        "on",
+        "db,redis,api,worker"
+       ]
+      ]
+     },
+     {
+      "say": {
+       "ar": "مين جاهز؟",
+       "en": "Who is ready?"
+      },
+      "command": "docker compose ps",
+      "accept": "^docker compose ps$",
+      "output": "NAME            STATUS                   PORTS\naqar-db-1       Up 12 seconds (healthy)\naqar-redis-1    Up 12 seconds (healthy)\naqar-api-1      Up 6 seconds             0.0.0.0:8000->8000/tcp\naqar-worker-1   Up 6 seconds"
+     },
+     {
+      "say": {
+       "ar": "اتفرج على العامل",
+       "en": "Watch the worker"
+      },
+      "command": "docker compose logs -f worker",
+      "accept": "^docker compose logs (-f |--follow )?worker$",
+      "output": "worker-1  | [tasks]\nworker-1  |   . notify\nworker-1  |   . make_thumb\nworker-1  | celery@worker ready."
+     }
+    ],
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "أول مرة تشغّل النظام على جهاز جديد. وصّله لحد ما يرد، وبعدين اقفله من غير ما البيانات تضيع.",
+     "en": "The first run of the system on a new machine. Take it to the point where it answers, then close it without losing the data."
+    },
+    "prompt": "~/aqar-api $",
+    "steps": [
+     {
+      "say": {
+       "ar": "ابني وشغّل الكل في الخلفية",
+       "en": "Build and start everything in the background"
+      },
+      "command": "docker compose up -d --build",
+      "accept": "^docker compose up (?=.*(-d|--detach))(?=.*--build).*$",
+      "output": " ✔ Container aqar-api-db-1      Healthy\n ✔ Container aqar-api-redis-1   Healthy\n ✔ Container aqar-api-api-1     Started\n ✔ Container aqar-api-worker-1  Started",
+      "hint": {
+       "ar": "docker compose up -d --build",
+       "en": "docker compose up -d --build"
+      },
+      "effect": [
+       [
+        "on",
+        "db,redis,api,worker"
+       ]
+      ],
+      "x_no": "عايزين up ومعاها -d و--build."
+     },
+     {
+      "say": {
+       "ar": "الداتابيز فاضية. نفّذ `alembic upgrade head` جوه خدمة `api`",
+       "en": "The database is empty. Run `alembic upgrade head` inside the `api` service"
+      },
+      "command": "docker compose exec api alembic upgrade head",
+      "accept": "^docker compose (exec|run --rm) (-T )?api (uv run )?alembic upgrade head$",
+      "output": "INFO  Running upgrade  -> 1a2b, create tables\nINFO  Running upgrade 1a2b -> 8f2c, add rooms",
+      "hint": {
+       "ar": "docker compose exec api ثم الأمر",
+       "en": "docker compose exec api and then the command"
+      }
+     },
+     {
+      "say": {
+       "ar": "اتأكد إن الـ API بيرد على `/health`",
+       "en": "Make sure the API answers on `/health`"
+      },
+      "command": "curl localhost:8000/health",
+      "accept": "^curl (-\\S+ )*(http://)?(localhost|127\\.0\\.0\\.1):8000/health$",
+      "output": "{\"status\":\"ok\"}",
+      "hint": {
+       "ar": "curl localhost:8000/health",
+       "en": "curl localhost:8000/health"
+      }
+     },
+     {
+      "say": {
+       "ar": "زحمة صور: خلي العمال 3",
+       "en": "A crowd of photos: make it 3 workers"
+      },
+      "command": "docker compose up -d --scale worker=3",
+      "accept": "^docker compose up (?=.*(-d|--detach))(?=.*--scale worker=3).*$",
+      "output": " ✔ Container aqar-api-worker-1  Running\n ✔ Container aqar-api-worker-2  Started\n ✔ Container aqar-api-worker-3  Started",
+      "hint": {
+       "ar": "docker compose up -d --scale worker=3",
+       "en": "docker compose up -d --scale worker=3"
+      },
+      "x_no": "نفس up -d ومعاها --scale worker=3"
+     },
+     {
+      "say": {
+       "ar": "خلصت النهارده. وقّف كل حاجة **والبيانات تفضل**",
+       "en": "You are done for today. Stop everything **and keep the data**"
+      },
+      "command": "docker compose down",
+      "accept": "^docker compose (down|stop)$",
+      "output": " ✔ Container aqar-api-api-1     Removed\n ✔ Container aqar-api-worker-1  Removed\n ✔ Container aqar-api-db-1      Removed",
+      "hint": {
+       "ar": "docker compose down من غير أي زيادة",
+       "en": "docker compose down with nothing added"
+      },
+      "effect": [
+       [
+        "off",
+        "db,redis,api,worker"
+       ]
+      ],
+      "x_no": "خلي بالك: -v كانت هتمسح الداتابيز. الأمر من غيرها."
+     },
+     {
+      "say": {
+       "ar": "اتأكد إن مخزن البيانات لسه موجود",
+       "en": "Make sure the data store is still there"
+      },
+      "command": "docker volume ls",
+      "accept": "^docker volume ls$",
+      "output": "DRIVER    VOLUME NAME\nlocal     aqar-api_pgdata",
+      "hint": {
+       "ar": "docker volume ls",
+       "en": "docker volume ls"
+      }
+     }
+    ],
+    "visual": {
+     "type": "stack",
+     "nodes": [
+      {
+       "id": "db",
+       "label": {
+        "ar": "PostgreSQL",
+        "en": "PostgreSQL"
+       }
+      },
+      {
+       "id": "redis",
+       "label": {
+        "ar": "Redis",
+        "en": "Redis"
+       }
+      },
+      {
+       "id": "api",
+       "label": {
+        "ar": "API",
+        "en": "API"
+       }
+      },
+      {
+       "id": "worker",
+       "label": {
+        "ar": "العامل",
+        "en": "The worker"
+       }
+      }
+     ],
+     "on": []
+    },
+    "hints": [
+     {
+      "ar": "كل الأوامر بتبدأ بـ `docker compose`، وبعدها الفعل.",
+      "en": "Every command starts with `docker compose`, then the verb."
+     },
+     {
+      "ar": "أمر جوه خدمة: `docker compose exec api ...`",
+      "en": "A command inside a service: `docker compose exec api ...`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "لوحة الكهربا بتاعة الشقة: مفتاح رئيسي واحد بيشغّل الكل بالترتيب الصح، ومفتاح لكل أوضة. و`-v` هو الزرار الأحمر اللي تحت الغطا: بيفضّي الخزنة كمان.",
+     "en": "The electric panel of a flat: one main switch turns everything on in the right order, and there is a switch for every room. And `-v` is the red button under the cover: it empties the safe too."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "`docker compose down` وبعدها `up`. إعلاناتك موجودة؟",
+     "en": "`docker compose down` and then `up`. Are your listings there?"
+    },
+    "options": [
+     {
+      "ar": "لأ",
+      "en": "No"
+     },
+     {
+      "ar": "آه، البيانات في volume مش في الصندوق",
+      "en": "Yes, the data is in the volume, not in the box"
+     },
+     {
+      "ar": "لو عملت backup بس",
+      "en": "Only if you took a backup"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "اللي بيمسحها `down -v`.",
+     "en": "What wipes it is `down -v`."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "نظام من 4 خدمات بيقوم ويقف بأمر واحد.",
+     "en": "A system of 4 services that starts and stops with one command."
+    },
+    "inYourProject": {
+     "ar": "مستودع aqar-api بقى فيه compose.yaml، وأي جهاز جديد جاهز في دقيقتين.",
+     "en": "The aqar-api repository now has a compose.yaml, and any new machine is ready in two minutes."
+    },
+    "next": {
+     "ar": "اختبار صندوق الشحن.",
+     "en": "The shipping container test."
+    }
+   }
+  }
+ ],
+ "test": [
+  {
+   "id": "py-19-test-1",
+   "kind": "file",
+   "title": {
+    "ar": "صورة بتسرّب",
+    "en": "An image that leaks"
+   },
+   "task": {
+    "ar": "الصورة دي اتنشرت على الإنترنت امبارح. فيها 5 مصايب:\n- النسخة مش محددة (عايزينها `python:3.14-slim`)\n- فيها رابط داتابيز بكلمة المرور\n- الكود بيتنسخ قبل تثبيت المكتبات\n- شغالة كـ root (اعمل `app` واستخدمه)\n- `CMD` مش لستة\n\nسيب `uv` والبيئة زي ما هم.",
+    "en": "This image went public on the internet yesterday. It has 5 disasters:\n- The version is not pinned (we want `python:3.14-slim`)\n- It holds a database URL with the password\n- The code is copied before the libraries are installed\n- It runs as root (create `app` and use it)\n- `CMD` is not a list\n\nLeave `uv` and the environment as they are."
+   },
+   "starter": "FROM python\nCOPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/\nENV DATABASE_URL=postgresql+psycopg://aqar:Kw2040pass@db.example.com/aqar\nENV PATH=\"/app/.venv/bin:$PATH\"\nWORKDIR /app\nCOPY . .\nRUN uv sync --frozen --no-dev --no-install-project\nCMD celery -A app.worker worker\n",
+   "fileName": "Dockerfile",
+   "rules": [
+    {
+     "pattern": "^FROM python:3\\.14(\\.\\d+)?-slim\\S*$",
+     "flags": "m",
+     "label": {
+      "ar": "نسخة محددة",
+      "en": "A pinned version"
+     },
+     "mustNotMatch": false
+    },
+    {
+     "pattern": "postgresql|DATABASE_URL|Kw2040pass",
+     "flags": "",
+     "label": {
+      "ar": "مفيش أسرار جوه الصورة",
+      "en": "No secrets inside the image"
+     },
+     "mustNotMatch": true
+    },
+    {
+     "pattern": "^COPY (--\\S+ )*pyproject\\.toml uv\\.lock (\\./?|/app/?)$[\\s\\S]*^RUN uv sync --frozen --no-dev --no-install-project$[\\s\\S]*^COPY (--\\S+ )*\\. \\.$",
+     "flags": "m",
+     "label": {
+      "ar": "المكتبات قبل الكود",
+      "en": "Libraries before the code"
+     },
+     "mustNotMatch": false
+    },
+    {
+     "pattern": "^RUN .*(useradd|adduser)\\b.*\\bapp\\b[\\s\\S]*^USER app$[\\s\\S]*^CMD",
+     "flags": "m",
+     "label": {
+      "ar": "مستخدم عادي قبل التشغيل",
+      "en": "A normal user before the start command"
+     },
+     "mustNotMatch": false
+    },
+    {
+     "pattern": "^CMD \\[\"celery\", *\"-A\", *\"app\\.worker\", *\"worker\"\\]$",
+     "flags": "m",
+     "label": {
+      "ar": "CMD لستة",
+      "en": "CMD is a list"
+     },
+     "mustNotMatch": false
+    }
+   ],
+   "solution": "FROM python:3.14-slim\nCOPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/\nENV PATH=\"/app/.venv/bin:$PATH\"\nWORKDIR /app\nCOPY pyproject.toml uv.lock ./\nRUN uv sync --frozen --no-dev --no-install-project\nCOPY . .\nRUN useradd --system app\nUSER app\nCMD [\"celery\", \"-A\", \"app.worker\", \"worker\"]\n"
+  },
+  {
+   "id": "py-19-test-2",
+   "kind": "terminal",
+   "title": {
+    "ar": "الـ API بيقع ويقوم",
+    "en": "The API keeps falling and starting"
+   },
+   "task": {
+    "ar": "النظام شغال ماعدا الـ API. لاقي السبب وصلّحه.",
+    "en": "The system runs except for the API. Find the reason and fix it."
+   },
+   "prompt": "~/aqar-api $",
+   "steps": [
+    {
+     "say": {
+      "ar": "شوف حالة الخدمات",
+      "en": "Look at the state of the services"
+     },
+     "command": "docker compose ps",
+     "accept": "^docker compose ps( -a)?$",
+     "output": "NAME            STATUS\naqar-db-1       Up 2 minutes (healthy)\naqar-redis-1    Up 2 minutes (healthy)\naqar-worker-1   Up 2 minutes\naqar-api-1      Restarting (1) 4 seconds ago"
+    },
+    {
+     "say": {
+      "ar": "اقرا سجل الخدمة اللي بتقع",
+      "en": "Read the log of the service that keeps falling"
+     },
+     "command": "docker compose logs api",
+     "accept": "^docker compose logs (-f |--tail \\d+ |--tail=\\d+ )*api$",
+     "output": "api-1  | psycopg.OperationalError: connection failed: connection to server at \"127.0.0.1\", port 5432 failed: Connection refused"
+    },
+    {
+     "say": {
+      "ar": "بيدوّر على الداتابيز فين؟ اعرض `.env`",
+      "en": "Where does it look for the database? Show `.env`"
+     },
+     "command": "cat .env",
+     "accept": "^cat \\.env$",
+     "output": "DATABASE_URL=postgresql+psycopg://postgres:pw@localhost:5432/aqar\nREDIS_URL=redis://redis:6379/0"
+    },
+    {
+     "say": {
+      "ar": "غيّر `localhost` لاسم الخدمة الصح بـ `sed -i`",
+      "en": "Change `localhost` to the right service name with `sed -i`"
+     },
+     "command": "sed -i 's/localhost/db/' .env",
+     "accept": "^sed -i ('' )?[\"']s/localhost(:5432)?/db(:5432)?/g?[\"'] \\.env$",
+     "output": "",
+     "x_no": "الشكل: sed -i 's/old/new/' .env"
+    },
+    {
+     "say": {
+      "ar": "شغّل خدمة `api` تاني بالإعداد الجديد",
+      "en": "Start the `api` service again with the new setting"
+     },
+     "command": "docker compose up -d api",
+     "accept": "^docker compose up (-d|--detach)( --force-recreate)? api$",
+     "output": " ✔ Container aqar-api-api-1  Started",
+     "effect": [
+      [
+       "on",
+       "api"
+      ]
+     ],
+     "x_no": "restart مش بتقرا .env من جديد. استخدم up -d."
+    },
+    {
+     "say": {
+      "ar": "اتأكد إنه بيرد",
+      "en": "Make sure it answers"
+     },
+     "command": "curl localhost:8000/health",
+     "accept": "^curl (-\\S+ )*(http://)?(localhost|127\\.0\\.0\\.1):8000/health$",
+     "output": "{\"status\":\"ok\"}"
+    }
+   ],
+   "visual": {
+    "type": "stack",
+    "nodes": [
+     {
+      "id": "db",
+      "label": {
+       "ar": "PostgreSQL",
+       "en": "PostgreSQL"
+      }
+     },
+     {
+      "id": "redis",
+      "label": {
+       "ar": "Redis",
+       "en": "Redis"
+      }
+     },
+     {
+      "id": "api",
+      "label": {
+       "ar": "API",
+       "en": "API"
+      }
+     },
+     {
+      "id": "worker",
+      "label": {
+       "ar": "العامل",
+       "en": "The worker"
+      }
+     }
+    ],
+    "on": [
+     "db",
+     "redis",
+     "worker"
+    ]
+   }
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "aqar-api في صندوق على الماك",
+   "en": "aqar-api in a box on the Mac"
+  },
+  "why": {
+   "ar": "من النهارده المشروع بيشتغل على أي جهاز فيه Docker، من غير ما تثبّت بايثون ولا PostgreSQL.",
+   "en": "From today the project runs on any machine that has Docker, without installing Python or PostgreSQL."
+  },
+  "steps": [
+   {
+    "ar": "ثبّت Docker Desktop أو OrbStack على الماك.",
+    "en": "Install Docker Desktop or OrbStack on the Mac."
+   },
+   {
+    "ar": "انسخ التلات ملفات اللي تحت في aqar-api، وغيّر أسماء الخدمات لو عندك مختلفة.",
+    "en": "Copy the three files below into aqar-api, and change the service names if yours are different."
+   },
+   {
+    "ar": "شغّل `docker compose up -d --build`، ونفّذ الـ migrations، وافتح `/docs`.",
+    "en": "Run `docker compose up -d --build`, run the migrations, and open `/docs`."
+   },
+   {
+    "ar": "غيّر سطر في الكود وابني تاني. قيس الوقت في المرتين واكتبهم.",
+    "en": "Change one line in the code and build again. Time both builds and write them down."
+   }
+  ],
+  "question": {
+   "ar": "أول بناء خد كام ثانية، والتاني بعد تعديل سطر خد كام؟",
+   "en": "How many seconds did the first build take, and the second one after changing a line?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "Dockerfile",
+     "en": "Dockerfile"
+    },
+    "code": "FROM python:3.14-slim\nCOPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/\nENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_NO_DEV=1\nWORKDIR /app\n\nCOPY pyproject.toml uv.lock ./\nRUN uv sync --frozen --no-install-project\n\nCOPY . .\nRUN uv sync --locked\n\nENV PATH=\"/app/.venv/bin:$PATH\"\nRUN useradd --system app\nUSER app\n\nEXPOSE 8000\nCMD [\"fastapi\", \"run\", \"app/main.py\", \"--proxy-headers\", \"--port\", \"8000\"]\n",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": ".dockerignore",
+     "en": ".dockerignore"
+    },
+    "code": ".git\n.venv\n.env\n.env.*\n!.env.example\n__pycache__\n.pytest_cache\nnode_modules\n*.dump\n",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "compose.yaml",
+     "en": "compose.yaml"
+    },
+    "code": "services:\n  db:\n    image: postgres:18\n    environment:\n      POSTGRES_DB: aqar\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - pgdata:/var/lib/postgresql\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U postgres\"]\n      interval: 5s\n      retries: 10\n\n  redis:\n    image: redis:8\n    healthcheck:\n      test: [\"CMD\", \"redis-cli\", \"ping\"]\n      interval: 5s\n\n  api: &app\n    build: .\n    env_file: .env\n    ports:\n      - \"8000:8000\"\n    depends_on:\n      db:\n        condition: service_healthy\n      redis:\n        condition: service_healthy\n\n  worker:\n    <<: *app\n    command: celery -A app.worker worker --loglevel=info\n    ports: []\n\nvolumes:\n  pgdata:\n",
+    "language": "sh"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "Docker: Compose",
+   "url": "https://docs.docker.com/compose/"
+  },
+  {
+   "title": "FastAPI في Docker",
+   "url": "https://fastapi.tiangolo.com/deployment/docker/"
+  },
+  {
+   "title": "uv في Docker",
+   "url": "https://docs.astral.sh/uv/guides/integration/docker/"
+  }
+ ]
+}

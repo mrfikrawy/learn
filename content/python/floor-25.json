@@ -1,0 +1,727 @@
+{
+ "n": 25,
+ "title": {
+  "ar": "المشروع: البناء",
+  "en": "The project: the build"
+ },
+ "topics": {
+  "ar": "مكاتب وإعلانات وبحث وعملاء وأدمن",
+  "en": "Offices, listings, search, customers and admin"
+ },
+ "ships": {
+  "ar": "المنصة شغالة",
+  "en": "The platform running"
+ },
+ "story": {
+  "ar": "الأساس نشف. الأسبوع ده كل يوم دور جديد في دار: إعلانات، وخريطة، وعملاء، وأدمن. ومحدش هيعيدلك شرح قديم: هتلاقي ملفات جاهزة، ومطلوب، واختبارات بتقول وصلت ولا لسه. زي الشغل بالظبط.",
+  "en": "The foundation is dry. This week every day is a new floor in Dar: listings, a map, customers, and an admin. And nobody will repeat old explanations for you: you will find ready files, a request, and tests that tell you whether you arrived. Exactly like work."
+ },
+ "lessons": [
+  {
+   "id": "py-25-1",
+   "kind": "code",
+   "minutes": 13,
+   "title": {
+    "ar": "رحلة الإعلان",
+    "en": "The journey of a listing"
+   },
+   "goal": {
+    "ar": "إعلان ناقص ما يتنشرش، والباقة بتتحسب، وكل حركة متسجلة.",
+    "en": "An incomplete listing is not published, the plan is counted, and every move is recorded."
+   },
+   "explain": {
+    "ar": "حالة الإعلان مش خانة تتكتب فيها أي كلمة، دي **رحلة** ليها طرق مسموحة:\n\n`draft → active → rented` أو `hidden`، ومنهم يرجع `active`.\n\nاسمها **state machine**: قاموس صغير، كل حالة وتروح لفين. أي حركة مش فيه مرفوضة، من غير 12 جملة if.\n\nوالنشر بالذات عليه شرطين: فيه صورة، والباقة فيها مكان.\n\nو**السباق** لسه موجود: موظفين بيغيّروا نفس الإعلان في نفس اللحظة. حط الحالة القديمة جوه شرط التعديل، وشوف `rowcount` زي أسبوع 9.",
+    "en": "The status of a listing is not a box you type any word into, it is a **journey** with allowed roads:\n\n`draft → active → rented` or `hidden`, and from those it goes back to `active`.\n\nIt is called a **state machine**: a small dictionary, each state and where it may go. Any move that is not in it is refused, without 12 if statements.\n\nAnd publishing in particular has two conditions: there is a photo, and the plan has room.\n\nAnd the **race** is still there: two employees change the same listing at the same moment. Put the old status inside the update condition, and look at `rowcount` like week 9."
+   },
+   "demo": {
+    "code": "MOVES = {\n    \"draft\": {\"active\"},\n    \"active\": {\"hidden\", \"rented\"},\n    \"hidden\": {\"active\"},\n    \"rented\": {\"active\"},\n}\n\ndef can_move(old, new):\n    return new in MOVES.get(old, set())\n\nfor old in MOVES:\n    print(f\"{old:7}->\", \", \".join(sorted(MOVES[old])))\nprint(\"draft to rented?\", can_move(\"draft\", \"rented\"))\n",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `change_status(db, user, listing_id, new)` وترجّع الإعلان بعد التعديل. الأخطاء بـ `AppError(code, status)` بالترتيب ده:\n- مش موجود أو مش بتاع مكتب المستخدم: `not_found` 404\n- حركة مش في `MOVES`: `bad_move` 409\n- لو `new` هي `active`: من غير صور `no_photos` 409، والباقة مليانة `quota` 402 (`PLANS` فيها الحد، و`None` = من غير حد)\n- لو حد غيّرها في نفس اللحظة: `bad_move` 409\n\nومع كل نجاح صف في `Audit` بالحالة قبل وبعد، في **نفس** الـ commit.",
+     "en": "Write `change_status(db, user, listing_id, new)` that returns the listing after the change. Errors are `AppError(code, status)` in this order:\n- It does not exist or does not belong to the user's office: `not_found` 404\n- A move that is not in `MOVES`: `bad_move` 409\n- If `new` is `active`: without photos `no_photos` 409, and a full plan `quota` 402 (`PLANS` holds the limit, and `None` = no limit)\n- If someone changed it at the same moment: `bad_move` 409\n\nAnd with every success a row in `Audit` with the status before and after, in the **same** commit."
+    },
+    "starter": "from sqlalchemy import func, select, update\nfrom sqlalchemy.orm import Session\nimport app.seed\nfrom app.db import engine\nfrom app.errors import AppError\nfrom app.models import Audit, Listing, Office, User\n\nPLANS = {\"free\": 3, \"pro\": 50, \"max\": None}\nMOVES = {\"draft\": {\"active\"}, \"active\": {\"hidden\", \"rented\"}, \"hidden\": {\"active\"}, \"rented\": {\"active\"}}\n\ndef change_status(db, user, listing_id, new):\n    ad = db.get(Listing, listing_id)\n    ad.status = new\n    db.commit()\n    return ad\n\nwith Session(engine) as db:\n    salem = db.get(User, 1)\n    print(change_status(db, salem, 3, \"active\").status)\n",
+    "files": {
+     "app/models.py": "from datetime import datetime\nfrom sqlalchemy import BigInteger, ForeignKey, String, func\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(String(60), unique=True)\n    name: Mapped[str] = mapped_column(String(120))\n    plan: Mapped[str] = mapped_column(default=\"free\")\n    suspended: Mapped[bool] = mapped_column(default=False)\n    listings: Mapped[list[\"Listing\"]] = relationship(back_populates=\"office\")\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n    username: Mapped[str] = mapped_column(String(60), unique=True)\n    password_hash: Mapped[str]\n    role: Mapped[str]\n    version: Mapped[int] = mapped_column(default=1)\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\", ondelete=\"CASCADE\"))\n    title: Mapped[str] = mapped_column(String(120))\n    area: Mapped[str] = mapped_column(String(60))\n    price_fils: Mapped[int] = mapped_column(BigInteger)\n    status: Mapped[str] = mapped_column(default=\"draft\")\n    photos: Mapped[int] = mapped_column(default=0)\n    office: Mapped[Office] = relationship(back_populates=\"listings\")\n\nclass Lead(Base):\n    __tablename__ = \"leads\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    listing_id: Mapped[int] = mapped_column(ForeignKey(\"listings.id\", ondelete=\"CASCADE\"))\n    name: Mapped[str] = mapped_column(String(60))\n    phone: Mapped[str] = mapped_column(String(20))\n    status: Mapped[str] = mapped_column(default=\"new\")\n    reminded: Mapped[bool] = mapped_column(default=False)\n    created_at: Mapped[datetime] = mapped_column(server_default=func.now())\n\nclass Audit(Base):\n    __tablename__ = \"audit\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    user_id: Mapped[int]\n    listing_id: Mapped[int]\n    before: Mapped[str]\n    after: Mapped[str]\n",
+     "app/db.py": "from sqlalchemy import create_engine\nfrom sqlalchemy.orm import Session\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\n\ndef get_session():\n    with Session(engine) as session:\n        yield session\n",
+     "app/errors.py": "class AppError(Exception):\n    def __init__(self, code, status):\n        super().__init__(code)\n        self.code, self.status = code, status\n",
+     "app/seed.py": "from sqlalchemy.orm import Session\nfrom app.db import engine\nfrom app.models import Base, Listing, Office, User\n\nBase.metadata.create_all(engine)\nwith Session(engine) as session:\n    session.add_all([Office(slug=\"almadar\", name=\"Al Madar\"), Office(slug=\"sedra\", name=\"Sedra\", plan=\"max\")])\n    session.flush()\n    session.add_all([\n        User(office_id=1, username=\"salem\", password_hash=\"-\", role=\"office\"),\n        User(office_id=2, username=\"noura\", password_hash=\"-\", role=\"office\"),\n    ])\n    for office_id, title, status, photos in (\n        (1, \"Studio\", \"active\", 3), (1, \"Family flat\", \"active\", 5), (1, \"Shop\", \"draft\", 2),\n        (1, \"Villa\", \"draft\", 1), (1, \"Office floor\", \"draft\", 0), (2, \"Tower\", \"draft\", 4), (2, \"Chalet\", \"hidden\", 2),\n    ):\n        session.add(Listing(office_id=office_id, title=title, area=\"Hawally\", price_fils=350000, status=status, photos=photos))\n    session.commit()\n"
+    },
+    "checks": "from sqlalchemy.orm import Session as _S\nfrom app.db import engine as _e\ndef _go(uid, lid, new):\n    with _S(_e) as s:\n        try: return change_status(s, s.get(User, uid), lid, new).status\n        except AppError as x: return (x.code, x.status)\ndef _st(lid):\n    with _S(_e) as s: return s.get(Listing, lid).status\ndef _log():\n    with _S(_e) as s: return [(a.user_id, a.listing_id, a.before, a.after) for a in s.scalars(select(Audit).order_by(Audit.id))]\n_base = len(_log())\nT(\"الإعلان التالت اتنشر\", lambda: _st(3) == \"active\" and _log()[0] == (1, 3, \"draft\", \"active\"))\nT(\"الباقة free مليانة 402\", lambda: (_go(1, 4, \"active\"), _st(4)) == ((\"quota\", 402), \"draft\"))\nT(\"إخفاء واحد يفضّي مكان\", lambda: (_go(1, 1, \"hidden\"), _go(1, 4, \"active\")) == (\"hidden\", \"active\"))\nT(\"من غير صور\", lambda: _go(1, 5, \"active\") == (\"no_photos\", 409), \"الصور قبل الباقة\")\nT(\"draft ما يتأجرش\", lambda: _go(1, 5, \"rented\") == (\"bad_move\", 409))\nT(\"نفس الحالة تاني مش حركة\", lambda: _go(1, 2, \"active\") == (\"bad_move\", 409))\nT(\"حالة غريبة\", lambda: _go(1, 2, \"sold\") == (\"bad_move\", 409))\nT(\"إعلان مكتب تاني 404\", lambda: (_go(1, 6, \"active\"), _st(6)) == ((\"not_found\", 404), \"draft\"))\nT(\"إعلان وهمي 404\", lambda: _go(1, 99, \"active\") == (\"not_found\", 404))\nT(\"باقة max من غير حد\", lambda: (_go(2, 6, \"active\"), _go(2, 7, \"active\")) == (\"active\", \"active\"))\nT(\"السجل فيه الناجح بس\", lambda: _log()[_base:] == [(1, 1, \"active\", \"hidden\"), (1, 4, \"draft\", \"active\"), (2, 6, \"draft\", \"active\"), (2, 7, \"hidden\", \"active\")])\ndef _race():\n    with _S(_e) as a:\n        u, ad = a.get(User, 1), a.get(Listing, 2)          # reads \"active\"\n        with _S(_e) as b: b.execute(update(Listing).where(Listing.id == 2).values(status=\"rented\")); b.commit()\n        try: change_status(a, u, 2, \"hidden\"); return \"won\"\n        except AppError as x: return x.code\nT(\"سباق: التاني يترفض\", lambda: (_race(), _st(2)) == (\"bad_move\", \"rented\"), \"update(Listing).where(id, status == old) وبعدها rowcount\")",
+    "checkLabels": {
+     "الإعلان التالت اتنشر": "The third listing was published",
+     "الباقة free مليانة 402": "The free plan is full: 402",
+     "إخفاء واحد يفضّي مكان": "Hiding one makes room",
+     "من غير صور": "Without photos",
+     "الصور قبل الباقة": "Photos before the plan",
+     "draft ما يتأجرش": "A draft cannot be rented",
+     "نفس الحالة تاني مش حركة": "The same status again is not a move",
+     "حالة غريبة": "A strange status",
+     "إعلان مكتب تاني 404": "Another office's listing: 404",
+     "إعلان وهمي 404": "A listing that does not exist: 404",
+     "باقة max من غير حد": "The max plan has no limit",
+     "السجل فيه الناجح بس": "The record holds only the successful ones",
+     "سباق: التاني يترفض": "A race: the second one is refused",
+     "update(Listing).where(id, status == old) وبعدها rowcount": "update(Listing).where(id, status == old) and then rowcount"
+    },
+    "solution": "from sqlalchemy import func, select, update\nfrom sqlalchemy.orm import Session\nimport app.seed\nfrom app.db import engine\nfrom app.errors import AppError\nfrom app.models import Audit, Listing, Office, User\n\nPLANS = {\"free\": 3, \"pro\": 50, \"max\": None}\nMOVES = {\"draft\": {\"active\"}, \"active\": {\"hidden\", \"rented\"}, \"hidden\": {\"active\"}, \"rented\": {\"active\"}}\n\ndef check_publish(db, ad):\n    if not ad.photos:\n        raise AppError(\"no_photos\", 409)\n    limit = PLANS[db.get(Office, ad.office_id).plan]\n    active = db.scalar(select(func.count()).select_from(Listing).where(Listing.office_id == ad.office_id, Listing.status == \"active\"))\n    if limit is not None and active >= limit:\n        raise AppError(\"quota\", 402)\n\ndef change_status(db, user, listing_id, new):\n    ad = db.scalar(select(Listing).where(Listing.id == listing_id, Listing.office_id == user.office_id))\n    if ad is None:\n        raise AppError(\"not_found\", 404)\n    old = ad.status\n    if new not in MOVES[old]:\n        raise AppError(\"bad_move\", 409)\n    if new == \"active\":\n        check_publish(db, ad)\n    changed = db.execute(update(Listing).where(Listing.id == ad.id, Listing.status == old).values(status=new))\n    if changed.rowcount == 0:\n        db.rollback()\n        raise AppError(\"bad_move\", 409)\n    db.add(Audit(user_id=user.id, listing_id=ad.id, before=old, after=new))\n    db.commit()\n    db.refresh(ad)\n    return ad\n\nwith Session(engine) as db:\n    salem = db.get(User, 1)\n    print(change_status(db, salem, 3, \"active\").status)\n",
+    "hints": [
+     {
+      "ar": "ابدأ بالإعلان ومعاه `office_id` في نفس الشرط، زي أسبوع 13.",
+      "en": "Start with the listing and `office_id` in the same condition, like week 13."
+     },
+     {
+      "ar": "شروط النشر دالة لوحدها `check_publish(db, ad)`، والباقي يفضل قصير.",
+      "en": "The publishing conditions go in a function of their own, `check_publish(db, ad)`, and the rest stays short."
+     },
+     {
+      "ar": "التعديل: `db.execute(update(Listing).where(Listing.id == ad.id, Listing.status == old).values(status=new))`، ولو `rowcount == 0` ارفض.",
+      "en": "The change: `db.execute(update(Listing).where(Listing.id == ad.id, Listing.status == old).values(status=new))`, and if `rowcount == 0` refuse."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "خريطة مترو: من المحطة دي تقدر تروح لدول بس. مفيش \"أنا مستعجل فهنزل بين محطتين\". والمفتّش على باب خط النشر بيسأل: معاك صورة؟ فيه مكان؟",
+     "en": "A metro map: from this station you can go only to those. There is no \"I am in a hurry, so I will get off between two stations\". And the inspector at the door of the publishing line asks: do you have a photo? Is there room?"
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "العميل طلب حالة جديدة `reserved` بين active وrented. تعدّل إيه؟",
+     "en": "The client asked for a new status `reserved` between active and rented. What do you change?"
+    },
+    "options": [
+     {
+      "ar": "كل المسارات",
+      "en": "Every path"
+     },
+     {
+      "ar": "سطر في `MOVES` والقيد في الجدول",
+      "en": "A line in `MOVES` and the constraint in the table"
+     },
+     {
+      "ar": "الواجهة بس",
+      "en": "Only the interface"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "القاعدة في مكان واحد = تغيير في مكان واحد.",
+     "en": "The rule in one place = the change in one place."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "state machine، وشروط نشر، وسجل، وسباق.",
+     "en": "A state machine, publishing conditions, a record, and a race."
+    },
+    "inYourProject": {
+     "ar": "حالات إعلانات AqarFinder: ارسمها كقاموس، وشوف فيه حركة ممكنة ومش منطقية؟",
+     "en": "AqarFinder's listing statuses: draw them as a dictionary. Is there a move that is possible and makes no sense?"
+    },
+    "next": {
+     "ar": "العميل بيفكر بالخريطة مش بالقايمة.",
+     "en": "The customer thinks with the map, not with the list."
+    }
+   },
+   "packages": [
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-25-2",
+   "kind": "code",
+   "minutes": 12,
+   "title": {
+    "ar": "بحث على الخريطة",
+    "en": "Searching on the map"
+   },
+   "goal": {
+    "ar": "4000 إعلان يبانوا كـ 12 دايرة، وكل دايرة عليها رقم.",
+    "en": "4000 listings show as 12 circles, each with a number on it."
+   },
+   "explain": {
+    "ar": "العميل فتح الخريطة على الكويت كلها. تبعت 4000 دبوس؟ الموبايل هيتجمد. الحل **تجميع**: السيرفر يقسم الشاشة مربعات، ويرجّع كل مربع كدايرة: العدد، وأقل سعر، ومركزها.\n\nالحيلة سطر رياضة: `floor(lat / step)` بيدّي رقم المربع. نفس الرقم = نفس المربع = `GROUP BY`.\n\nو`step` بيصغر مع الزووم، فالدواير بتتفكك لوحدها كل ما تقرّب.\n\nوالشاشة نفسها حدودها 4 أرقام: جنوب، وغرب، وشمال، وشرق. اسمها **bounding box**. فلتر بيها الأول، عشان الداتابيز ما تلفش على الكويت كلها وإنت باصص على شارع.\n\nلما البيانات تكبر جدًا فيه إضافة **PostGIS** بفهارس جغرافية. ولـ 50 ألف إعلان، اللي هنا كفاية.",
+    "en": "The customer opened the map on all of Kuwait. Do you send 4000 pins? The phone will freeze. The answer is **clustering**: the server divides the screen into squares and returns each square as a circle: the count, the lowest price, and its centre.\n\nThe trick is one line of maths: `floor(lat / step)` gives the number of the square. The same number = the same square = `GROUP BY`.\n\nAnd `step` gets smaller with the zoom, so the circles split by themselves as you come closer.\n\nThe screen itself has 4 numbers for its edges: south, west, north and east. That is called a **bounding box**. Filter by it first, so the database does not go around all of Kuwait while you look at one street.\n\nWhen the data gets very large there is the **PostGIS** extension with geographic indexes. For 50 thousand listings, what is here is enough."
+   },
+   "demo": {
+    "code": "from collections import Counter\nfrom math import floor\nfrom sqlalchemy import select\nfrom sqlalchemy.orm import Session\nfrom app.pins import Pin, engine, step\n\nwith Session(engine) as session:\n    pins = session.scalars(select(Pin).where(Pin.status == \"active\")).all()\n\nprint(len(pins), \"pins on the map\")\nfor zoom in (8, 10, 12):\n    size = step(zoom)\n    squares = Counter((floor(p.lat / size), floor(p.lng / size)) for p in pins)\n    print(f\"zoom {zoom}: {len(squares)} circles\", sorted(squares.values(), reverse=True)[:6])\n",
+    "language": "python",
+    "files": {
+     "app/pins.py": "import random\nfrom sqlalchemy import create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Pin(Base):\n    __tablename__ = \"pins\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    lat: Mapped[float]\n    lng: Mapped[float]\n    price_fils: Mapped[int]\n    status: Mapped[str]\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\nAREAS = [(29.333, 48.028, 60), (29.340, 48.075, 40), (29.302, 48.081, 25)]   # Hawally, Salmiya, Bayan\n\nrng = random.Random(7)\nwith Session(engine) as session:\n    for lat, lng, how_many in AREAS:\n        for n in range(how_many):\n            session.add(Pin(lat=lat + rng.uniform(-0.008, 0.008), lng=lng + rng.uniform(-0.008, 0.008),\n                            price_fils=rng.randrange(180, 900) * 1000, status=\"active\" if n % 5 else \"rented\"))\n    session.commit()\n\ndef step(zoom: int) -> float:\n    return 40 / 2 ** zoom\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "المثال بيعدّ في بايثون. اعملها في الداتابيز:\n- `clusters(session, south, west, north, east, zoom)`: **استعلام واحد**، للنشط جوه الحدود بس. كل دايرة `{\"lat\", \"lng\", \"count\", \"from_price\"}`: المركز متوسط الدبابيس مقرّب لـ 4 أرقام، و`from_price` بالدينار رقم صحيح. الأكبر عددًا الأول، وبحد أقصى 200\n- `GET /v1/map` بنفس المدخلات: خط العرض من -90 لـ 90، والطول من -180 لـ 180، و`zoom` من 3 لـ 20. لو `south` مش أقل من `north` أو `west` مش أقل من `east` رجّع 422",
+     "en": "The example counts in Python. Do it in the database:\n- `clusters(session, south, west, north, east, zoom)`: **one query**, only for the active ones inside the edges. Each circle is `{\"lat\", \"lng\", \"count\", \"from_price\"}`: the centre is the average of the pins rounded to 4 digits, and `from_price` is a whole number of dinars. The largest count first, and at most 200\n- `GET /v1/map` with the same inputs: latitude from -90 to 90, longitude from -180 to 180, and `zoom` from 3 to 20. If `south` is not less than `north` or `west` is not less than `east`, return 422"
+    },
+    "starter": "from typing import Annotated\nfrom fastapi import FastAPI, HTTPException, Query\nfrom fastapi.testclient import TestClient\nfrom sqlalchemy import func, select\nfrom sqlalchemy.orm import Session\nfrom app.pins import Pin, engine, step\n\napp = FastAPI(title=\"Dar\")\n\ndef clusters(session, south, west, north, east, zoom):\n    pins = session.scalars(select(Pin)).all()\n    return [{\"lat\": p.lat, \"lng\": p.lng, \"count\": 1, \"from_price\": p.price_fils // 1000} for p in pins]\n\n@app.get(\"/v1/map\")\ndef read_map(south: float, west: float, north: float, east: float, zoom: int):\n    with Session(engine) as session:\n        return clusters(session, south, west, north, east, zoom)\n\nclient = TestClient(app)\nbox = {\"south\": 29.2, \"west\": 47.9, \"north\": 29.4, \"east\": 48.2}\nfor circle in client.get(\"/v1/map\", params=box | {\"zoom\": 10}).json()[:5]:\n    print(circle)\n",
+    "files": {
+     "app/pins.py": "import random\nfrom sqlalchemy import create_engine\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Pin(Base):\n    __tablename__ = \"pins\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    lat: Mapped[float]\n    lng: Mapped[float]\n    price_fils: Mapped[int]\n    status: Mapped[str]\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\nBase.metadata.create_all(engine)\nAREAS = [(29.333, 48.028, 60), (29.340, 48.075, 40), (29.302, 48.081, 25)]   # Hawally, Salmiya, Bayan\n\nrng = random.Random(7)\nwith Session(engine) as session:\n    for lat, lng, how_many in AREAS:\n        for n in range(how_many):\n            session.add(Pin(lat=lat + rng.uniform(-0.008, 0.008), lng=lng + rng.uniform(-0.008, 0.008),\n                            price_fils=rng.randrange(180, 900) * 1000, status=\"active\" if n % 5 else \"rented\"))\n    session.commit()\n\ndef step(zoom: int) -> float:\n    return 40 / 2 ** zoom\n"
+    },
+    "checks": "from lab import queries as _q\nfrom math import floor as _f\nfrom sqlalchemy.orm import Session as _S\n_all = lambda: _S(engine).scalars(select(Pin).where(Pin.status == \"active\")).all()\n_box = (29.2, 47.9, 29.4, 48.2)\ndef _want(b, z):\n    g = {}\n    for p in _all():\n        if b[0] <= p.lat <= b[2] and b[1] <= p.lng <= b[3]: g.setdefault((_f(p.lat / step(z)), _f(p.lng / step(z))), []).append(p)\n    return sorted((len(v), min(p.price_fils for p in v) // 1000) for v in g.values())\n_got = lambda b, z: clusters(_S(engine), *b, z)\nT(\"نفس الدواير والأسعار\", lambda: sorted((c[\"count\"], c[\"from_price\"]) for c in _got(_box, 10)) == _want(_box, 10))\nT(\"المأجّر مش محسوب\", lambda: sum(c[\"count\"] for c in _got(_box, 8)) == len(_all()) == 100)\nT(\"الزووم بيفكك الدواير\", lambda: len(_got(_box, 13)) > len(_got(_box, 10)) and sorted((c[\"count\"], c[\"from_price\"]) for c in _got(_box, 13)) == _want(_box, 13))\nT(\"الأكبر الأول\", lambda: (lambda L: L == sorted(L, reverse=True))([c[\"count\"] for c in _got(_box, 11)]))\nT(\"المركز جوه الدايرة\", lambda: all(29.29 < c[\"lat\"] < 29.35 and 48.01 < c[\"lng\"] < 48.09 and round(c[\"lat\"], 4) == c[\"lat\"] for c in _got(_box, 10)))\n_half = (29.32, 48.0, 29.36, 48.05)\nT(\"حدود الشاشة\", lambda: sorted((c[\"count\"], c[\"from_price\"]) for c in _got(_half, 11)) == _want(_half, 11))\ndef _one(): s = _S(engine); n = len(_q()); clusters(s, *_box, 10); return len(_q()) - n\nT(\"استعلام واحد\", lambda: _one() == 1)\nT(\"شاشة فاضية\", lambda: _got((10, 10, 11, 11), 10) == [])\n_g = lambda **k: client.get(\"/v1/map\", params=dict(south=29.2, west=47.9, north=29.4, east=48.2, zoom=10) | k).status_code\nT(\"المسار شغال\", lambda: _g() == 200)\nT(\"زووم وحدود غلط 422\", lambda: [_g(zoom=2), _g(zoom=21), _g(north=95), _g(east=181)] == [422] * 4)\nT(\"مقلوبة 422\", lambda: [_g(south=29.5), _g(west=48.3)] == [422, 422])",
+    "checkLabels": {
+     "نفس الدواير والأسعار": "The same circles and prices",
+     "المأجّر مش محسوب": "The rented one is not counted",
+     "الزووم بيفكك الدواير": "The zoom splits the circles",
+     "الأكبر الأول": "The largest first",
+     "المركز جوه الدايرة": "The centre is inside the circle",
+     "حدود الشاشة": "The edges of the screen",
+     "استعلام واحد": "One query",
+     "شاشة فاضية": "An empty screen",
+     "المسار شغال": "The path works",
+     "زووم وحدود غلط 422": "A wrong zoom or edges: 422",
+     "مقلوبة 422": "Upside down: 422"
+    },
+    "preview": {
+     "type": "bars",
+     "expression": "[(f\"{c['lat']}, {c['lng']}\", c[\"count\"], f\"{c['count']} إعلان\") for c in client.get(\"/v1/map\", params=box | {\"zoom\": 10}).json()[:5]]"
+    },
+    "solution": "from typing import Annotated\nfrom fastapi import FastAPI, HTTPException, Query\nfrom fastapi.testclient import TestClient\nfrom sqlalchemy import func, select\nfrom sqlalchemy.orm import Session\nfrom app.pins import Pin, engine, step\n\napp = FastAPI(title=\"Dar\")\nLat = Annotated[float, Query(ge=-90, le=90)]\nLng = Annotated[float, Query(ge=-180, le=180)]\n\ndef clusters(session, south, west, north, east, zoom):\n    size = step(zoom)\n    count = func.count().label(\"count\")\n    query = (\n        select(func.avg(Pin.lat), func.avg(Pin.lng), count, func.min(Pin.price_fils))\n        .where(Pin.status == \"active\", Pin.lat.between(south, north), Pin.lng.between(west, east))\n        .group_by(func.floor(Pin.lat / size), func.floor(Pin.lng / size))\n        .order_by(count.desc())\n        .limit(200)\n    )\n    return [\n        {\"lat\": round(float(lat), 4), \"lng\": round(float(lng), 4), \"count\": how_many, \"from_price\": cheapest // 1000}\n        for lat, lng, how_many, cheapest in session.execute(query)\n    ]\n\n@app.get(\"/v1/map\")\ndef read_map(south: Lat, west: Lng, north: Lat, east: Lng, zoom: Annotated[int, Query(ge=3, le=20)]):\n    if south >= north or west >= east:\n        raise HTTPException(422, \"The box is upside down\")\n    with Session(engine) as session:\n        return clusters(session, south, west, north, east, zoom)\n\nclient = TestClient(app)\nbox = {\"south\": 29.2, \"west\": 47.9, \"north\": 29.4, \"east\": 48.2}\nfor circle in client.get(\"/v1/map\", params=box | {\"zoom\": 10}).json()[:5]:\n    print(circle)\n",
+    "hints": [
+     {
+      "ar": "`group_by(func.floor(Pin.lat / size), func.floor(Pin.lng / size))`",
+      "en": "`group_by(func.floor(Pin.lat / size), func.floor(Pin.lng / size))`"
+     },
+     {
+      "ar": "الأعمدة: `func.avg(Pin.lat), func.avg(Pin.lng), func.count(), func.min(Pin.price_fils)`",
+      "en": "The columns: `func.avg(Pin.lat), func.avg(Pin.lng), func.count(), func.min(Pin.price_fils)`"
+     },
+     {
+      "ar": "الحدود نوعين مسمّيين: `Lat = Annotated[float, Query(ge=-90, le=90)]`، واستخدمهم مرتين.",
+      "en": "The edges are two named types: `Lat = Annotated[float, Query(ge=-90, le=90)]`, and use each of them twice."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "طيار بيبص على مدينة بالليل: من فوق خالص بقعة نور واحدة، ينزل شوية يشوف أحياء، ينزل أكتر يشوف شبابيك. محدش بيبعتله صورة كل لمبة وهو على ارتفاع 10 كيلو.",
+     "en": "A pilot looking at a city at night: from very high it is one spot of light, a bit lower he sees districts, lower still he sees windows. Nobody sends him a picture of every bulb while he is at 10 kilometres."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "العميل واقف بين مربعين، ودايرتين قريبين جنب بعض. مشكلة؟",
+     "en": "The customer stands between two squares, and two circles are close to each other. Is that a problem?"
+    },
+    "options": [
+     {
+      "ar": "غلطة في الكود",
+      "en": "A mistake in the code"
+     },
+     {
+      "ar": "طبيعي في التجميع بالمربعات، والتطبيق يقدر يدمج القريب",
+      "en": "Normal when clustering by squares, and the app can merge the close ones"
+     },
+     {
+      "ar": "لازم PostGIS",
+      "en": "You need PostGIS"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "السرعة أهم هنا من الشكل المثالي.",
+     "en": "Speed matters more here than a perfect shape."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "bounding box، وتجميع بـ floor، واستعلام واحد.",
+     "en": "A bounding box, clustering with floor, and one query."
+    },
+    "inYourProject": {
+     "ar": "خريطة في تطبيق عقار بـ MapKit، وكل حركة طلب صغير.",
+     "en": "A map in the AqarFinder app with MapKit, where every move is one small request."
+    },
+    "next": {
+     "ar": "الطلبات وصلت، والمكتب ما ردّش.",
+     "en": "The requests arrived, and the office did not answer."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "sqlalchemy"
+   ],
+   "usesLab": true,
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-25-3",
+   "kind": "code",
+   "minutes": 12,
+   "title": {
+    "ar": "عميل مستني من ساعة",
+    "en": "A customer waiting for an hour"
+   },
+   "goal": {
+    "ar": "المكتب يتنبّه مرة، في وقت الشغل، من غير ما يزهق.",
+    "en": "The office is alerted once, in working hours, without getting tired of it."
+   },
+   "explain": {
+    "ar": "أكتر سبب بيخسّر المكاتب زباين مش السعر: **التأخير في الرد**. منصتك تقدر تنبّههم.\n\nالقاعدة: أي طلب `new` عدّى عليه 60 دقيقة. بس التفاصيل هي اللي بتفرق بين خدمة وإزعاج:\n\n- رسالة **واحدة** للمكتب فيها العدد، مش رسالة لكل طلب\n- في **وقت الشغل** بتوقيت الكويت: من 9 الصبح لحد قبل 9 بالليل\n- نفس الطلب ما ينبّهش عليه مرتين\n- لو رسالة مكتب فشلت، الباقي يكمّل، والمكتب ده ياخدها المرة الجاية\n\nيعني: علّم الطلب **بعد** ما الرسالة تنجح، مش قبلها.",
+    "en": "The biggest reason offices lose customers is not the price: it is the **late answer**. Your platform can alert them.\n\nThe rule: any `new` request older than 60 minutes. But the details are what separates a service from a nuisance:\n\n- **One** message per office with the count, not a message per request\n- In **working hours** by Kuwait time: from 9 in the morning until just before 9 at night\n- The same request does not alert twice\n- If one office's message failed, the rest carry on, and that office gets it next time\n\nThat means: mark the request **after** the message succeeds, not before."
+   },
+   "demo": {
+    "code": "from datetime import datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo\n\nKUWAIT = ZoneInfo(\"Asia/Kuwait\")\n\ndef working_hours(now):\n    return 9 <= now.astimezone(KUWAIT).hour < 21\n\nnoon_utc = datetime(2040, 1, 5, 12, 0, tzinfo=timezone.utc)\nfor hours in (0, 5, 6, 12, 18):\n    moment = noon_utc + timedelta(hours=hours)\n    print(moment.strftime(\"%H:%M UTC\"), \"=\", moment.astimezone(KUWAIT).strftime(\"%H:%M in Kuwait\"), working_hours(moment))\n",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `remind_late(now)` (الوقت دايمًا بيتبعت لها، عشان تقدر تختبرها):\n- بره وقت الشغل: ترجّع 0 ومن غير ما تلمس الداتابيز\n- تلاقي الطلبات `new` اللي عمرها 60 دقيقة أو أكتر و`reminded` بـ False، وتجمّعها بالمكتب\n- لكل مكتب `send(slug, text)` مرة: `1 lead is waiting` أو `3 leads are waiting`، بترتيب الـ slug\n- نجحت؟ علّم طلباته `reminded`. رمت `ConnectionError`؟ كمّل من غيره\n- ترجّع عدد الرسايل اللي نجحت",
+     "en": "Write `remind_late(now)` (the time is always passed in, so you can test it):\n- Outside working hours: it returns 0 without touching the database\n- It finds the `new` requests that are 60 minutes old or more with `reminded` set to False, and groups them by office\n- For each office one `send(slug, text)`: `1 lead is waiting` or `3 leads are waiting`, in the order of the slug\n- Did it succeed? Mark its requests `reminded`. Did it raise `ConnectionError`? Carry on without it\n- It returns the number of messages that succeeded"
+    },
+    "starter": "from datetime import timedelta\nfrom zoneinfo import ZoneInfo\nfrom sqlalchemy import select\nfrom sqlalchemy.orm import Session\nfrom app.db import engine\nfrom app.models import Lead, Listing, Office\nfrom app.outbox import send, sent\nfrom app.seed import NOON\n\nKUWAIT = ZoneInfo(\"Asia/Kuwait\")\n\ndef remind_late(now):\n    with Session(engine) as db:\n        for lead in db.scalars(select(Lead)).all():\n            send(\"almadar\", \"1 lead is waiting\")\n    return 0\n\nprint(remind_late(NOON), sent)\n",
+    "files": {
+     "app/models.py": "from datetime import datetime\nfrom sqlalchemy import BigInteger, ForeignKey, String, func\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(String(60), unique=True)\n    name: Mapped[str] = mapped_column(String(120))\n    plan: Mapped[str] = mapped_column(default=\"free\")\n    suspended: Mapped[bool] = mapped_column(default=False)\n    listings: Mapped[list[\"Listing\"]] = relationship(back_populates=\"office\")\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n    username: Mapped[str] = mapped_column(String(60), unique=True)\n    password_hash: Mapped[str]\n    role: Mapped[str]\n    version: Mapped[int] = mapped_column(default=1)\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\", ondelete=\"CASCADE\"))\n    title: Mapped[str] = mapped_column(String(120))\n    area: Mapped[str] = mapped_column(String(60))\n    price_fils: Mapped[int] = mapped_column(BigInteger)\n    status: Mapped[str] = mapped_column(default=\"draft\")\n    photos: Mapped[int] = mapped_column(default=0)\n    office: Mapped[Office] = relationship(back_populates=\"listings\")\n\nclass Lead(Base):\n    __tablename__ = \"leads\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    listing_id: Mapped[int] = mapped_column(ForeignKey(\"listings.id\", ondelete=\"CASCADE\"))\n    name: Mapped[str] = mapped_column(String(60))\n    phone: Mapped[str] = mapped_column(String(20))\n    status: Mapped[str] = mapped_column(default=\"new\")\n    reminded: Mapped[bool] = mapped_column(default=False)\n    created_at: Mapped[datetime] = mapped_column(server_default=func.now())\n\nclass Audit(Base):\n    __tablename__ = \"audit\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    user_id: Mapped[int]\n    listing_id: Mapped[int]\n    before: Mapped[str]\n    after: Mapped[str]\n",
+     "app/db.py": "from sqlalchemy import create_engine\nfrom sqlalchemy.orm import Session\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\n\ndef get_session():\n    with Session(engine) as session:\n        yield session\n",
+     "app/outbox.py": "sent = []\nbroken = set()\n\ndef send(slug, text):\n    if slug in broken:\n        raise ConnectionError(slug)\n    sent.append((slug, text))\n",
+     "app/seed.py": "from datetime import datetime, timedelta, timezone\nfrom sqlalchemy.orm import Session\nfrom app.db import engine\nfrom app.models import Base, Lead, Listing, Office\n\nNOON = datetime(2040, 1, 5, 9, 0, tzinfo=timezone.utc)      # 12:00 in Kuwait\nBase.metadata.create_all(engine)\nwith Session(engine) as session:\n    session.add_all([Office(slug=\"almadar\", name=\"Al Madar\"), Office(slug=\"sedra\", name=\"Sedra\"), Office(slug=\"alwaha\", name=\"Alwaha\")])\n    session.flush()\n    session.add_all([Listing(office_id=office, title=f\"Flat {office}\", area=\"Hawally\", price_fils=300000, status=\"active\") for office in (1, 1, 2, 3)])\n    session.flush()\n    for listing, minutes, status in ((1, 200, \"new\"), (2, 61, \"new\"), (1, 60, \"new\"), (1, 59, \"new\"), (3, 90, \"new\"), (3, 500, \"contacted\"), (4, 10, \"new\")):\n        session.add(Lead(listing_id=listing, name=\"Sara\", phone=\"+96555512345\", status=status, created_at=NOON - timedelta(minutes=minutes)))\n    session.commit()\n"
+    },
+    "checks": "import app.outbox as _o\nfrom datetime import timedelta as _td\nfrom lab import queries as _q\nfrom sqlalchemy import update as _u\nfrom sqlalchemy.orm import Session as _S\ndef _reset():\n    with _S(engine) as s: s.execute(_u(Lead).values(reminded=False)); s.commit()\n    _o.sent.clear(); _o.broken.clear()\ndef _run(now=NOON, broken=()): _reset(); _o.broken.update(broken); return remind_late(now), list(_o.sent)\nT(\"رسالة لكل مكتب متأخر بالعدد\", lambda: _run() == (2, [(\"almadar\", \"3 leads are waiting\"), (\"sedra\", \"1 lead is waiting\")]), \"60 دقيقة بالظبط متأخر، و59 لأ\")\nT(\"تاني مرة مفيش تكرار\", lambda: (_run(), remind_late(NOON), len(_o.sent))[1:] == (0, 2))\nT(\"طلب اتأخر بعدها يتبعت لوحده\", lambda: (_run(), remind_late(NOON + _td(minutes=5)), _o.sent[-1])[1:] == (1, (\"almadar\", \"1 lead is waiting\")))\nT(\"مكتب فشل والباقي كمّل\", lambda: _run(broken=(\"almadar\",)) == (1, [(\"sedra\", \"1 lead is waiting\")]))\nT(\"والفاشل ياخدها المرة الجاية\", lambda: (_run(broken=(\"almadar\",)), _o.broken.clear(), remind_late(NOON), _o.sent[-1])[2:] == (1, (\"almadar\", \"3 leads are waiting\")), \"علّم reminded بعد نجاح الإرسال\")\nT(\"10 بالليل في الكويت: ولا رسالة\", lambda: _run(NOON + _td(hours=10)) == (0, []))\nT(\"8:59 لأ و9:00 آه\", lambda: (_run(NOON + _td(hours=20, minutes=59))[0], _run(NOON + _td(hours=21))[0] > 0) == (0, True))\ndef _none(): _reset(); n = len(_q()); remind_late(NOON + _td(hours=12)); return len(_q()) - n\nT(\"بالليل مش بيلمس الداتابيز\", lambda: _none() == 0)",
+    "checkLabels": {
+     "رسالة لكل مكتب متأخر بالعدد": "A message for every late office with the count",
+     "60 دقيقة بالظبط متأخر، و59 لأ": "Exactly 60 minutes is late, and 59 is not",
+     "تاني مرة مفيش تكرار": "The second time there is no repeat",
+     "طلب اتأخر بعدها يتبعت لوحده": "A request that became late afterwards is sent on its own",
+     "مكتب فشل والباقي كمّل": "One office failed and the rest carried on",
+     "والفاشل ياخدها المرة الجاية": "And the failed one gets it next time",
+     "علّم reminded بعد نجاح الإرسال": "Mark reminded after the sending succeeds",
+     "10 بالليل في الكويت: ولا رسالة": "10 at night in Kuwait: no message",
+     "8:59 لأ و9:00 آه": "8:59 no and 9:00 yes",
+     "بالليل مش بيلمس الداتابيز": "At night it does not touch the database"
+    },
+    "solution": "from collections import defaultdict\nfrom datetime import timedelta\nfrom zoneinfo import ZoneInfo\nfrom sqlalchemy import select\nfrom sqlalchemy.orm import Session\nfrom app.db import engine\nfrom app.models import Lead, Listing, Office\nfrom app.outbox import send, sent\nfrom app.seed import NOON\n\nKUWAIT = ZoneInfo(\"Asia/Kuwait\")\n\ndef remind_late(now):\n    if not 9 <= now.astimezone(KUWAIT).hour < 21:\n        return 0\n    query = (\n        select(Lead, Office.slug)\n        .join(Listing, Listing.id == Lead.listing_id)\n        .join(Office, Office.id == Listing.office_id)\n        .where(Lead.status == \"new\", Lead.reminded.is_(False), Lead.created_at <= now - timedelta(minutes=60))\n        .order_by(Office.slug)\n    )\n    done = 0\n    with Session(engine) as db:\n        waiting = defaultdict(list)\n        for lead, slug in db.execute(query):\n            waiting[slug].append(lead)\n        for slug, leads in waiting.items():\n            text = \"1 lead is waiting\" if len(leads) == 1 else f\"{len(leads)} leads are waiting\"\n            try:\n                send(slug, text)\n            except ConnectionError:\n                continue\n            for lead in leads:\n                lead.reminded = True\n            db.commit()\n            done += 1\n    return done\n\nprint(remind_late(NOON), sent)\n",
+    "hints": [
+     {
+      "ar": "أول سطر فحص الساعة: `now.astimezone(KUWAIT).hour`.",
+      "en": "The first line checks the hour: `now.astimezone(KUWAIT).hour`."
+     },
+     {
+      "ar": "الاستعلام بيرجّع الطلب ومعاه slug: `select(Lead, Office.slug).join(...)`، وبعدها `defaultdict(list)`.",
+      "en": "The query returns the request with its slug: `select(Lead, Office.slug).join(...)`, and then a `defaultdict(list)`."
+     },
+     {
+      "ar": "جوه لوب المكاتب: `try: send(...)`، و`except ConnectionError: continue`، وبعدها علّم واعمل commit.",
+      "en": "Inside the offices loop: `try: send(...)`, and `except ConnectionError: continue`, then mark and commit."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "سكرتيرة شاطرة: مش بتخبط على المدير مع كل ورقة. الساعة 11 تدخل مرة وتقول \"فيه 3 مستنيين\". ولو الباب مقفول، تجيله بعدين. ومش بتتصل بيه الفجر.",
+     "en": "A smart secretary: she does not knock on the manager's door for every paper. At 11 she goes in once and says \"3 are waiting\". If the door is closed, she comes back later. And she does not call him at dawn."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه `now` مدخل مش `datetime.now()` جوه الدالة؟",
+     "en": "Why is `now` an input and not `datetime.now()` inside the function?"
+    },
+    "options": [
+     {
+      "ar": "أسرع",
+      "en": "Faster"
+     },
+     {
+      "ar": "عشان تختبر الساعة 10 بالليل وإنت قاعد الضهر",
+      "en": "So you can test 10 at night while you sit at midday"
+     },
+     {
+      "ar": "Celery بيطلبها",
+      "en": "Celery requires it"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الوقت من الحاجات اللي بره، فبيدخل من الباب.",
+     "en": "Time is one of the things from outside, so it enters through the door."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "تنبيه مجمّع، بوقت شغل، ومن غير تكرار.",
+     "en": "A grouped alert, in working hours, and never repeated."
+    },
+    "inYourProject": {
+     "ar": "شغّلها كل 10 دقايق بـ beat، ومعاها رقم \"متوسط وقت الرد\" لكل مكتب.",
+     "en": "Run it every 10 minutes with beat, along with an \"average answer time\" number for every office."
+    },
+    "next": {
+     "ar": "الإدارة عايزة ملف Excel.",
+     "en": "The management wants an Excel file."
+    }
+   },
+   "packages": [
+    "sqlalchemy"
+   ],
+   "usesLab": true,
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-25-4",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "ملف Excel من غير فخ",
+    "en": "An Excel file without a trap"
+   },
+   "goal": {
+    "ar": "العربي يظهر سليم، ومفيش خانة بتشغّل كود.",
+    "en": "Arabic shows correctly, and no cell runs code."
+   },
+   "explain": {
+    "ar": "الإدارة بتحب Excel. وملف CSV سهل، وفيه 3 مفاجآت:\n\n- **حقن المعادلات**: عميل كتب اسمه `=HYPERLINK(\"http://evil...\")`. المدير فتح الملف، فالخانة بقت معادلة شغالة على جهازه. أي قيمة بتبدأ بـ `=` أو `+` أو `-` أو `@` حط قدامها `'`\n- **العربي بيطلع رموز**: Excel محتاج علامة BOM في أول الملف (`\\ufeff`) عشان يعرف إنه UTF-8\n- **الفواصل** جوه النص: متلزقش بـ `\",\"` بإيدك. وحدة `csv` بتحط التنصيص الصح\n\nالتليفون بيبدأ بـ `+`، فهيقع في الفحص الأول. شيل الـ `+` من التليفون من الأصل.",
+    "en": "Management loves Excel. And a CSV file is easy, with 3 surprises:\n\n- **Formula injection**: a customer wrote his name as `=HYPERLINK(\"http://evil...\")`. The manager opened the file, and the cell became a formula running on his machine. Any value that starts with `=` or `+` or `-` or `@` gets a `'` in front of it\n- **Arabic comes out as symbols**: Excel needs a BOM mark at the start of the file (`\\ufeff`) to know it is UTF-8\n- **Commas** inside the text: do not glue with `\",\"` by hand. The `csv` module puts the right quotes\n\nThe phone starts with `+`, so it falls into the first check. Remove the `+` from the phone in the first place."
+   },
+   "demo": {
+    "code": "rows = [(\"Sara\", \"Hawally, block 3\"), ('=HYPERLINK(\"http://evil.example\")', \"Salmiya\")]\n\nprint(\"glued by hand:\")\nfor row in rows:\n    print(\",\".join(row))      # 3 columns in the first line, and a live formula in the second\n",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "- `safe_cell(value)`: نص بيبدأ بـ `=` أو `+` أو `-` أو `@` أو تاب أو `\\r` يتحط قدامه `'`. الأرقام ترجع زي ما هي\n- `to_csv(leads)`: أول حرف `\\ufeff`، وعناوين `Office,Name,Phone,Status`، وبعدها الصفوف بـ `csv.writer`. التليفون من غير `+`\n- `GET /v1/admin/leads.csv`: للأدمن بس، بنوع `text/csv; charset=utf-8`، وهيدر `Content-Disposition: attachment; filename=\"leads.csv\"`",
+     "en": "- `safe_cell(value)`: a text that starts with `=` or `+` or `-` or `@` or a tab or `\\r` gets a `'` in front of it. Numbers come back as they are\n- `to_csv(leads)`: the first character is `\\ufeff`, the headings are `Office,Name,Phone,Status`, and then the rows with `csv.writer`. The phone without `+`\n- `GET /v1/admin/leads.csv`: for the admin only, with the type `text/csv; charset=utf-8`, and the header `Content-Disposition: attachment; filename=\"leads.csv\"`"
+    },
+    "starter": "import csv, io\nfrom fastapi import Depends, FastAPI, Response\nfrom fastapi.testclient import TestClient\nfrom app.data import LEADS, admin_only\n\napp = FastAPI()\n\ndef safe_cell(value):\n    return value\n\ndef to_csv(leads):\n    lines = [\"Office,Name,Phone,Status\"]\n    lines += [\",\".join(lead.values()) for lead in leads]\n    return \"\\n\".join(lines)\n\n@app.get(\"/v1/admin/leads.csv\")\ndef export():\n    return to_csv(LEADS)\n\nprint(to_csv(LEADS))\n",
+    "files": {
+     "app/data.py": "from fastapi import Header, HTTPException\n\nLEADS = [\n    {\"office\": \"Al Madar\", \"name\": \"Sara\", \"phone\": \"+96555512345\", \"status\": \"new\"},\n    {\"office\": \"Sedra, Hawally\", \"name\": '=HYPERLINK(\"http://evil.example\")', \"phone\": \"+96599887766\", \"status\": \"won\"},\n    {\"office\": \"Alwaha\", \"name\": \"\\u0633\\u0627\\u0631\\u0629\", \"phone\": \"+96566554433\", \"status\": \"lost\"},\n]\n\ndef admin_only(x_role: str | None = Header(None)):\n    if x_role != \"admin\":\n        raise HTTPException(403)\n"
+    },
+    "checks": "import csv as _c, io as _io\n_text = to_csv(LEADS)\n_rows = list(_c.reader(_io.StringIO(_text.lstrip(\"\\ufeff\"))))\nT(\"BOM في أول الملف\", lambda: _text.startswith(\"\\ufeffOffice\"))\nT(\"العناوين\", lambda: _rows[0] == [\"Office\", \"Name\", \"Phone\", \"Status\"])\nT(\"الفاصلة جوه الاسم سليمة\", lambda: _rows[2][0] == \"Sedra, Hawally\" and all(len(r) == 4 for r in _rows))\nT(\"المعادلة اتقفلت\", lambda: _rows[2][1] == '\\'=HYPERLINK(\"http://evil.example\")')\nT(\"التليفون من غير +\", lambda: [r[2] for r in _rows[1:]] == [\"96555512345\", \"96599887766\", \"96566554433\"])\nT(\"العربي زي ما هو\", lambda: _rows[3][1] == LEADS[2][\"name\"])\nT(\"كل البدايات الخطيرة\", lambda: [safe_cell(v) for v in (\"=1\", \"+1\", \"-1\", \"@x\", \"\\t=1\", \"\\r=1\")] == [\"'=1\", \"'+1\", \"'-1\", \"'@x\", \"'\\t=1\", \"'\\r=1\"])\nT(\"العادي والأرقام والفاضي\", lambda: [safe_cell(v) for v in (\"Sara\", \"a=b\", \"\", 350, -5)] == [\"Sara\", \"a=b\", \"\", 350, -5])\n_cl = TestClient(app); _r = _cl.get(\"/v1/admin/leads.csv\", headers={\"X-Role\": \"admin\"})\nT(\"النوع\", lambda: (_r.status_code, _r.headers[\"content-type\"].replace(\" \", \"\").lower()) == (200, \"text/csv;charset=utf-8\"))\nT(\"بينزل كملف\", lambda: _r.headers.get(\"content-disposition\") == 'attachment; filename=\"leads.csv\"')\nT(\"المحتوى هو الملف نفسه\", lambda: _r.text.lstrip(\"\\ufeff\") == _text.lstrip(\"\\ufeff\"))\nT(\"لغير الأدمن 403\", lambda: _cl.get(\"/v1/admin/leads.csv\").status_code == 403)",
+    "checkLabels": {
+     "BOM في أول الملف": "A BOM at the start of the file",
+     "العناوين": "The headings",
+     "الفاصلة جوه الاسم سليمة": "The comma inside the name is safe",
+     "المعادلة اتقفلت": "The formula is locked",
+     "التليفون من غير +": "The phone without +",
+     "العربي زي ما هو": "Arabic text stays as it is",
+     "كل البدايات الخطيرة": "All the dangerous beginnings",
+     "العادي والأرقام والفاضي": "Normal, numbers and empty",
+     "النوع": "The type",
+     "بينزل كملف": "It downloads as a file",
+     "المحتوى هو الملف نفسه": "The content is the file itself",
+     "لغير الأدمن 403": "For anyone but the admin: 403"
+    },
+    "solution": "import csv, io\nfrom fastapi import Depends, FastAPI, Response\nfrom fastapi.testclient import TestClient\nfrom app.data import LEADS, admin_only\n\napp = FastAPI()\n\ndef safe_cell(value):\n    if isinstance(value, str) and value.startswith((\"=\", \"+\", \"-\", \"@\", \"\\t\", \"\\r\")):\n        return \"'\" + value\n    return value\n\ndef to_csv(leads):\n    out = io.StringIO()\n    writer = csv.writer(out)\n    writer.writerow([\"Office\", \"Name\", \"Phone\", \"Status\"])\n    for lead in leads:\n        row = [lead[\"office\"], lead[\"name\"], lead[\"phone\"].removeprefix(\"+\"), lead[\"status\"]]\n        writer.writerow([safe_cell(value) for value in row])\n    return \"\\ufeff\" + out.getvalue()\n\n@app.get(\"/v1/admin/leads.csv\", dependencies=[Depends(admin_only)])\ndef export():\n    return Response(\n        to_csv(LEADS),\n        media_type=\"text/csv; charset=utf-8\",\n        headers={\"Content-Disposition\": 'attachment; filename=\"leads.csv\"'},\n    )\n\nprint(to_csv(LEADS))\n",
+    "hints": [
+     {
+      "ar": "`value.startswith((\"=\", \"+\", \"-\", \"@\", \"\\t\", \"\\r\"))` بتاخد tuple.",
+      "en": "`value.startswith((\"=\", \"+\", \"-\", \"@\", \"\\t\", \"\\r\"))` takes a tuple."
+     },
+     {
+      "ar": "`out = io.StringIO()` ثم `csv.writer(out)` ثم `out.getvalue()`.",
+      "en": "`out = io.StringIO()`, then `csv.writer(out)`, then `out.getvalue()`."
+     },
+     {
+      "ar": "`Response(content, media_type=..., headers={...})`",
+      "en": "`Response(content, media_type=..., headers={...})`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "بتستلم جوابات من ناس غريبة وتوزّعها على الإدارة. جواب مكتوب عليه \"افتحني وهنفّذ أمر\". إنت حطيته في ظرف شفاف: يتقري، ومايتنفذش.",
+     "en": "You receive letters from strangers and hand them out to the management. One letter says \"open me and I will run a command\". You put it in a clear envelope: it can be read, and it cannot be run."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "مين المتضرر من حقن المعادلات؟",
+     "en": "Who is harmed by formula injection?"
+    },
+    "options": [
+     {
+      "ar": "السيرفر",
+      "en": "The server"
+     },
+     {
+      "ar": "اللي فتح الملف على جهازه",
+      "en": "Whoever opened the file on his machine"
+     },
+     {
+      "ar": "محدش",
+      "en": "Nobody"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "نفس فكرة XSS، والمتصفح هنا اسمه Excel.",
+     "en": "The same idea as XSS, and here the browser is called Excel."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "CSV آمن بـ BOM وتنصيص وحماية.",
+     "en": "A safe CSV with a BOM, quotes and protection."
+    },
+    "inYourProject": {
+     "ar": "تقرير شهري لكل مكتب في AqarFinder بضغطة.",
+     "en": "A monthly report for every office in AqarFinder with one press."
+    },
+    "next": {
+     "ar": "نركّب كل القطع، ونمشي الرحلة من أولها.",
+     "en": "We put all the pieces together and walk the journey from the start."
+    }
+   },
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-25-5",
+   "kind": "code",
+   "minutes": 14,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: الرحلة كاملة",
+    "en": "Project: the complete journey"
+   },
+   "goal": {
+    "ar": "زائر يلاقي، ويطلب، والمكتب يأجّر، والأدمن يشوف.",
+    "en": "A visitor finds, asks, the office rents it out, and the admin sees."
+   },
+   "explain": {
+    "ar": "كل قطعة لوحدها عدّت اختباراتها. ولما ركّبناهم؟ 5 أعطال. ده طبيعي: أغلب الأعطال بتعيش **بين** القطع.\n\nاللي بيمسكها **اختبار رحلة** (end to end): مش \"الدالة رجّعت كام\"، لكن \"سارة لاقت شقة، وطلبتها، والمكتب أجّرها، وما بقتش في البحث\".\n\nالكود اللي تحت بيشتغل من غير أي خطأ أحمر، والرحلة بتقف. لما خطوة تقع، اسأل: البيانات اللي داخلة صح؟ يبقى العطل هنا. غلط؟ يبقى العطل في الخطوة اللي قبلها.",
+    "en": "Every piece passed its own tests. And when we put them together? 5 faults. That is normal: most faults live **between** the pieces.\n\nWhat catches them is a **journey test** (end to end): not \"what did the function return\", but \"Sara found a flat, asked for it, the office rented it out, and it left the search\".\n\nThe code below runs without a single red error, and the journey stops. When a step falls, ask: is the data coming in right? Then the fault is here. Wrong? Then the fault is in the step before it."
+   },
+   "demo": {
+    "code": "# each function is right on its own\ndef search(ads, area):\n    return [ad for ad in ads if ad[\"area\"] == area]\n\ndef rent(ads, ad_id):\n    for ad in ads:\n        if ad[\"id\"] == ad_id:\n            ad[\"status\"] = \"rented\"\n\nads = [{\"id\": 1, \"area\": \"Hawally\", \"status\": \"active\"}, {\"id\": 2, \"area\": \"Hawally\", \"status\": \"active\"}]\n\n# the journey is not\nrent(ads, 1)\nprint(\"Sara still finds:\", [ad[\"id\"] for ad in search(ads, \"Hawally\")])\n",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "في `main.py` خمس أعطال تركيب. صلّحهم من غير ما تغيّر أسماء المسارات ولا الملفات الجاهزة:\n1. البحث بيطلّع مسودات ومأجّر\n2. طلب على إعلان مش نشط بيتقبل (المفروض 409، ومش موجود 404)\n3. المكتب بيشوف طلبات كل المكاتب\n4. التأجير ما بيتحفظش، وممكن على إعلان مكتب تاني (404)\n5. رقم `active` في إحصائيات الأدمن مضروب في عدد الطلبات",
+     "en": "In `main.py` there are five assembly faults. Fix them without changing the names of the paths or the ready files:\n1. The search returns drafts and rented ones\n2. A request on a listing that is not active is accepted (it should be 409, and 404 if it does not exist)\n3. The office sees the requests of every office\n4. Renting out is not saved, and works on another office's listing (404)\n5. The `active` number in the admin statistics is multiplied by the number of requests"
+    },
+    "starter": "from fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel\nfrom sqlalchemy import func, select\nimport app.seed\nfrom app.deps import DbSession, MyOffice, admin_only\nfrom app.models import Lead, Listing, Office\n\napp = FastAPI(title=\"Dar\")\n\nclass LeadIn(BaseModel):\n    listing_id: int\n    name: str\n    phone: str\n\n@app.get(\"/v1/listings\")\ndef search(db: DbSession, area: str | None = None):\n    query = select(Listing).order_by(Listing.id)\n    if area:\n        query = query.where(Listing.area == area)\n    return [{\"id\": ad.id, \"title\": ad.title} for ad in db.scalars(query)]\n\n@app.post(\"/v1/leads\", status_code=201)\ndef add_lead(data: LeadIn, db: DbSession):\n    db.add(Lead(**data.model_dump()))\n    db.commit()\n    return {\"status\": \"new\"}\n\n@app.get(\"/v1/office/leads\")\ndef office_leads(office: MyOffice, db: DbSession):\n    leads = db.scalars(select(Lead).order_by(Lead.id))\n    return [{\"id\": lead.id, \"name\": lead.name, \"status\": lead.status} for lead in leads]\n\n@app.post(\"/v1/office/listings/{listing_id}/rent\")\ndef rent(listing_id: int, office: MyOffice, db: DbSession):\n    ad = db.get(Listing, listing_id)\n    ad.status = \"rented\"\n    return {\"id\": ad.id, \"status\": ad.status}\n\n@app.get(\"/v1/admin/stats\", dependencies=[Depends(admin_only)])\ndef stats(db: DbSession):\n    query = (\n        select(Office.name, func.count(Listing.id), func.count(Lead.id))\n        .join(Listing, Listing.office_id == Office.id)\n        .outerjoin(Lead, Lead.listing_id == Listing.id)\n        .where(Listing.status == \"active\")\n        .group_by(Office.name).order_by(Office.name)\n    )\n    return [{\"office\": name, \"active\": active, \"leads\": leads} for name, active, leads in db.execute(query)]\n\nclient = TestClient(app)\nprint(client.get(\"/v1/listings?area=Hawally\").json())\n",
+    "files": {
+     "app/models.py": "from datetime import datetime\nfrom sqlalchemy import BigInteger, ForeignKey, String, func\nfrom sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship\n\nclass Base(DeclarativeBase):\n    pass\n\nclass Office(Base):\n    __tablename__ = \"offices\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    slug: Mapped[str] = mapped_column(String(60), unique=True)\n    name: Mapped[str] = mapped_column(String(120))\n    plan: Mapped[str] = mapped_column(default=\"free\")\n    suspended: Mapped[bool] = mapped_column(default=False)\n    listings: Mapped[list[\"Listing\"]] = relationship(back_populates=\"office\")\n\nclass User(Base):\n    __tablename__ = \"users\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int | None] = mapped_column(ForeignKey(\"offices.id\"))\n    username: Mapped[str] = mapped_column(String(60), unique=True)\n    password_hash: Mapped[str]\n    role: Mapped[str]\n    version: Mapped[int] = mapped_column(default=1)\n\nclass Listing(Base):\n    __tablename__ = \"listings\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    office_id: Mapped[int] = mapped_column(ForeignKey(\"offices.id\", ondelete=\"CASCADE\"))\n    title: Mapped[str] = mapped_column(String(120))\n    area: Mapped[str] = mapped_column(String(60))\n    price_fils: Mapped[int] = mapped_column(BigInteger)\n    status: Mapped[str] = mapped_column(default=\"draft\")\n    photos: Mapped[int] = mapped_column(default=0)\n    office: Mapped[Office] = relationship(back_populates=\"listings\")\n\nclass Lead(Base):\n    __tablename__ = \"leads\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    listing_id: Mapped[int] = mapped_column(ForeignKey(\"listings.id\", ondelete=\"CASCADE\"))\n    name: Mapped[str] = mapped_column(String(60))\n    phone: Mapped[str] = mapped_column(String(20))\n    status: Mapped[str] = mapped_column(default=\"new\")\n    reminded: Mapped[bool] = mapped_column(default=False)\n    created_at: Mapped[datetime] = mapped_column(server_default=func.now())\n\nclass Audit(Base):\n    __tablename__ = \"audit\"\n    id: Mapped[int] = mapped_column(primary_key=True)\n    user_id: Mapped[int]\n    listing_id: Mapped[int]\n    before: Mapped[str]\n    after: Mapped[str]\n",
+     "app/db.py": "from sqlalchemy import create_engine\nfrom sqlalchemy.orm import Session\n\nengine = create_engine(\"postgresql+psycopg:///lab\")\n\ndef get_session():\n    with Session(engine) as session:\n        yield session\n",
+     "app/deps.py": "from typing import Annotated\nfrom fastapi import Depends, Header, HTTPException\nfrom sqlalchemy.orm import Session\nfrom app.db import get_session\n\nDbSession = Annotated[Session, Depends(get_session)]\n\ndef office_id(x_office: int | None = Header(None)) -> int:\n    \"\"\"Stands in for the token work of last week.\"\"\"\n    if x_office is None:\n        raise HTTPException(401)\n    return x_office\n\ndef admin_only(x_role: str | None = Header(None)):\n    if x_role != \"admin\":\n        raise HTTPException(403)\n\nMyOffice = Annotated[int, Depends(office_id)]\n",
+     "app/seed.py": "from sqlalchemy.orm import Session\nfrom app.db import engine\nfrom app.models import Base, Lead, Listing, Office\n\nBase.metadata.create_all(engine)\nwith Session(engine) as session:\n    session.add_all([Office(slug=\"almadar\", name=\"Al Madar\"), Office(slug=\"sedra\", name=\"Sedra\")])\n    session.flush()\n    for office, title, status in ((1, \"Studio\", \"active\"), (1, \"Family flat\", \"active\"), (1, \"Shop\", \"draft\"), (2, \"Sea view\", \"active\"), (2, \"Villa\", \"rented\")):\n        session.add(Listing(office_id=office, title=title, area=\"Hawally\", price_fils=300000, status=status))\n    session.flush()\n    session.add_all([Lead(listing_id=4, name=\"Mona\", phone=\"1\"), Lead(listing_id=4, name=\"Dana\", phone=\"2\"), Lead(listing_id=4, name=\"Reem\", phone=\"3\")])\n    session.commit()\n"
+    },
+    "checks": "_g = lambda p, **h: client.get(p, headers={k.replace(\"_\", \"-\"): str(v) for k, v in h.items()})\n_p = lambda p, j=None, **h: client.post(p, json=j, headers={k.replace(\"_\", \"-\"): str(v) for k, v in h.items()})\n_ids = lambda: [x[\"id\"] for x in _g(\"/v1/listings?area=Hawally\").json()]\nT(\"1. سارة تدوّر في حولي: النشط بس\", lambda: _ids() == [1, 2, 4])\nT(\"2. تطلب الشقة رقم 2\", lambda: _p(\"/v1/leads\", {\"listing_id\": 2, \"name\": \"Sara\", \"phone\": \"555\"}).status_code == 201)\nT(\"   ومسودة أو مأجّر 409، ووهمي 404\", lambda: [_p(\"/v1/leads\", {\"listing_id\": n, \"name\": \"S\", \"phone\": \"9\"}).status_code for n in (3, 5, 99)] == [409, 409, 404])\nT(\"3. المدار يشوف طلب سارة بس\", lambda: [x[\"name\"] for x in _g(\"/v1/office/leads\", X_Office=1).json()] == [\"Sara\"])\nT(\"   وسدرة يشوف بتوعه\", lambda: [x[\"name\"] for x in _g(\"/v1/office/leads\", X_Office=2).json()] == [\"Mona\", \"Dana\", \"Reem\"])\nT(\"   والزائر 401\", lambda: _g(\"/v1/office/leads\").status_code == 401)\nT(\"4. الأدمن: الأرقام مش مضروبة\", lambda: _g(\"/v1/admin/stats\", X_Role=\"admin\").json() == [{\"office\": \"Al Madar\", \"active\": 2, \"leads\": 1}, {\"office\": \"Sedra\", \"active\": 1, \"leads\": 3}], \"func.count(Listing.id.distinct()) لأن كل إعلان بيتكرر بعدد طلباته\")\nT(\"5. سدرة ما يأجّرش شقة المدار\", lambda: _p(\"/v1/office/listings/2/rent\", X_Office=2).status_code == 404)\nT(\"   والمدار يأجّرها\", lambda: _p(\"/v1/office/listings/2/rent\", X_Office=1).json() == {\"id\": 2, \"status\": \"rented\"})\nT(\"6. الشقة اختفت من البحث\", lambda: _ids() == [1, 4], \"db.commit()\")\nT(\"   ومحدش يقدر يطلبها\", lambda: _p(\"/v1/leads\", {\"listing_id\": 2, \"name\": \"Late\", \"phone\": \"8\"}).status_code == 409)\nT(\"7. وأرقام الأدمن اتحدثت\", lambda: _g(\"/v1/admin/stats\", X_Role=\"admin\").json()[0] == {\"office\": \"Al Madar\", \"active\": 1, \"leads\": 0})",
+    "checkLabels": {
+     "1. سارة تدوّر في حولي: النشط بس": "1. Sara searches in Hawally: only the active ones",
+     "2. تطلب الشقة رقم 2": "2. She asks for flat number 2",
+     "   ومسودة أو مأجّر 409، ووهمي 404": "   And a draft or a rented one: 409, and one that does not exist: 404",
+     "3. المدار يشوف طلب سارة بس": "3. Almadar sees only Sara's request",
+     "   وسدرة يشوف بتوعه": "   And Sedra sees its own",
+     "   والزائر 401": "   And the visitor: 401",
+     "4. الأدمن: الأرقام مش مضروبة": "4. The admin: the numbers are not multiplied",
+     "func.count(Listing.id.distinct()) لأن كل إعلان بيتكرر بعدد طلباته": "func.count(Listing.id.distinct()) because each listing repeats as many times as its requests",
+     "5. سدرة ما يأجّرش شقة المدار": "5. Sedra cannot rent out Almadar's flat",
+     "   والمدار يأجّرها": "   And Almadar rents it out",
+     "6. الشقة اختفت من البحث": "6. The flat left the search",
+     "   ومحدش يقدر يطلبها": "   And nobody can ask for it",
+     "7. وأرقام الأدمن اتحدثت": "7. And the admin numbers were updated"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/v1/listings?area=Hawally"
+    },
+    "solution": "from fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel\nfrom sqlalchemy import func, select\nimport app.seed\nfrom app.deps import DbSession, MyOffice, admin_only\nfrom app.models import Lead, Listing, Office\n\napp = FastAPI(title=\"Dar\")\n\nclass LeadIn(BaseModel):\n    listing_id: int\n    name: str\n    phone: str\n\n@app.get(\"/v1/listings\")\ndef search(db: DbSession, area: str | None = None):\n    query = select(Listing).where(Listing.status == \"active\").order_by(Listing.id)\n    if area:\n        query = query.where(Listing.area == area)\n    return [{\"id\": ad.id, \"title\": ad.title} for ad in db.scalars(query)]\n\n@app.post(\"/v1/leads\", status_code=201)\ndef add_lead(data: LeadIn, db: DbSession):\n    ad = db.get(Listing, data.listing_id)\n    if ad is None:\n        raise HTTPException(404)\n    if ad.status != \"active\":\n        raise HTTPException(409, \"This listing is not available\")\n    db.add(Lead(**data.model_dump()))\n    db.commit()\n    return {\"status\": \"new\"}\n\n@app.get(\"/v1/office/leads\")\ndef office_leads(office: MyOffice, db: DbSession):\n    query = select(Lead).join(Listing, Listing.id == Lead.listing_id).where(Listing.office_id == office).order_by(Lead.id)\n    return [{\"id\": lead.id, \"name\": lead.name, \"status\": lead.status} for lead in db.scalars(query)]\n\n@app.post(\"/v1/office/listings/{listing_id}/rent\")\ndef rent(listing_id: int, office: MyOffice, db: DbSession):\n    ad = db.scalar(select(Listing).where(Listing.id == listing_id, Listing.office_id == office))\n    if ad is None:\n        raise HTTPException(404)\n    ad.status = \"rented\"\n    db.commit()\n    return {\"id\": ad.id, \"status\": ad.status}\n\n@app.get(\"/v1/admin/stats\", dependencies=[Depends(admin_only)])\ndef stats(db: DbSession):\n    query = (\n        select(Office.name, func.count(Listing.id.distinct()), func.count(Lead.id))\n        .join(Listing, Listing.office_id == Office.id)\n        .outerjoin(Lead, Lead.listing_id == Listing.id)\n        .where(Listing.status == \"active\")\n        .group_by(Office.name).order_by(Office.name)\n    )\n    return [{\"office\": name, \"active\": active, \"leads\": leads} for name, active, leads in db.execute(query)]\n\nclient = TestClient(app)\nprint(client.get(\"/v1/listings?area=Hawally\").json())\n",
+    "hints": [
+     {
+      "ar": "امشي الخطوات بالترتيب: أول واحدة حمرا هي اللي تبدأ بيها.",
+      "en": "Walk the steps in order: the first red one is where you start."
+     },
+     {
+      "ar": "طلبات المكتب محتاجة `join` على `Listing` عشان توصل لـ `office_id`.",
+      "en": "The office's requests need a `join` on `Listing` to reach `office_id`."
+     },
+     {
+      "ar": "العدّ من غير تكرار: `func.count(Listing.id.distinct())`",
+      "en": "Counting without repeats: `func.count(Listing.id.distinct())`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "سباق تتابع: كل عدّاء بطل لوحده، والفريق بيخسر في **تسليم العصاية**. الاختبار اللي بيقيس كل عدّاء لوحده عمره ما هيشوف ده.",
+     "en": "A relay race: every runner is a champion alone, and the team loses at the **handover of the baton**. A test that measures each runner alone will never see that."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "كام اختبار رحلة محتاج؟",
+     "en": "How many journey tests do you need?"
+    },
+    "options": [
+     {
+      "ar": "لكل دالة واحد",
+      "en": "One for every function"
+     },
+     {
+      "ar": "كام رحلة قليلة للطرق المهمة، والباقي اختبارات صغيرة",
+      "en": "A few journeys for the important roads, and the rest are small tests"
+     },
+     {
+      "ar": "ولا واحد",
+      "en": "None at all"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الرحلات أبطأ وأغلى، بس بتمسك اللي بين القطع.",
+     "en": "Journeys are slower and cost more, but they catch what is between the pieces."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "5 أعطال تركيب، واختبار رحلة.",
+     "en": "5 assembly faults, and a journey test."
+    },
+    "inYourProject": {
+     "ar": "رحلة واحدة لـ AqarFinder: مكتب ينشر، وزائر يطلب، ومكتب يأجّر. شغّلها مع كل نشر.",
+     "en": "One journey for AqarFinder: an office publishes, a visitor asks, and the office rents it out. Run it with every deploy."
+    },
+    "next": {
+     "ar": "اختبار البناء، وبعده الافتتاح.",
+     "en": "The building test, and after it the opening."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic",
+    "sqlalchemy"
+   ],
+   "needsPostgres": true,
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-25-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "مزامنة ملف المكتب",
+    "en": "Syncing the office file"
+   },
+   "task": {
+    "ar": "المكتب بيبعت كل أسبوع ملف بكل إعلاناته، وكل صف له `ref` خاص بالمكتب. اكتب `sync(store, rows)`، و`store` قاموس `ref` وإعلانه:\n- جديد: يتضاف بـ `status` بقيمة `active`\n- موجود والسعر أو العنوان اتغير: يتحدّث\n- كان موجود ومش في الملف: يبقى `hidden` (ما يتمسحش). ولو رجع في ملف بعدها يبقى `active`\n- ترجّع `{\"added\", \"updated\", \"hidden\", \"unchanged\"}` بالأعداد. الرجوع من الإخفاء يتحسب `updated`\n- لو الملف فاضي أو فيه `ref` مكرر: `ValueError` **من غير أي تغيير**",
+    "en": "Every week the office sends a file with all its listings, and each row has a `ref` of the office's own. Write `sync(store, rows)`, where `store` is a dictionary of `ref` and its listing:\n- New: it is added with `status` set to `active`\n- It exists and the price or the title changed: it is updated\n- It existed and is not in the file: it becomes `hidden` (it is not deleted). And if it comes back in a later file it becomes `active`\n- It returns `{\"added\", \"updated\", \"hidden\", \"unchanged\"}` with the counts. Coming back from hidden counts as `updated`\n- If the file is empty or has a repeated `ref`: `ValueError` **without any change**"
+   },
+   "starter": "store = {\n    \"A1\": {\"title\": \"Studio\", \"price\": 200, \"status\": \"active\"},\n    \"A2\": {\"title\": \"Shop\", \"price\": 900, \"status\": \"active\"},\n}\nrows = [{\"ref\": \"A1\", \"title\": \"Studio\", \"price\": 210}, {\"ref\": \"A3\", \"title\": \"Villa\", \"price\": 1500}]\n\ndef sync(store, rows):\n    return {}\n\nprint(sync(store, rows))\nprint(store)\n",
+   "checks": "def _new(): return {\"A1\": {\"title\": \"Studio\", \"price\": 200, \"status\": \"active\"}, \"A2\": {\"title\": \"Shop\", \"price\": 900, \"status\": \"active\"}}\n_r = lambda ref, t=\"Studio\", p=200: {\"ref\": ref, \"title\": t, \"price\": p}\n_s = _new(); _o = sync(_s, [_r(\"A1\", p=210), _r(\"A3\", \"Villa\", 1500)])\nT(\"الأعداد\", lambda: _o == {\"added\": 1, \"updated\": 1, \"hidden\": 1, \"unchanged\": 0})\nT(\"المخزن\", lambda: _s == {\"A1\": {\"title\": \"Studio\", \"price\": 210, \"status\": \"active\"}, \"A2\": {\"title\": \"Shop\", \"price\": 900, \"status\": \"hidden\"}, \"A3\": {\"title\": \"Villa\", \"price\": 1500, \"status\": \"active\"}})\nT(\"نفس الملف مرتين: مفيش تغيير\", lambda: sync(_s, [_r(\"A1\", p=210), _r(\"A3\", \"Villa\", 1500)]) == {\"added\": 0, \"updated\": 0, \"hidden\": 0, \"unchanged\": 2})\nT(\"رجع من الإخفاء\", lambda: (sync(_s, [_r(\"A1\", p=210), _r(\"A2\", \"Shop\", 900), _r(\"A3\", \"Villa\", 1500)]), _s[\"A2\"][\"status\"]) == ({\"added\": 0, \"updated\": 1, \"hidden\": 0, \"unchanged\": 2}, \"active\"))\ndef _bad(rows): s = _new(); return raises(ValueError, lambda: sync(s, rows)) and s == _new()\nT(\"ملف فاضي مرفوض\", lambda: _bad([]), \"ملف فاضي غالبًا غلطة، ومش معناه اخفي كل حاجة\")\nT(\"مكرر مرفوض ومن غير تغيير\", lambda: _bad([_r(\"A1\", p=999), _r(\"A9\"), _r(\"A9\")]), \"افحص الأول، وعدّل بعدين\")",
+   "checkLabels": {
+    "الأعداد": "The counts",
+    "المخزن": "The store",
+    "نفس الملف مرتين: مفيش تغيير": "The same file twice: no change",
+    "رجع من الإخفاء": "Back from hidden",
+    "ملف فاضي مرفوض": "An empty file is refused",
+    "ملف فاضي غالبًا غلطة، ومش معناه اخفي كل حاجة": "An empty file is usually a mistake, and does not mean hide everything",
+    "مكرر مرفوض ومن غير تغيير": "A repeated one is refused without any change",
+    "افحص الأول، وعدّل بعدين": "Check first, and change afterwards"
+   },
+   "solution": "store = {\n    \"A1\": {\"title\": \"Studio\", \"price\": 200, \"status\": \"active\"},\n    \"A2\": {\"title\": \"Shop\", \"price\": 900, \"status\": \"active\"},\n}\nrows = [{\"ref\": \"A1\", \"title\": \"Studio\", \"price\": 210}, {\"ref\": \"A3\", \"title\": \"Villa\", \"price\": 1500}]\n\ndef sync(store, rows):\n    refs = [row[\"ref\"] for row in rows]\n    if not refs:\n        raise ValueError(\"The file is empty\")\n    if len(set(refs)) != len(refs):\n        raise ValueError(\"The same ref appears twice\")\n    result = {\"added\": 0, \"updated\": 0, \"hidden\": 0, \"unchanged\": 0}\n    for row in rows:\n        new = {\"title\": row[\"title\"], \"price\": row[\"price\"], \"status\": \"active\"}\n        old = store.get(row[\"ref\"])\n        result[\"added\" if old is None else \"unchanged\" if old == new else \"updated\"] += 1\n        store[row[\"ref\"]] = new\n    for ref in store.keys() - set(refs):\n        if store[ref][\"status\"] != \"hidden\":\n            store[ref][\"status\"] = \"hidden\"\n            result[\"hidden\"] += 1\n    return result\n\nprint(sync(store, rows))\nprint(store)\n",
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-25-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "مشاهدات من غير زحمة",
+    "en": "Views without a crowd"
+   },
+   "task": {
+    "ar": "كل مشاهدة بتعمل `UPDATE`، وصفحة مشهورة بتعمل 500 في الدقيقة. جمّعهم في Redis وفرّغهم كل دقيقة:\n- `seen(listing_id)`: زوّد العدّاد في hash اسمه `dar:views`. **من غير** ما تلمس الداتابيز\n- `flush()`: زوّد `views` في جدول `listings` بالمجموع لكل إعلان، ورجّع عدد الإعلانات اللي اتحدثت. مشاهدة جت **وقت** التفريغ ما تضيعش: انقل الـ hash لاسم تاني بـ `r.rename` قبل ما تقراه\n- لو الداتابيز وقعت في النص، المشاهدات تفضل موجودة، و`flush()` الجاية تكمّل عليها",
+    "en": "Every view does an `UPDATE`, and a popular page makes 500 a minute. Collect them in Redis and empty them every minute:\n- `seen(listing_id)`: raise the counter in a hash named `dar:views`. **Without** touching the database\n- `flush()`: raise `views` in the `listings` table by the total for each listing, and return the number of listings that were updated. A view that arrives **during** the flush is not lost: move the hash to another name with `r.rename` before you read it\n- If the database falls in the middle, the views stay there, and the next `flush()` continues with them"
+   },
+   "starter": "from app.data import add_views, r, updates, views\n\nKEY, BUSY = \"dar:views\", \"dar:views:busy\"\n\ndef seen(listing_id):\n    add_views({listing_id: 1})\n\ndef flush():\n    return 0\n\nfor _ in range(500):\n    seen(7)\nseen(8)\nprint(flush(), views, \"database writes:\", len(updates))\n",
+   "files": {
+    "app/data.py": "import redis\n\nr = redis.Redis(decode_responses=True)\nviews = {7: 100, 8: 0}\nupdates = []\nbroken = []\nduring = []\n\ndef add_views(totals: dict[int, int]):\n    \"\"\"One transaction for all of them.\"\"\"\n    while during:\n        during.pop()()\n    if broken:\n        raise broken.pop()\n    for listing_id, count in totals.items():\n        views[listing_id] += count\n    updates.append(dict(totals))\n"
+   },
+   "checks": "import app.data as _d\ndef _reset(): _d.r.flushall(); _d.views.update({7: 0, 8: 0}); _d.updates.clear(); _d.broken.clear(); _d.during.clear()\ndef _many(): _reset(); [seen(7) for _ in range(30)]; seen(8); return len(_d.updates)\nT(\"المشاهدة ما بتلمسش الداتابيز\", lambda: _many() == 0)\nT(\"التفريغ كتابة واحدة\", lambda: (_many(), flush(), _d.views, len(_d.updates)) == (0, 2, {7: 30, 8: 1}, 1))\nT(\"تفريغ تاني مفيش حاجة\", lambda: (_many(), flush(), flush(), _d.views[7])[2:] == (0, 30))\nT(\"فاضي من الأول\", lambda: (_reset(), flush())[1] == 0, \"rename بترمي خطأ لو المفتاح مش موجود: افحص الأول\")\ndef _dur(): _many(); _d.during.append(lambda: seen(7)); flush(); a = _d.views[7]; flush(); return a, _d.views[7]\nT(\"مشاهدة وقت التفريغ ما ضاعتش\", lambda: _dur() == (30, 31))\ndef _fail():\n    _many(); _d.broken.append(ConnectionError(\"db\"))\n    try: flush()\n    except ConnectionError: pass\n    a = _d.views[7]; seen(7); flush(); flush(); return a, _d.views\nT(\"عطل في النص ما ضيّعش حاجة\", lambda: _fail() == (0, {7: 31, 8: 1}), \"امسح BUSY بعد نجاح الكتابة بس، ولو لسه موجودة كمّل عليها\")",
+   "checkLabels": {
+    "المشاهدة ما بتلمسش الداتابيز": "A view does not touch the database",
+    "التفريغ كتابة واحدة": "One flush, one write",
+    "تفريغ تاني مفيش حاجة": "A second flush has nothing to do",
+    "فاضي من الأول": "Empty from the start",
+    "rename بترمي خطأ لو المفتاح مش موجود: افحص الأول": "rename raises an error if the key does not exist: check first",
+    "مشاهدة وقت التفريغ ما ضاعتش": "A view during the flush was not lost",
+    "عطل في النص ما ضيّعش حاجة": "A fault in the middle lost nothing",
+    "امسح BUSY بعد نجاح الكتابة بس، ولو لسه موجودة كمّل عليها": "Delete BUSY only after the write succeeds, and if it is still there continue with it"
+   },
+   "solution": "from app.data import add_views, r, updates, views\n\nKEY, BUSY = \"dar:views\", \"dar:views:busy\"\n\ndef seen(listing_id):\n    r.hincrby(KEY, str(listing_id), 1)\n\ndef flush():\n    if not r.exists(BUSY):            # nothing left from a failed run\n        if not r.exists(KEY):\n            return 0\n        r.rename(KEY, BUSY)\n    totals = {int(listing_id): int(count) for listing_id, count in r.hgetall(BUSY).items()}\n    add_views(totals)\n    r.delete(BUSY)\n    return len(totals)\n\nfor _ in range(500):\n    seen(7)\nseen(8)\nprint(flush(), views, \"database writes:\", len(updates))\n",
+   "packages": [
+    "redis"
+   ],
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "دار فيها ناس",
+   "en": "Dar with people in it"
+  },
+  "why": {
+   "ar": "أصغر رحلة كاملة شغالة على بيانات حقيقية، مش seed.",
+   "en": "The smallest complete journey running on real data, not a seed."
+  },
+  "steps": [
+   {
+    "ar": "اكتب مسارات الرحلة في مشروعك: إضافة إعلان، ونشره، وبحث، وطلب، ورد المكتب. كل واحد بـ 3 اختبارات.",
+    "en": "Write the journey's paths in your project: adding a listing, publishing it, search, a request, and the office's answer. Each one with 3 tests."
+   },
+   {
+    "ar": "شغّل `import_office.py` اللي تحت على ملف CSV حقيقي من مكتب عندك.",
+    "en": "Run the `import_office.py` below on a real CSV file from one of your offices."
+   },
+   {
+    "ar": "شغّل `remind_late` بـ beat كل 10 دقايق على بيانات تجربة، واتأكد إنها مرة واحدة.",
+    "en": "Run `remind_late` with beat every 10 minutes on trial data, and make sure it alerts only once."
+   },
+   {
+    "ar": "اطلب من حد مش مبرمج يمشي الرحلة من موبايله قدامك، ومتتكلمش. اكتب أول مكان وقف فيه.",
+    "en": "Ask someone who is not a programmer to walk the journey on his phone in front of you, and do not speak. Write down the first place he stopped."
+   }
+  ],
+  "question": {
+   "ar": "الشخص اللي جرّب وقف فين؟ والسبب من السيرفر ولا من الشاشة؟",
+   "en": "Where did the person who tried it stop? And was the cause in the server or in the screen?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "app/import_office.py",
+     "en": "app/import_office.py"
+    },
+    "code": "\"\"\"uv run python -m app.import_office almadar listings.csv\"\"\"\nimport csv, sys\nfrom sqlalchemy import select, update\nfrom sqlalchemy.dialects.postgresql import insert\nfrom sqlalchemy.orm import Session\nfrom app.db import engine\nfrom app.models import Listing, Office      # Listing needs a ref column, unique with office_id\n\ndef run(slug: str, path: str) -> None:\n    with open(path, encoding=\"utf-8-sig\") as f:\n        rows = [{\"ref\": r[\"ref\"], \"title\": r[\"title\"], \"area\": r[\"area\"], \"price_fils\": round(float(r[\"price\"]) * 1000)} for r in csv.DictReader(f)]\n    if not rows:\n        sys.exit(\"The file is empty, nothing changed\")\n    with Session(engine) as db, db.begin():\n        office = db.scalar(select(Office).where(Office.slug == slug))\n        if office is None:\n            sys.exit(f\"No office called {slug}\")\n        query = insert(Listing).values([row | {\"office_id\": office.id, \"status\": \"active\"} for row in rows])\n        db.execute(query.on_conflict_do_update(\n            index_elements=[\"office_id\", \"ref\"],\n            set_={name: query.excluded[name] for name in (\"title\", \"area\", \"price_fils\", \"status\")},\n        ))\n        gone = db.execute(update(Listing).where(Listing.office_id == office.id, Listing.ref.not_in([r[\"ref\"] for r in rows])).values(status=\"hidden\"))\n    print(f\"{len(rows)} listings in the file, {gone.rowcount} hidden\")\n\nif __name__ == \"__main__\":\n    run(*sys.argv[1:3])\n",
+    "language": "py"
+   },
+   {
+    "title": {
+     "ar": "في app/worker.py",
+     "en": "In app/worker.py"
+    },
+    "code": "queue.conf.timezone = \"Asia/Kuwait\"\nqueue.conf.beat_schedule = {\n    \"remind\": {\"task\": \"remind_late\", \"schedule\": crontab(minute=\"*/10\")},\n    \"views\": {\"task\": \"flush_views\", \"schedule\": crontab(minute=\"*\")},\n}\n",
+    "language": "py"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "OWASP: حقن CSV",
+   "url": "https://owasp.org/www-community/attacks/CSV_Injection"
+  },
+  {
+   "title": "SQLAlchemy: upsert",
+   "url": "https://docs.sqlalchemy.org/en/20/dialects/postgresql.html#insert-on-conflict-upsert"
+  }
+ ]
+}

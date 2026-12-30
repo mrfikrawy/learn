@@ -1,0 +1,444 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		9923C2087D2318C10FC2A20C /* CourseKit in Frameworks */ = {isa = PBXBuildFile; productRef = 914A4E65F69DE97CA8BCC0FA /* CourseKit */; };
+		13A1FE8C37A4D82AA59D92DA /* Runtimes in Frameworks */ = {isa = PBXBuildFile; productRef = B7E737A37A3C014D46BF3042 /* Runtimes */; };
+		53627CADA0DBC75B03456F26 /* IDEKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3D84C0EFD8E12F8B96CB129A /* IDEKit */; };
+		B93DB5469AA0AE988BCA75A0 /* content in Resources */ = {isa = PBXBuildFile; fileRef = D75BC036520F86E43FEEBCAC /* content */; };
+		3BA1661DAA014C127850108B /* tools in Resources */ = {isa = PBXBuildFile; fileRef = 354835045B04C316E4326784 /* tools */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		7003EADE0543023CA0493877 /* Towers.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Towers.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		12D41F9871CE93078268DAFF /* PreviewHost.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PreviewHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D75BC036520F86E43FEEBCAC /* content */ = {isa = PBXFileReference; lastKnownFileType = folder; path = content; sourceTree = "<group>"; };
+		354835045B04C316E4326784 /* tools */ = {isa = PBXFileReference; lastKnownFileType = folder; path = tools; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		534F401E9DEC6C7A6D035B46 /* Towers */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Towers;
+			sourceTree = "<group>";
+		};
+		8C8B13C08716F963ACAD207B /* PreviewHost */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PreviewHost;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4CC36659313D40ECF741F643 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9923C2087D2318C10FC2A20C /* CourseKit in Frameworks */,
+				13A1FE8C37A4D82AA59D92DA /* Runtimes in Frameworks */,
+				53627CADA0DBC75B03456F26 /* IDEKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BB243B18078369E625A0CA07 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		8D3FC6DB5D0827F168A73277 = {
+			isa = PBXGroup;
+			children = (
+				534F401E9DEC6C7A6D035B46 /* Towers */,
+				8C8B13C08716F963ACAD207B /* PreviewHost */,
+				D75BC036520F86E43FEEBCAC /* content */,
+				354835045B04C316E4326784 /* tools */,
+				1BADDC1D73C1A20F347483E1 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1BADDC1D73C1A20F347483E1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7003EADE0543023CA0493877 /* Towers.app */,
+				12D41F9871CE93078268DAFF /* PreviewHost.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		8A5BCA86747E42DB76235160 /* Towers */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 753F27FD1B9E13ADF08D14DF /* Build configuration list for PBXNativeTarget "Towers" */;
+			buildPhases = (
+				51B38F64E95FEFB20AEAF6D4 /* Sources */,
+				4CC36659313D40ECF741F643 /* Frameworks */,
+				2E4B73BEE3DDCC2D3C355D9A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				534F401E9DEC6C7A6D035B46 /* Towers */,
+			);
+			name = Towers;
+			packageProductDependencies = (
+				914A4E65F69DE97CA8BCC0FA /* CourseKit */,
+				B7E737A37A3C014D46BF3042 /* Runtimes */,
+				3D84C0EFD8E12F8B96CB129A /* IDEKit */,
+			);
+			productName = Towers;
+			productReference = 7003EADE0543023CA0493877 /* Towers.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D3441C1CC9C8A692DD050F96 /* PreviewHost */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5800363FD6E3BC2F939D7D71 /* Build configuration list for PBXNativeTarget "PreviewHost" */;
+			buildPhases = (
+				D6CA1B165CDD5E5D6AA35912 /* Sources */,
+				BB243B18078369E625A0CA07 /* Frameworks */,
+				EEF2FCBF91CB74434663E54E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				8C8B13C08716F963ACAD207B /* PreviewHost */,
+			);
+			name = PreviewHost;
+			packageProductDependencies = (
+			);
+			productName = PreviewHost;
+			productReference = 12D41F9871CE93078268DAFF /* PreviewHost.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					8A5BCA86747E42DB76235160 = {
+						CreatedOnToolsVersion = 27.3;
+					};
+					D3441C1CC9C8A692DD050F96 = {
+						CreatedOnToolsVersion = 27.3;
+					};
+				};
+			};
+			buildConfigurationList = B4448865DEAC1A50EE1EA400 /* Build configuration list for PBXProject "Towers" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				ar,
+				Base,
+			);
+			mainGroup = 8D3FC6DB5D0827F168A73277;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				BC3764ED93392AB1248F17CB /* XCLocalSwiftPackageReference "Packages/CourseKit" */,
+				EACF74D3565799B56FA2AE3A /* XCLocalSwiftPackageReference "Packages/Runtimes" */,
+				5F50844A6E17B25E52308016 /* XCLocalSwiftPackageReference "Packages/IDEKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 1BADDC1D73C1A20F347483E1 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				8A5BCA86747E42DB76235160 /* Towers */,
+				D3441C1CC9C8A692DD050F96 /* PreviewHost */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		2E4B73BEE3DDCC2D3C355D9A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B93DB5469AA0AE988BCA75A0 /* content in Resources */,
+				3BA1661DAA014C127850108B /* tools in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EEF2FCBF91CB74434663E54E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		51B38F64E95FEFB20AEAF6D4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D6CA1B165CDD5E5D6AA35912 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		FA9139DD8B03E3F922556BF8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_FAST_MATH = YES;
+				SWIFT_VERSION = 6.0;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		FFE2104CCFAB79205AC64460 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_FAST_MATH = YES;
+				SWIFT_VERSION = 6.0;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		FEE844080DEF59C82819338A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Let's Build the Tower";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.towers.Towers;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		3F08C66EEAB232F35FEAE25C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Let's Build the Tower";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.towers.Towers;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		BBDCF4D6AB23027DA9796913 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = PreviewHost;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.towers.PreviewHost;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		30D880826A31FA71F3EB495E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = PreviewHost;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.towers.PreviewHost;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B4448865DEAC1A50EE1EA400 /* Build configuration list for PBXProject "Towers" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FA9139DD8B03E3F922556BF8 /* Debug */,
+				FFE2104CCFAB79205AC64460 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		753F27FD1B9E13ADF08D14DF /* Build configuration list for PBXNativeTarget "Towers" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FEE844080DEF59C82819338A /* Debug */,
+				3F08C66EEAB232F35FEAE25C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5800363FD6E3BC2F939D7D71 /* Build configuration list for PBXNativeTarget "PreviewHost" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BBDCF4D6AB23027DA9796913 /* Debug */,
+				30D880826A31FA71F3EB495E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		BC3764ED93392AB1248F17CB /* XCLocalSwiftPackageReference "Packages/CourseKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/CourseKit;
+		};
+		EACF74D3565799B56FA2AE3A /* XCLocalSwiftPackageReference "Packages/Runtimes" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Runtimes;
+		};
+		5F50844A6E17B25E52308016 /* XCLocalSwiftPackageReference "Packages/IDEKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/IDEKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		914A4E65F69DE97CA8BCC0FA /* CourseKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CourseKit;
+		};
+		B7E737A37A3C014D46BF3042 /* Runtimes */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Runtimes;
+		};
+		3D84C0EFD8E12F8B96CB129A /* IDEKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = IDEKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}

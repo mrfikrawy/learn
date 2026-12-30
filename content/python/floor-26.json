@@ -1,0 +1,984 @@
+{
+ "n": 26,
+ "title": {
+  "ar": "المشروع: الافتتاح",
+  "en": "The project: opening"
+ },
+ "topics": {
+  "ar": "أمان واختبارات ونشر",
+  "en": "Security, tests and deployment"
+ },
+ "ships": {
+  "ar": "المنصة على الإنترنت",
+  "en": "The platform on the internet"
+ },
+ "story": {
+  "ar": "آخر دور. اللي فاضل مش ميزات: أبواب تتجرّب، وزحمة تتحط، وورقة مكتوب فيها \"لو حصل كذا نعمل كذا\". وبعدها ورقة بيضا وإنت لوحدك معاها. بعد الدور ده مفيش \"كورس\"، فيه برج عليه اسمك.",
+  "en": "The last floor. What is left is not features: doors to try, a crowd to put on it, and a sheet that says \"if this happens we do that\". And then a blank page and you alone with it. After this floor there is no \"course\", there is a tower with your name on it."
+ },
+ "lessons": [
+  {
+   "id": "py-26-1",
+   "kind": "code",
+   "minutes": 12,
+   "title": {
+    "ar": "الحارس الآلي",
+    "en": "The automatic guard"
+   },
+   "goal": {
+    "ar": "سكريبت يلف على كل أبواب الـ API ويقولك مين مفتوح.",
+    "en": "A script goes around every door of the API and tells you which one is open."
+   },
+   "explain": {
+    "ar": "عندك 40 مسار، ونسيت القفل على واحد. مين هيلاقيه الأول: إنت ولا حد تاني؟\n\nالجميل إن السيرفر عنده **قايمة بكل أبوابه**: `app.openapi()`. سكريبت يلف عليها، ويخبط على كل باب **من غير أي هوية**، ويشوف الرد:\n\n- **401 أو 403**: مقفول\n- أي حاجة تانية: مفتوح، حتى لو **422** أو **404**! لأن السيرفر بص على بياناتك قبل ما يسألك إنت مين\n\nاللي المفروض يبقى مفتوح بيتكتب في قايمة `PUBLIC`. وأي مسار جديد هتزوده ونسيت تقفله، الاختبار يحمرّ لوحده. اختبار مابيكبرش مع المشروع، وبيحميه كله.",
+    "en": "You have 40 paths, and you forgot the lock on one. Who will find it first: you or someone else?\n\nThe nice part is that the server has a **list of all its doors**: `app.openapi()`. A script goes over it, knocks on every door **without any identity**, and looks at the answer:\n\n- **401 or 403**: locked\n- Anything else: open, even **422** or **404**! Because the server looked at your data before asking who you are\n\nWhat should be open is written in a `PUBLIC` list. And when you add a new path and forget to lock it, the test turns red by itself. A test that does not grow with the project, and protects all of it."
+   },
+   "demo": {
+    "code": "from fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\n\ndef locked():\n    raise HTTPException(401)\n\napp = FastAPI()\n\n@app.get(\"/safe\", dependencies=[Depends(locked)])\ndef safe():\n    return \"secret\"\n\n@app.post(\"/forgotten\")\ndef forgotten(price: int):\n    return \"changed\"\n\nclient = TestClient(app)\nprint(\"every door:\", list(app.openapi()[\"paths\"]))\nprint(\"/safe     \", client.get(\"/safe\").status_code)\nprint(\"/forgotten\", client.post(\"/forgotten\").status_code, \"<- it looked at my data first\")\n",
+    "language": "python",
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "- اكتب `open_doors(app, public)`: لف على كل مسار وطريقة في `app.openapi()[\"paths\"]`، بدّل أي `{param}` بـ `1`، واخبط من غير هوية. رجّع لستة مترتبة زي `\"PATCH /v1/office/listings/{listing_id}\"` لكل باب مفتوح **ومش** في `public`. مسار بيرمي 500 يتحسب مفتوح ومايوقّفش اللفة\n- شغّلها على التطبيق اللي تحت، واقفل اللي هتلاقيه بـ `staff` أو `admin`",
+     "en": "- Write `open_doors(app, public)`: go over every path and method in `app.openapi()[\"paths\"]`, replace any `{param}` with `1`, and knock without an identity. Return a sorted list like `\"PATCH /v1/office/listings/{listing_id}\"` for every door that is open **and not** in `public`. A path that raises 500 counts as open and does not stop the round\n- Run it on the app below, and lock what you find with `staff` or `admin`"
+    },
+    "starter": "import re\nfrom fastapi import Depends, FastAPI, Header, HTTPException\nfrom fastapi.testclient import TestClient\n\napp = FastAPI(title=\"Dar\")\nPUBLIC = {\"GET /v1/listings\", \"GET /v1/offices/{slug}\", \"POST /v1/leads\"}\n\ndef staff(authorization: str | None = Header(None)):\n    if authorization not in (\"Bearer staff\", \"Bearer admin\"):\n        raise HTTPException(401)\n\ndef admin(authorization: str | None = Header(None)):\n    if authorization != \"Bearer admin\":\n        raise HTTPException(401 if authorization is None else 403)\n\n@app.get(\"/v1/listings\")\ndef search(): return []\n\n@app.get(\"/v1/offices/{slug}\")\ndef office(slug: str): return {\"slug\": slug}\n\n@app.post(\"/v1/leads\", status_code=201)\ndef add_lead(data: dict): return {}\n\n@app.get(\"/v1/office/leads\", dependencies=[Depends(staff)])\ndef leads(): return []\n\n@app.patch(\"/v1/office/listings/{listing_id}\")\ndef edit(listing_id: int, data: dict): return {}\n\n@app.delete(\"/v1/office/photos/{photo_id}\", status_code=204)\ndef drop_photo(photo_id: int): raise KeyError(photo_id)\n\n@app.get(\"/v1/admin/stats\", dependencies=[Depends(admin)])\ndef stats(): return {}\n\n@app.post(\"/v1/admin/import\")\ndef run_import(url: str): return {}\n\ndef open_doors(app, public):\n    return []\n\nprint(open_doors(app, PUBLIC))\n",
+    "checks": "_t = FastAPI()\ndef _no(): raise HTTPException(401)\ndef _never(): raise HTTPException(403)\n@_t.get(\"/a\")\ndef _a(): return 1\n@_t.post(\"/a\")\ndef _b(x: int): return 1\n@_t.get(\"/b/{x}/c/{y}\")\ndef _c1(x: int, y: int): raise HTTPException(404)\n@_t.get(\"/c\", dependencies=[Depends(_no)])\ndef _d1(): return 1\n@_t.put(\"/d\", dependencies=[Depends(_never)])\ndef _e1(data: dict): return 1\n@_t.delete(\"/e\")\ndef _f1(): raise RuntimeError(\"boom\")\nT(\"بيلاقي كل المفتوح بالترتيب\", lambda: open_doors(_t, set()) == [\"DELETE /e\", \"GET /a\", \"GET /b/{x}/c/{y}\", \"POST /a\"], \"422 و404 و500 كلهم مفتوحين. raise_server_exceptions=False\")\nT(\"القايمة العامة متستثنية\", lambda: open_doors(_t, {\"GET /a\", \"DELETE /e\"}) == [\"GET /b/{x}/c/{y}\", \"POST /a\"])\nT(\"تطبيقك: مفيش باب مفتوح\", lambda: open_doors(app, PUBLIC) == [])\n_c = TestClient(app, raise_server_exceptions=False)\nT(\"العام لسه مفتوح\", lambda: (_c.get(\"/v1/listings\").status_code, _c.get(\"/v1/offices/almadar\").status_code, _c.post(\"/v1/leads\", json={}).status_code) == (200, 200, 201))\n_h = lambda w: {\"Authorization\": f\"Bearer {w}\"}\nT(\"المكتب يعدّل بهويته\", lambda: _c.patch(\"/v1/office/listings/1\", json={}, headers=_h(\"staff\")).status_code == 200)\nT(\"استيراد الأدمن للأدمن بس\", lambda: (_c.post(\"/v1/admin/import?url=x\", headers=_h(\"staff\")).status_code, _c.post(\"/v1/admin/import?url=x\", headers=_h(\"admin\")).status_code) == (403, 200))\nT(\"القايمة العامة ما اتوسّعتش\", lambda: PUBLIC == {\"GET /v1/listings\", \"GET /v1/offices/{slug}\", \"POST /v1/leads\"}, \"اقفل الباب، متكتبوش في PUBLIC\")",
+    "checkLabels": {
+     "بيلاقي كل المفتوح بالترتيب": "It finds every open one, in order",
+     "422 و404 و500 كلهم مفتوحين. raise_server_exceptions=False": "422, 404 and 500 all count as open. raise_server_exceptions=False",
+     "القايمة العامة متستثنية": "The public list is left out",
+     "تطبيقك: مفيش باب مفتوح": "Your app: no open door",
+     "العام لسه مفتوح": "The public ones are still open",
+     "المكتب يعدّل بهويته": "The office edits with its identity",
+     "استيراد الأدمن للأدمن بس": "The admin import is for the admin only",
+     "القايمة العامة ما اتوسّعتش": "The public list was not made wider",
+     "اقفل الباب، متكتبوش في PUBLIC": "Lock the door, do not write it in PUBLIC"
+    },
+    "solution": "import re\nfrom fastapi import Depends, FastAPI, Header, HTTPException\nfrom fastapi.testclient import TestClient\n\napp = FastAPI(title=\"Dar\")\nPUBLIC = {\"GET /v1/listings\", \"GET /v1/offices/{slug}\", \"POST /v1/leads\"}\n\ndef staff(authorization: str | None = Header(None)):\n    if authorization not in (\"Bearer staff\", \"Bearer admin\"):\n        raise HTTPException(401)\n\ndef admin(authorization: str | None = Header(None)):\n    if authorization != \"Bearer admin\":\n        raise HTTPException(401 if authorization is None else 403)\n\n@app.get(\"/v1/listings\")\ndef search(): return []\n\n@app.get(\"/v1/offices/{slug}\")\ndef office(slug: str): return {\"slug\": slug}\n\n@app.post(\"/v1/leads\", status_code=201)\ndef add_lead(data: dict): return {}\n\n@app.get(\"/v1/office/leads\", dependencies=[Depends(staff)])\ndef leads(): return []\n\n@app.patch(\"/v1/office/listings/{listing_id}\", dependencies=[Depends(staff)])\ndef edit(listing_id: int, data: dict): return {}\n\n@app.delete(\"/v1/office/photos/{photo_id}\", status_code=204, dependencies=[Depends(staff)])\ndef drop_photo(photo_id: int): raise KeyError(photo_id)\n\n@app.get(\"/v1/admin/stats\", dependencies=[Depends(admin)])\ndef stats(): return {}\n\n@app.post(\"/v1/admin/import\", dependencies=[Depends(admin)])\ndef run_import(url: str): return {}\n\ndef open_doors(app, public):\n    client = TestClient(app, raise_server_exceptions=False)\n    found = []\n    for path, methods in app.openapi()[\"paths\"].items():\n        for method in methods:\n            name = f\"{method.upper()} {path}\"\n            if name in public:\n                continue\n            answer = client.request(method.upper(), re.sub(r\"\\{\\w+\\}\", \"1\", path))\n            if answer.status_code not in (401, 403):\n                found.append(name)\n    return sorted(found)\n\nprint(open_doors(app, PUBLIC))\n",
+    "hints": [
+     {
+      "ar": "لوبين جوه بعض: `for path, methods in app.openapi()[\"paths\"].items()` و`for method in methods`.",
+      "en": "Two loops, one inside the other: `for path, methods in app.openapi()[\"paths\"].items()` and `for method in methods`."
+     },
+     {
+      "ar": "التبديل: `re.sub(r\"\\{\\w+\\}\", \"1\", path)`، والنداء: `client.request(method.upper(), url)`",
+      "en": "The replacement: `re.sub(r\"\\{\\w+\\}\", \"1\", path)`, and the call: `client.request(method.upper(), url)`"
+     },
+     {
+      "ar": "بعد ما تشتغل هتطلعلك 3 أبواب: زوّد `dependencies=[Depends(...)]` على كل واحد.",
+      "en": "Once it works it will show you 3 doors: add `dependencies=[Depends(...)]` to each one."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "حارس بيلف على العمارة كل ليلة ومعاه الرسمة، ويجرّب كل باب بإيده. مش بيسأل \"قفلتوا؟\". ولو المقاول زوّد باب النهارده، هو في الرسمة، فهيتجرّب الليلة.",
+     "en": "A guard goes around the building every night with the drawing in his hand, and tries every door himself. He does not ask \"did you lock up?\". And if the contractor added a door today, it is in the drawing, so it gets tried tonight."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "المسار رد 422 على حد من غير هوية. ده كويس؟",
+     "en": "The path answered 422 to someone without an identity. Is that good?"
+    },
+    "options": [
+     {
+      "ar": "آه، رفضه",
+      "en": "Yes, it refused him"
+     },
+     {
+      "ar": "لأ، معناه إنه بيفحص البيانات قبل الهوية، والباب مفتوح",
+      "en": "No, it means it checks the data before the identity, and the door is open"
+     },
+     {
+      "ar": "مالوش علاقة",
+      "en": "It has nothing to do with it"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "ابعتله بيانات صح وهيشتغل.",
+     "en": "Send it the right data and it will work."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "فحص صلاحيات أوتوماتيك من الـ OpenAPI.",
+     "en": "An automatic permission check from the OpenAPI."
+    },
+    "inYourProject": {
+     "ar": "حطه في اختبارات aqar-api النهارده: 20 سطر بيحموا كل مسار جاي.",
+     "en": "Put it in aqar-api's tests today: 20 lines that protect every future path."
+    },
+    "next": {
+     "ar": "الأبواب مقفولة. الزحمة جاية.",
+     "en": "The doors are locked. The crowd is coming."
+    }
+   },
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-26-2",
+   "kind": "code",
+   "minutes": 12,
+   "title": {
+    "ar": "زحمة يوم الافتتاح",
+    "en": "The opening-day crowd"
+   },
+   "goal": {
+    "ar": "تعرف السيرفر هيتخنق عند كام زائر، قبل الزوار.",
+    "en": "You know at how many visitors the server chokes, before the visitors do."
+   },
+   "explain": {
+    "ar": "بعت رسالة لـ 18 مكتب، وكل مكتب نشر الرابط. 100 واحد فتحوا نفس الصفحة في نفس الثانية.\n\nعندك 10 اتصالات بالداتابيز، والصفحة 0.2 ثانية. أول 10 تمام، والباقي **طابور**. آخر واحد بيستنى ثانيتين. السيرفر ما وقعش، بس الناس مشيت.\n\n**اختبار الحمل** بيمثّل الزحمة ويقيس. أدوات زي `k6` و`Locust` بتعمله على السيرفر الحقيقي، وهنا هتكتب واحد صغير وتفهمه.\n\nوأقوى علاج لصفحة عامة: **single flight**. 100 طلبوا نفس الصفحة؟ واحد بس يحسبها، والـ 99 يستنوا **نتيجته**، مش دورهم.",
+    "en": "You sent a message to 18 offices, and every office shared the link. 100 people opened the same page in the same second.\n\nYou have 10 database connections, and the page takes 0.2 seconds. The first 10 are fine, and the rest are a **queue**. The last one waits two seconds. The server did not fall, but the people left.\n\nA **load test** acts out the crowd and measures. Tools like `k6` and `Locust` do it on the real server, and here you write a small one and understand it.\n\nAnd the strongest cure for a public page: **single flight**. 100 asked for the same page? Only one computes it, and the other 99 wait for **its result**, not for their turn."
+   },
+   "demo": {
+    "code": "import asyncio, time\nfrom app.page import office_page\n\nasync def slowest(visitors):\n    start = time.monotonic()\n    await asyncio.gather(*(office_page(\"almadar\") for _ in range(visitors)))\n    return round(time.monotonic() - start, 2)\n\nten = asyncio.run(slowest(10))\nfifty = asyncio.run(slowest(50))\nhundred = asyncio.run(slowest(100))\nprint(\"the last visitor waits:\", ten, fifty, hundred)\n",
+    "language": "python",
+    "files": {
+     "app/page.py": "import asyncio\n\ncalls = 0\n_pools = {}\n\ndef pool():\n    \"\"\"10 database connections. asyncio wants one pool per event loop.\"\"\"\n    return _pools.setdefault(asyncio.get_running_loop(), asyncio.Semaphore(10))\n\nasync def office_page(slug):\n    \"\"\"0.2 seconds of work, and only 10 at the same time.\"\"\"\n    global calls\n    async with pool():\n        calls += 1\n        await asyncio.sleep(0.2)\n    return f\"<h1>{slug}</h1>\"\n"
+    },
+    "steppable": false,
+    "preview": {
+     "type": "bars",
+     "expression": "[(\"10 زوار\", ten, f\"{ten} ثانية\"), (\"50 زائر\", fifty, f\"{fifty} ثانية\"), (\"100 زائر\", hundred, f\"{hundred} ثانية\")]"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "- `load(page, visitors)`: كلهم في نفس اللحظة على `page(\"almadar\")`، وكل واحد بيقيس وقته. ترجّع `{\"p95\", \"failed\"}`: `p95` بأقرب رتبة (أسبوع 22) للناجحين مقرّب لرقمين، و`failed` عدد اللي وقعوا. غلطة واحد ما توقّفش الباقي. كلهم وقعوا؟ `p95` تبقى `None`\n- `once(page, ttl)`: ترجّع دالة async بنفس المدخل. النتيجة تعيش `ttl` ثانية، ولو كتير طلبوا نفس الـ slug مع بعض، **واحد بس** يحسب. كل slug لوحده، والخطأ ما يتخزنش",
+     "en": "- `load(page, visitors)`: all of them at the same moment on `page(\"almadar\")`, each one timing itself. It returns `{\"p95\", \"failed\"}`: `p95` by nearest rank (week 22) for the ones that succeeded, rounded to two decimals, and `failed` is how many fell. One failure does not stop the rest. All of them fell? `p95` becomes `None`\n- `once(page, ttl)`: returns an async function with the same input. The result lives for `ttl` seconds, and if many ask for the same slug together, **only one** computes. Each slug on its own, and an error is not stored"
+    },
+    "starter": "import asyncio, math, time\nfrom app.page import office_page\n\nasync def load(page, visitors):\n    await asyncio.gather(*(page(\"almadar\") for _ in range(visitors)))\n    return {\"p95\": 0, \"failed\": 0}\n\ndef once(page, ttl):\n    return page\n\nprint(\"before:\", asyncio.run(load(office_page, 100)))\nprint(\"after: \", asyncio.run(load(once(office_page, 60), 100)))\n",
+    "files": {
+     "app/page.py": "import asyncio\n\ncalls = 0\n_pools = {}\n\ndef pool():\n    \"\"\"10 database connections. asyncio wants one pool per event loop.\"\"\"\n    return _pools.setdefault(asyncio.get_running_loop(), asyncio.Semaphore(10))\n\nasync def office_page(slug):\n    \"\"\"0.2 seconds of work, and only 10 at the same time.\"\"\"\n    global calls\n    async with pool():\n        calls += 1\n        await asyncio.sleep(0.2)\n    return f\"<h1>{slug}</h1>\"\n"
+    },
+    "checks": "import app.page as _p\n_run = asyncio.run\nT(\"100 زائر: p95 ثانيتين\", lambda: _run(load(office_page, 100)) == {\"p95\": 2.0, \"failed\": 0})\nT(\"10 زوار: 0.2\", lambda: _run(load(office_page, 10)) == {\"p95\": 0.2, \"failed\": 0})\ndef _flaky():\n    n = {\"i\": 0}\n    async def page(slug):\n        n[\"i\"] += 1; me = n[\"i\"]; await asyncio.sleep(0.1 * me)\n        if me % 2: raise ConnectionError(\"x\")\n    return page\nT(\"الفاشلين بيتعدّوا والباقي يكمّل\", lambda: _run(load(_flaky(), 10)) == {\"p95\": 1.0, \"failed\": 5})\nasync def _boom(slug): raise ConnectionError(\"x\")\nT(\"كلهم وقعوا\", lambda: _run(load(_boom, 5)) == {\"p95\": None, \"failed\": 5})\ndef _calls(f): n = _p.calls; r = f(); return r, _p.calls - n\nT(\"بعد once: الكل في 0.2 وحساب واحد\", lambda: _calls(lambda: _run(load(once(office_page, 60), 100))) == ({\"p95\": 0.2, \"failed\": 0}, 1), \"قفل لكل slug، وبعد ما تاخد القفل افحص الذاكرة تاني\")\nasync def _two():\n    f = once(office_page, 60); a, b, c = await asyncio.gather(f(\"a\"), f(\"b\"), f(\"a\")); return a, b, c\nT(\"كل مكتب بصفحته\", lambda: _calls(lambda: _run(_two())) == ((\"<h1>a</h1>\", \"<h1>b</h1>\", \"<h1>a</h1>\"), 2))\nasync def _ttl():\n    f = once(office_page, 60); await f(\"a\"); await asyncio.sleep(59); await f(\"a\"); await asyncio.sleep(2); await f(\"a\")\nT(\"بعد الصلاحية يحسب تاني\", lambda: _calls(lambda: _run(_ttl()))[1] == 2)\nasync def _err():\n    n = {\"i\": 0}\n    async def page(slug):\n        n[\"i\"] += 1\n        if n[\"i\"] == 1: raise ConnectionError(\"x\")\n        return \"ok\"\n    f = once(page, 60)\n    try: await f(\"a\")\n    except ConnectionError: pass\n    return await f(\"a\")\nT(\"الخطأ ما بيتخزنش ولا بيعلّق القفل\", lambda: _run(_err()) == \"ok\", \"async with lock:\")",
+    "checkLabels": {
+     "100 زائر: p95 ثانيتين": "100 visitors: p95 is two seconds",
+     "10 زوار: 0.2": "10 visitors: 0.2",
+     "الفاشلين بيتعدّوا والباقي يكمّل": "The failed ones are counted and the rest carry on",
+     "كلهم وقعوا": "All of them fell",
+     "بعد once: الكل في 0.2 وحساب واحد": "After once: everyone in 0.2 with one computation",
+     "قفل لكل slug، وبعد ما تاخد القفل افحص الذاكرة تاني": "A lock for each slug, and once you have the lock check the memory again",
+     "كل مكتب بصفحته": "Every office with its own page",
+     "بعد الصلاحية يحسب تاني": "After it expires it computes again",
+     "الخطأ ما بيتخزنش ولا بيعلّق القفل": "An error is not stored and does not hang the lock"
+    },
+    "solution": "import asyncio, math, time\nfrom collections import defaultdict\nfrom app.page import office_page\n\nasync def load(page, visitors):\n    times, failed = [], 0\n\n    async def visit():\n        nonlocal failed\n        start = time.monotonic()\n        try:\n            await page(\"almadar\")\n            times.append(time.monotonic() - start)\n        except Exception:\n            failed += 1\n\n    await asyncio.gather(*(visit() for _ in range(visitors)))\n    times.sort()\n    p95 = round(times[math.ceil(0.95 * len(times)) - 1], 2) if times else None\n    return {\"p95\": p95, \"failed\": failed}\n\ndef once(page, ttl):\n    saved, locks = {}, defaultdict(asyncio.Lock)\n\n    async def cached(slug):\n        async with locks[slug]:\n            if slug in saved and time.monotonic() < saved[slug][0]:\n                return saved[slug][1]\n            result = await page(slug)\n            saved[slug] = (time.monotonic() + ttl, result)\n            return result\n    return cached\n\nprint(\"before:\", asyncio.run(load(office_page, 100)))\nprint(\"after: \", asyncio.run(load(once(office_page, 60), 100)))\n",
+    "hints": [
+     {
+      "ar": "دالة صغيرة `visit()` جوه `load` بتقيس وتمسك الخطأ، و`gather` عليهم.",
+      "en": "A small function `visit()` inside `load` measures and catches the error, with a `gather` over them."
+     },
+     {
+      "ar": "`once`: قاموس `saved` وقاموس أقفال `defaultdict(asyncio.Lock)`.",
+      "en": "`once`: a dictionary `saved` and a dictionary of locks `defaultdict(asyncio.Lock)`."
+     },
+     {
+      "ar": "جوه القفل: موجود وساري؟ رجّعه. غير كده احسب وخزّن وقت الانتهاء.",
+      "en": "Inside the lock: is it there and still valid? Return it. Otherwise compute, and store the time it ends."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "100 واحد في المطعم طلبوا نفس شوربة اليوم. طباخ بيعمل 100 حلّة صغيرة ورا بعض؟ لأ، حلّة واحدة كبيرة، والكل بياخد منها في نفس الدقيقة.",
+     "en": "100 people in a restaurant ordered the same soup of the day. Does the cook make 100 small pots one after another? No, one big pot, and everyone gets some of it in the same minute."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "عندك 3 نسخ من السيرفر. `once` كفاية؟",
+     "en": "You have 3 copies of the server. Is `once` enough?"
+    },
+    "options": [
+     {
+      "ar": "لأ خالص",
+      "en": "Not at all"
+     },
+     {
+      "ar": "كل نسخة هتحسب مرة: 3 حسابات بدل 100. ولو عايز واحدة، القفل في Redis",
+      "en": "Each copy computes once: 3 computations instead of 100. And if you want only one, the lock goes in Redis"
+     },
+     {
+      "ar": "آه، حساب واحد في الكل",
+      "en": "Yes, one computation for all of them"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "أسبوع 15: `SET key NX EX`.",
+     "en": "Week 15: `SET key NX EX`."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "اختبار حمل، وطابور الاتصالات، وsingle flight.",
+     "en": "A load test, the connection queue, and single flight."
+    },
+    "inYourProject": {
+     "ar": "جرّب k6 على صفحة مكتب في نسختك التجريبية، واكتب رقم الخنقة.",
+     "en": "Try k6 on an office page in your trial version, and write down the number where it chokes."
+    },
+    "next": {
+     "ar": "نرتّب يوم الإطلاق.",
+     "en": "We arrange the launch day."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-26-3",
+   "kind": "order",
+   "minutes": 7,
+   "title": {
+    "ar": "ترتيب يوم الإطلاق",
+    "en": "The order of the launch day"
+   },
+   "goal": {
+    "ar": "خطة هادية تمشي عليها وإنت متوتر.",
+    "en": "A calm plan to walk through while you are nervous."
+   },
+   "explain": {
+    "ar": "يوم الإطلاق دماغك مش هتبقى رايقة. فالقرارات تتاخد **قبلها** وتتكتب.\n\nورقة اسمها **runbook**: \"لو حصل كذا، أول خطوة كذا\". مش شرح، أوامر جاهزة للنسخ. اللي هيقراها إنت الساعة 3 الفجر.\n\nو3 قواعد للترتيب:\n\n- **الرجوع قبل التقدّم**: قبل أي خطوة، تعرف ترجع منها إزاي\n- **صغير قبل كبير**: مكتبين قبل 18\n- **قيس بين الخطوات**: كل خطوة وراها فحص، مش إحساس\n\nومتطلقش يوم الخميس.",
+    "en": "On launch day your head will not be clear. So the decisions are made **before it** and written down.\n\nA sheet called a **runbook**: \"if this happens, the first step is that\". Not an explanation, commands ready to copy. The one who reads it is you at 3 in the morning.\n\nAnd 3 rules for the order:\n\n- **The way back before the way forward**: before any step, know how to come back from it\n- **Small before big**: two offices before 18\n- **Measure between steps**: every step is followed by a check, not a feeling\n\nAnd do not launch on a Thursday."
+   },
+   "demo": {
+    "code": "RUNBOOK = {\n    \"errors after a release\": [\"deploy.sh LAST_GOOD_SHA\", \"then read the logs\"],\n    \"database does not answer\": [\"check Neon status\", \"show the maintenance page\", \"do not restart in a loop\"],\n    \"one office floods us\": [\"suspend it from the admin\", \"then call them\"],\n    \"a secret leaked\": [\"revoke it now\", \"deploy the new one\", \"read who used it\"],\n}\n\nfor problem, steps in RUNBOOK.items():\n    print(problem.upper())\n    for number, step in enumerate(steps, 1):\n        print(f\"  {number}. {step}\")\n",
+    "language": "python",
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "رتّب يوم الإطلاق من أول ورقة لحد الرسالة للكل.",
+     "en": "Order the launch day from the first sheet to the message to everyone."
+    },
+    "correctOrder": [
+     {
+      "ar": "اكتب الـ runbook، وحدد مين بيقرر الرجوع",
+      "en": "Write the runbook, and decide who makes the call to go back"
+     },
+     {
+      "ar": "خد نسخة احتياطية ورجّعها على داتابيز تجربة",
+      "en": "Take a backup and restore it into a trial database"
+     },
+     {
+      "ar": "طبّق الـ migrations على الإنتاج",
+      "en": "Apply the migrations to production"
+     },
+     {
+      "ar": "انشر الكود الجديد بـ SHA معروف",
+      "en": "Deploy the new code with a known SHA"
+     },
+     {
+      "ar": "شغّل smoke test من بره",
+      "en": "Run the smoke test from outside"
+     },
+     {
+      "ar": "افتح لمكتبين أصحابك بس، وراقب يوم كامل",
+      "en": "Open for two friendly offices only, and watch for a whole day"
+     },
+     {
+      "ar": "صلّح اللي ظهر، وانشره بنفس الخط",
+      "en": "Fix what showed up, and deploy it with the same pipeline"
+     },
+     {
+      "ar": "افتح للكل وابعت الرسالة",
+      "en": "Open for everyone and send the message"
+     }
+    ],
+    "orderReasons": [
+     {
+      "ar": "الورقة الأول: لو أي خطوة وقعت، محتاجها ساعتها.",
+      "en": "The sheet first: if any step falls, that is when you need it."
+     },
+     {
+      "ar": "النسخة قبل ما تلمس أي جدول.",
+      "en": "The backup before you touch any table."
+     },
+     {
+      "ar": "الجداول قبل الكود اللي بيستخدمها، وبعد النسخة الاحتياطية.",
+      "en": "Tables before the code that uses them, and after the backup."
+     },
+     {
+      "ar": "الكود بعد الجداول، وبرقم تعرف ترجعله.",
+      "en": "The code after the tables, with a number you know how to go back to."
+     },
+     {
+      "ar": "الفحص على طول بعد النشر، وقبل أي مستخدم.",
+      "en": "The check right after the deploy, and before any user."
+     },
+     {
+      "ar": "ناس حقيقيين بس قليلين، بعد ما الفحص يعدّي.",
+      "en": "Real people but only a few, after the check passes."
+     },
+     {
+      "ar": "التصليح بعد ما ناس حقيقيين يستخدموه، وبنفس خط النشر.",
+      "en": "The fix comes after real people have used it, and with the same deploy pipeline."
+     },
+     {
+      "ar": "الرسالة للكل آخر حاجة، عشان مالهاش رجوع.",
+      "en": "The message to everyone comes last, because it cannot be taken back."
+     }
+    ],
+    "hints": [
+     {
+      "ar": "اسأل عند كل خطوة: لو وقعت هنا، أرجع لإيه؟",
+      "en": "At every step ask: if it falls here, what do I go back to?"
+     },
+     {
+      "ar": "اللي مالوش رجوع (الرسالة للكل) آخر واحد.",
+      "en": "What cannot be taken back (the message to everyone) comes last."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "إقلاع طيارة: الطيار عارف يطير من 20 سنة، ولسه بيقرا القايمة بصوت عالي كل مرة. مش عشان بينسى، عشان اليوم اللي هينسى فيه مش هيبقى معلّم على التقويم.",
+     "en": "A plane taking off: the pilot has been flying for 20 years, and he still reads the list out loud every time. Not because he forgets, but because the day he forgets will not be marked on the calendar."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "أحسن يوم للإطلاق؟",
+     "en": "The best day to launch?"
+    },
+    "options": [
+     {
+      "ar": "الخميس بالليل قبل الإجازة",
+      "en": "Thursday night before the weekend"
+     },
+     {
+      "ar": "أول الأسبوع الصبح، وإنت فاضي اليوم ده واللي بعده",
+      "en": "The start of the week in the morning, when you are free that day and the next"
+     },
+     {
+      "ar": "أول ما تخلص الكود",
+      "en": "The moment the code is done"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الأعطال بتظهر في أول 24 ساعة، فخليهم وإنت صاحي.",
+     "en": "Faults show up in the first 24 hours, so let them come while you are awake."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "runbook، وإطلاق على مراحل، وفحص بين الخطوات.",
+     "en": "A runbook, a launch in stages, and a check between steps."
+    },
+    "inYourProject": {
+     "ar": "نفس الترتيب لأي ميزة كبيرة في AqarFinder.",
+     "en": "The same order for any big feature in AqarFinder."
+    },
+    "next": {
+     "ar": "السكريبت اللي بيقول \"كله تمام\".",
+     "en": "The script that says \"all is well\"."
+    }
+   }
+  },
+  {
+   "id": "py-26-4",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "اختبار الدخان",
+    "en": "The smoke test"
+   },
+   "goal": {
+    "ar": "بعد كل نشر، 6 أسئلة في ثانية واحدة.",
+    "en": "After every deploy, 6 questions in one second."
+   },
+   "explain": {
+    "ar": "لما بتوصّل كهربا لأول مرة، بتشغّلها وتبص: فيه دخان؟ مش بتختبر كل لمبة. **smoke test** كده: مش بديل للاختبارات، ده آخر سؤال بعد النشر: \"النسخة اللي على الإنترنت **دلوقتي** عايشة؟\".\n\nبيشتغل من بره، على العنوان الحقيقي، وبيمسك اللي اختبارات الـ CI عمرها ما تشوفه: متغير بيئة ناقص، شهادة، أو داتابيز مش متوصلة.\n\nوعشان كل واحد فيه 6 أسئلة مش سؤال: عايز تعرف **كل** اللي واقع في مرة، مش أول واحد بس. فكل فحص لوحده، وغلطته ما توقفش الباقي.",
+    "en": "When you connect electricity for the first time, you switch it on and look: is there smoke? You do not test every bulb. A **smoke test** is the same: it does not replace the tests, it is the last question after the deploy: \"is the version on the internet **right now** alive?\".\n\nIt runs from outside, on the real address, and catches what CI tests can never see: a missing environment variable, a certificate, or a database that is not connected.\n\nAnd since it is 6 questions and not one: you want to know **everything** that is down at once, not just the first. So each check stands alone, and its failure does not stop the rest."
+   },
+   "demo": {
+    "code": "import httpx\n\ndef check(name, question):\n    try:\n        ok = question()\n    except Exception as problem:\n        ok, name = False, f\"{name} ({type(problem).__name__})\"\n    print(\"ok  \" if ok else \"FAIL\", name)\n    return ok\n\nanswers = {\"health\": {\"status\": \"ok\"}, \"listings\": None}\ncheck(\"health\", lambda: answers[\"health\"][\"status\"] == \"ok\")\ncheck(\"search\", lambda: len(answers[\"listings\"]) > 0)       # crashes, and we go on\ncheck(\"photos\", lambda: answers[\"photos\"])\n",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `smoke(client)` ترجّع لستة بأسماء المشاكل **بالترتيب ده**، وفاضية لو كله سليم:\n- `health`: `/health/ready` لازم 200\n- `search`: `/v1/listings?limit=1` لازم 200 و`items` لستة\n- `errors`: `/v1/offices/no-such-office` لازم 404 و`error.code` بقيمة `not_found`\n- `auth`: `/v1/office/leads` من غير هوية لازم 401\n- `headers`: رد البحث فيه `strict-transport-security`\n- `docs`: `/docs` لازم 404\n\nأي خطأ جوه فحص (زي `httpx.ConnectError`) معناه إن الفحص ده بس فشل.",
+     "en": "Write `smoke(client)` that returns a list of the names of the problems **in this order**, and empty if all is well:\n- `health`: `/health/ready` must be 200\n- `search`: `/v1/listings?limit=1` must be 200 and `items` a list\n- `errors`: `/v1/offices/no-such-office` must be 404 with `error.code` set to `not_found`\n- `auth`: `/v1/office/leads` without an identity must be 401\n- `headers`: the search answer has `strict-transport-security`\n- `docs`: `/docs` must be 404\n\nAny error inside a check (like `httpx.ConnectError`) means that only that check failed."
+    },
+    "starter": "import httpx\nfrom app.fake import deploy\n\ndef smoke(client):\n    problems = []\n    if client.get(\"/health/ready\").status_code != 200:\n        problems.append(\"health\")\n    return problems\n\nprint(\"good release:\", smoke(deploy()))\nprint(\"bad release: \", smoke(deploy(\"search\", \"auth\")))\n",
+    "files": {
+     "app/fake.py": "from fastapi import FastAPI, HTTPException, Response\nfrom fastapi.responses import JSONResponse, PlainTextResponse\nfrom fastapi.testclient import TestClient\n\ndef deploy(*broken):\n    \"\"\"A pretend release. Name what is wrong with it.\"\"\"\n    app = FastAPI(docs_url=\"/docs\" if \"docs\" in broken else None)\n\n    @app.get(\"/health/ready\")\n    def ready():\n        return JSONResponse({\"status\": \"ok\"}, 503 if \"health\" in broken else 200)\n\n    @app.get(\"/v1/listings\")\n    def listings(response: Response, limit: int = 20):\n        if \"headers\" not in broken:\n            response.headers[\"Strict-Transport-Security\"] = \"max-age=31536000\"\n        if \"search\" in broken:\n            return PlainTextResponse(\"<html>maintenance</html>\")\n        return {\"items\": [], \"next\": None}\n\n    @app.get(\"/v1/offices/{slug}\")\n    def office(slug: str):\n        if \"errors\" in broken:\n            raise HTTPException(404)\n        return JSONResponse({\"error\": {\"code\": \"not_found\", \"message\": \"No such office\"}}, 404)\n\n    @app.get(\"/v1/office/leads\")\n    def leads():\n        if \"auth\" in broken:\n            return []\n        raise HTTPException(401)\n\n    return TestClient(app, raise_server_exceptions=False)\n"
+    },
+    "checks": "_ALL = [\"health\", \"search\", \"errors\", \"auth\", \"headers\", \"docs\"]\nT(\"نسخة سليمة: لستة فاضية\", lambda: smoke(deploy()) == [])\nT(\"بيمسك health\", lambda: smoke(deploy(\"health\")) == [\"health\"])\nT(\"بيمسك search (HTML بدل JSON)\", lambda: \"search\" in smoke(deploy(\"search\")) and \"health\" not in smoke(deploy(\"search\")), \"json() بترمي خطأ مع HTML: امسكه\")\nT(\"بيمسك errors\", lambda: smoke(deploy(\"errors\")) == [\"errors\"], \"404 لوحدها مش كفاية، افحص error.code\")\nT(\"بيمسك auth\", lambda: smoke(deploy(\"auth\")) == [\"auth\"])\nT(\"بيمسك headers\", lambda: smoke(deploy(\"headers\")) == [\"headers\"])\nT(\"بيمسك docs\", lambda: smoke(deploy(\"docs\")) == [\"docs\"])\nT(\"كل المشاكل مع بعض وبالترتيب\", lambda: smoke(deploy(*_ALL)) == _ALL)\nclass _Dead:\n    def get(self, *a, **k): raise httpx.ConnectError(\"refused\")\nT(\"سيرفر ميت: الستة\", lambda: smoke(_Dead()) == _ALL)",
+    "checkLabels": {
+     "نسخة سليمة: لستة فاضية": "A healthy version: an empty list",
+     "بيمسك health": "It catches health",
+     "بيمسك search (HTML بدل JSON)": "It catches search (HTML instead of JSON)",
+     "json() بترمي خطأ مع HTML: امسكه": "json() raises an error with HTML: catch it",
+     "بيمسك errors": "It catches errors",
+     "404 لوحدها مش كفاية، افحص error.code": "404 alone is not enough, check error.code",
+     "بيمسك auth": "It catches auth",
+     "بيمسك headers": "It catches headers",
+     "بيمسك docs": "It catches docs",
+     "كل المشاكل مع بعض وبالترتيب": "All the problems together and in order",
+     "سيرفر ميت: الستة": "A dead server: all six"
+    },
+    "solution": "import httpx\nfrom app.fake import deploy\n\ndef smoke(client):\n    get = client.get\n    checks = {\n        \"health\": lambda: get(\"/health/ready\").status_code == 200,\n        \"search\": lambda: isinstance(get(\"/v1/listings?limit=1\").json()[\"items\"], list),\n        \"errors\": lambda: get(\"/v1/offices/no-such-office\").json()[\"error\"][\"code\"] == \"not_found\",\n        \"auth\": lambda: get(\"/v1/office/leads\").status_code == 401,\n        \"headers\": lambda: \"strict-transport-security\" in get(\"/v1/listings?limit=1\").headers,\n        \"docs\": lambda: get(\"/docs\").status_code == 404,\n    }\n    problems = []\n    for name, question in checks.items():\n        try:\n            ok = question()\n        except Exception:\n            ok = False\n        if not ok:\n            problems.append(name)\n    return problems\n\nprint(\"good release:\", smoke(deploy()))\nprint(\"bad release: \", smoke(deploy(\"search\", \"auth\")))\n",
+    "hints": [
+     {
+      "ar": "قاموس اسم الفحص وقدامه `lambda` بترجّع True أو False، ولوب واحد عليهم.",
+      "en": "A dictionary with the name of each check and a `lambda` that returns True or False, and one loop over them."
+     },
+     {
+      "ar": "الـ try جوه اللوب، فغلطة فحص ما توقفش اللي بعده.",
+      "en": "The try goes inside the loop, so one check's error does not stop the next."
+     },
+     {
+      "ar": "`isinstance(get(\"/v1/listings?limit=1\").json()[\"items\"], list)`",
+      "en": "`isinstance(get(\"/v1/listings?limit=1\").json()[\"items\"], list)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "دكتور في الاستقبال: نبض، ضغط، حرارة، عينين. 30 ثانية. مش هيعرف يقولك عندك إيه، بس هيعرف فورًا لو لازم تدخل الطوارئ.",
+     "en": "A doctor at the reception: pulse, pressure, temperature, eyes. 30 seconds. He cannot tell you what you have, but he knows at once if you must go to emergency."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "الـ smoke test لقى مشكلة بعد النشر. خط النشر يعمل إيه؟",
+     "en": "The smoke test found a problem after the deploy. What does the deploy pipeline do?"
+    },
+    "options": [
+     {
+      "ar": "يبعت إيميل ويكمّل",
+      "en": "It sends an email and carries on"
+     },
+     {
+      "ar": "يرجّع النسخة القديمة لوحده، وبعدها يبعت",
+      "en": "It brings the old version back by itself, and then sends one"
+     },
+     {
+      "ar": "يعيد النشر",
+      "en": "It deploys again"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "حطه في `deploy.sh` بعد `up --wait`: فشل = رجوع.",
+     "en": "Put it in `deploy.sh` after `up --wait`: a failure = going back."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "6 أسئلة من بره، وكل فحص لوحده.",
+     "en": "6 questions from outside, and each check stands alone."
+    },
+    "inYourProject": {
+     "ar": "شغّله كل 5 دقايق على AqarFinder كمان، مش بعد النشر بس.",
+     "en": "Run it every 5 minutes on AqarFinder too, not only after a deploy."
+    },
+    "next": {
+     "ar": "فاضل ورقة بيضا.",
+     "en": "A blank page is left."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "httpx"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-26-5",
+   "kind": "code",
+   "minutes": 25,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع التخرج: ورقة بيضا",
+    "en": "Graduation project: a blank page"
+   },
+   "goal": {
+    "ar": "منصة كاملة من ملف فاضي، من غير شرح.",
+    "en": "A whole platform from an empty file, with no explanation."
+   },
+   "explain": {
+    "ar": "مفيش فكرة جديدة هنا. فيه ورقة مطلوب، وملف فاضي، وإنت.\n\nالترتيب اللي بينفع مع أي مشروع:\n\n1. ظرف الأخطاء والدخول الأول. كل حاجة بعدهم بتعتمد عليهم\n2. مسار واحد، وشغّله، وبعدين التاني\n3. لما تتلخبط: اكتب بالكلام إيه اللي المفروض يحصل، سطر سطر، وبعدين حوّله كود\n\nمش لازم في مرة واحدة. الكود بيتحفظ لوحده. ولو وقفت، ارجع للدور اللي فيه الفكرة: ده مش غش، ده الشغل.\n\nلما الاختبارات تخضرّ كلها، هتكون كتبت بإيدك اللي في أول الكورس كان شكله لغة تانية.",
+    "en": "There is no new idea here. There is a sheet with the request, an empty file, and you.\n\nThe order that works for any project:\n\n1. The error envelope and the login first. Everything after them depends on them\n2. One path, run it, and then the next\n3. When you get lost: write in words what should happen, line by line, and then turn it into code\n\nIt does not have to be in one go. The code saves itself. And if you get stuck, go back to the floor that has the idea: that is not cheating, that is the job.\n\nWhen all the tests turn green, you will have written with your own hands what looked like another language at the start of the course."
+   },
+   "demo": {
+    "code": "# floor 1, twenty-five weeks ago\nrooms = 3\nprice = 420\nad = f\"{rooms} rooms for {price} KWD\"\nprint(ad)\n\n# floor 26: turn the page, the file is empty\n",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "**دار المصغّرة** في ملف واحد وفي الذاكرة. الجاهز بس `office_of(token)` بترجّع اسم المكتب أو None.\n\n- `POST /v1/office/listings` بـ Bearer: `title` من 3 لـ 120 بعد شيل المسافات، و`area`، و`price` رقم صحيح موجب. 201 بـ `{\"id\", \"status\": \"draft\"}`\n- `POST /v1/office/listings/{id}/publish`: مش بتاعه 404، منشور أصلًا 409، غير كده 200 بـ `{\"id\", \"status\": \"active\"}`\n- `GET /v1/listings`: النشط بس، الأحدث الأول. فلاتر `area` و`max_price` (موجب)، و`limit` من 1 لـ 50 افتراضيه 20. كل إعلان `id` و`title` و`area` و`price` و`office` بس\n- `POST /v1/leads`: `listing_id`، و`name` من 2 لـ 60، و`phone` كويتي 8 أرقام بأي شكل (`+965 5551 2345`). 201 بـ `{\"status\": \"new\"}`. إعلان مش نشط أو وهمي 404، ونفس التليفون على نفس الإعلان 409\n- `GET /v1/office/leads`: طلبات المكتب ده بس، الأحدث الأول: `name` و`phone` (8 أرقام) و`listing` (العنوان)\n- **كل** الأخطاء (401 و404 و409 و422) بالشكل `{\"error\": {\"code\": \"...\", \"message\": \"...\"}}`، و422 كودها `invalid_input`",
+     "en": "A **mini Dar** in one file and in memory. The only ready thing is `office_of(token)`, which returns the office name or None.\n\n- `POST /v1/office/listings` with a Bearer: `title` from 3 to 120 after removing the spaces, `area`, and `price` a positive whole number. 201 with `{\"id\", \"status\": \"draft\"}`\n- `POST /v1/office/listings/{id}/publish`: not theirs 404, already published 409, otherwise 200 with `{\"id\", \"status\": \"active\"}`\n- `GET /v1/listings`: only the active ones, newest first. Filters `area` and `max_price` (positive), and `limit` from 1 to 50 with default 20. Each listing has only `id`, `title`, `area`, `price` and `office`\n- `POST /v1/leads`: `listing_id`, `name` from 2 to 60, and `phone` a Kuwaiti number of 8 digits in any shape (`+965 5551 2345`). 201 with `{\"status\": \"new\"}`. A listing that is not active or does not exist 404, and the same phone on the same listing 409\n- `GET /v1/office/leads`: only this office's requests, newest first: `name`, `phone` (8 digits) and `listing` (the title)\n- **All** the errors (401, 404, 409 and 422) have the shape `{\"error\": {\"code\": \"...\", \"message\": \"...\"}}`, and the code of 422 is `invalid_input`"
+    },
+    "starter": "from fastapi import FastAPI\nfrom fastapi.testclient import TestClient\nfrom app.auth import office_of\n\napp = FastAPI(title=\"Dar\")\n\n# your platform starts here\n\n\nclient = TestClient(app)\nprint(client.get(\"/v1/listings\").json())\n",
+    "files": {
+     "app/auth.py": "def office_of(token: str | None) -> str | None:\n    return {\"key-almadar\": \"almadar\", \"key-sedra\": \"sedra\"}.get(token or \"\")\n"
+    },
+    "checks": "from fastapi.testclient import TestClient as _TC\n_c = _TC(app, raise_server_exceptions=False)\n_h = lambda w: {\"Authorization\": f\"Bearer key-{w}\"} if w else {}\ndef _add(w, title=\"Sea view flat\", area=\"Hawally\", price=450): return _c.post(\"/v1/office/listings\", json={\"title\": title, \"area\": area, \"price\": price}, headers=_h(w))\n_pub = lambda w, i: _c.post(f\"/v1/office/listings/{i}/publish\", headers=_h(w))\n_lead = lambda i, name=\"Sara\", phone=\"+965 5551 2345\": _c.post(\"/v1/leads\", json={\"listing_id\": i, \"name\": name, \"phone\": phone})\n_code = lambda r: (r.status_code, r.json().get(\"error\", {}).get(\"code\"), bool(r.json().get(\"error\", {}).get(\"message\")))\n_a = _add(\"almadar\"); _ia = _a.json().get(\"id\")\nT(\"إضافة إعلان: 201 ومسودة\", lambda: (_a.status_code, _a.json()) == (201, {\"id\": _ia, \"status\": \"draft\"}) and isinstance(_ia, int))\nT(\"المسودة مش في البحث\", lambda: _c.get(\"/v1/listings\").json() == [])\nT(\"من غير دخول 401 بالظرف\", lambda: _code(_add(None))[0] == 401 and _code(_add(None))[1:] != (None, False) and _code(_add(\"ghost\"))[0] == 401)\nT(\"بيانات غلط 422 بالظرف\", lambda: [_code(r) for r in (_add(\"almadar\", title=\"  a \"), _add(\"almadar\", price=0), _add(\"almadar\", price=\"cheap\"))] == [(422, \"invalid_input\", True)] * 3)\nT(\"نشر بتاعه، ومرتين 409\", lambda: (_pub(\"almadar\", _ia).json(), _code(_pub(\"almadar\", _ia))[0]) == ({\"id\": _ia, \"status\": \"active\"}, 409))\n_ib = _add(\"sedra\", \"Family villa\", \"Salmiya\", 1500).json().get(\"id\"); _ic = _add(\"almadar\", \"  Studio  \", \"Hawally\", 220).json().get(\"id\")\nT(\"نشر بتاع غيره 404\", lambda: _code(_pub(\"almadar\", _ib))[0] == 404 and _code(_pub(\"sedra\", 999))[0] == 404)\n_pub(\"sedra\", _ib); _pub(\"almadar\", _ic)\n_ids = lambda q=\"\": [x[\"id\"] for x in _c.get(\"/v1/listings\" + q).json()]\nT(\"البحث: الأحدث الأول\", lambda: _ids() == [_ic, _ib, _ia])\nT(\"الحقول الخمسة بس، والعنوان من غير مسافات\", lambda: _c.get(\"/v1/listings?max_price=300\").json() == [{\"id\": _ic, \"title\": \"Studio\", \"area\": \"Hawally\", \"price\": 220, \"office\": \"almadar\"}])\nT(\"الفلاتر والحد\", lambda: (_ids(\"?area=Hawally\"), _ids(\"?area=Hawally&max_price=300\"), _ids(\"?limit=1\")) == ([_ic, _ia], [_ic], [_ic]))\nT(\"حدود غلط 422\", lambda: [_code(_c.get(\"/v1/listings\" + q))[:2] for q in (\"?limit=51\", \"?limit=0\", \"?max_price=0\")] == [(422, \"invalid_input\")] * 3)\nT(\"طلب عميل\", lambda: (lambda r: (r.status_code, r.json()))(_lead(_ia)) == (201, {\"status\": \"new\"}))\nT(\"نفس التليفون بشكل تاني 409\", lambda: _code(_lead(_ia, phone=\"0096555512345\"))[0] == 409)\nT(\"ونفسه على إعلان تاني عادي\", lambda: _lead(_ic, phone=\"55512345\").status_code == 201)\n_id = _add(\"almadar\", \"Hidden shop\").json().get(\"id\")\nT(\"طلب على مسودة أو وهمي 404\", lambda: (_code(_lead(_id))[0], _code(_lead(999))[0]) == (404, 404))\nT(\"تليفون أو اسم غلط 422\", lambda: [_code(r)[:2] for r in (_lead(_ib, phone=\"123\"), _lead(_ib, phone=\"call me\"), _lead(_ib, name=\" \"))] == [(422, \"invalid_input\")] * 3)\n_lead(_ib, \"Mona\", \"99887766\")\n_mine = lambda w: _c.get(\"/v1/office/leads\", headers=_h(w)).json()\nT(\"طلبات المكتب: بتاعه بس والأحدث الأول\", lambda: _mine(\"almadar\") == [{\"name\": \"Sara\", \"phone\": \"55512345\", \"listing\": \"Studio\"}, {\"name\": \"Sara\", \"phone\": \"55512345\", \"listing\": \"Sea view flat\"}])\nT(\"وسدرة شايف بتاعه\", lambda: _mine(\"sedra\") == [{\"name\": \"Mona\", \"phone\": \"99887766\", \"listing\": \"Family villa\"}])\nT(\"والطلبات محتاجة دخول\", lambda: _code(_c.get(\"/v1/office/leads\"))[0] == 401)",
+    "checkLabels": {
+     "إضافة إعلان: 201 ومسودة": "Adding a listing: 201 and a draft",
+     "المسودة مش في البحث": "The draft is not in the search",
+     "من غير دخول 401 بالظرف": "Without a login: 401 in the envelope",
+     "بيانات غلط 422 بالظرف": "Wrong data: 422 in the envelope",
+     "نشر بتاعه، ومرتين 409": "Publishing its own, and twice gives 409",
+     "نشر بتاع غيره 404": "Publishing someone else's: 404",
+     "البحث: الأحدث الأول": "The search: newest first",
+     "الحقول الخمسة بس، والعنوان من غير مسافات": "Only the five fields, and the title without extra spaces",
+     "الفلاتر والحد": "The filters and the limit",
+     "حدود غلط 422": "Wrong limits: 422",
+     "طلب عميل": "A customer request",
+     "نفس التليفون بشكل تاني 409": "The same phone in another shape: 409",
+     "ونفسه على إعلان تاني عادي": "And the same one on another listing is fine",
+     "طلب على مسودة أو وهمي 404": "A request on a draft or one that does not exist: 404",
+     "تليفون أو اسم غلط 422": "A wrong phone or name: 422",
+     "طلبات المكتب: بتاعه بس والأحدث الأول": "The office's requests: only its own, newest first",
+     "وسدرة شايف بتاعه": "And Sedra sees its own",
+     "والطلبات محتاجة دخول": "And the requests need a login"
+    },
+    "preview": {
+     "type": "phoneList",
+     "expression": "[{\"id\": 3, \"title\": \"Studio\", \"area\": \"Hawally\", \"price\": 220, \"status\": \"active\"}, {\"id\": 1, \"title\": \"Sea view flat\", \"area\": \"Hawally\", \"price\": 450, \"status\": \"active\"}]",
+     "t": "Dar"
+    },
+    "solution": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, Header, Query\nfrom fastapi.exceptions import RequestValidationError\nfrom fastapi.responses import JSONResponse\nfrom fastapi.testclient import TestClient\nfrom pydantic import AfterValidator, BaseModel, ConfigDict, Field\nfrom app.auth import office_of\n\napp = FastAPI(title=\"Dar\")\nlistings: dict[int, dict] = {}\nleads: list[dict] = []\n\n# ---- errors, one shape ----\nclass AppError(Exception):\n    def __init__(self, status, code, message):\n        self.status, self.code, self.message = status, code, message\n\ndef envelope(status, code, message):\n    return JSONResponse({\"error\": {\"code\": code, \"message\": message}}, status)\n\n@app.exception_handler(AppError)\ndef ours(request, exc):\n    return envelope(exc.status, exc.code, exc.message)\n\n@app.exception_handler(RequestValidationError)\ndef invalid(request, exc):\n    return envelope(422, \"invalid_input\", \"Check your data\")\n\n# ---- who is asking ----\ndef current_office(authorization: Annotated[str | None, Header()] = None) -> str:\n    office = office_of((authorization or \"\").removeprefix(\"Bearer \"))\n    if office is None:\n        raise AppError(401, \"not_signed_in\", \"Please sign in\")\n    return office\n\nMyOffice = Annotated[str, Depends(current_office)]\n\n# ---- what comes in ----\ndef kuwaiti(raw: str) -> str:\n    digits = \"\".join(ch for ch in raw if ch.isdigit())\n    if len(digits) > 8:\n        digits = digits.removeprefix(\"00\").removeprefix(\"965\")\n    if len(digits) != 8:\n        raise ValueError(\"Not a Kuwaiti phone\")\n    return digits\n\nclass ListingIn(BaseModel):\n    model_config = ConfigDict(str_strip_whitespace=True)\n    title: str = Field(min_length=3, max_length=120)\n    area: str = Field(min_length=1)\n    price: int = Field(gt=0)\n\nclass LeadIn(BaseModel):\n    model_config = ConfigDict(str_strip_whitespace=True)\n    listing_id: int\n    name: str = Field(min_length=2, max_length=60)\n    phone: Annotated[str, AfterValidator(kuwaiti)]\n\n# ---- the office ----\n@app.post(\"/v1/office/listings\", status_code=201)\ndef add_listing(data: ListingIn, office: MyOffice):\n    ad = {\"id\": len(listings) + 1, **data.model_dump(), \"office\": office, \"status\": \"draft\"}\n    listings[ad[\"id\"]] = ad\n    return {\"id\": ad[\"id\"], \"status\": ad[\"status\"]}\n\n@app.post(\"/v1/office/listings/{listing_id}/publish\")\ndef publish(listing_id: int, office: MyOffice):\n    ad = listings.get(listing_id)\n    if ad is None or ad[\"office\"] != office:\n        raise AppError(404, \"not_found\", \"No such listing\")\n    if ad[\"status\"] == \"active\":\n        raise AppError(409, \"already_active\", \"It is already published\")\n    ad[\"status\"] = \"active\"\n    return {\"id\": ad[\"id\"], \"status\": ad[\"status\"]}\n\n@app.get(\"/v1/office/leads\")\ndef office_leads(office: MyOffice):\n    mine = [lead for lead in reversed(leads) if listings[lead[\"listing_id\"]][\"office\"] == office]\n    return [{\"name\": lead[\"name\"], \"phone\": lead[\"phone\"], \"listing\": listings[lead[\"listing_id\"]][\"title\"]} for lead in mine]\n\n# ---- the visitor ----\n@app.get(\"/v1/listings\")\ndef search(area: str | None = None, max_price: Annotated[int | None, Query(gt=0)] = None, limit: Annotated[int, Query(ge=1, le=50)] = 20):\n    found = [ad for ad in reversed(listings.values()) if ad[\"status\"] == \"active\"]\n    if area is not None:\n        found = [ad for ad in found if ad[\"area\"] == area]\n    if max_price is not None:\n        found = [ad for ad in found if ad[\"price\"] <= max_price]\n    return [{key: ad[key] for key in (\"id\", \"title\", \"area\", \"price\", \"office\")} for ad in found[:limit]]\n\n@app.post(\"/v1/leads\", status_code=201)\ndef add_lead(data: LeadIn):\n    ad = listings.get(data.listing_id)\n    if ad is None or ad[\"status\"] != \"active\":\n        raise AppError(404, \"not_found\", \"This listing is not available\")\n    if any(lead[\"listing_id\"] == data.listing_id and lead[\"phone\"] == data.phone for lead in leads):\n        raise AppError(409, \"duplicate\", \"You already asked about it\")\n    leads.append(data.model_dump())\n    return {\"status\": \"new\"}\n\nclient = TestClient(app)\nprint(client.get(\"/v1/listings\").json())\n",
+    "hints": [
+     {
+      "ar": "ابدأ بـ `AppError` والـ handler بتاعه (أسبوع 8)، وبعدها `current_office` من هيدر `Authorization` (أسبوع 12).",
+      "en": "Start with `AppError` and its handler (week 8), and then `current_office` from the `Authorization` header (week 12)."
+     },
+     {
+      "ar": "النماذج: `ConfigDict(str_strip_whitespace=True)` و`Field(min_length=3)`، والتليفون `Annotated[str, AfterValidator(kuwaiti)]`.",
+      "en": "The models: `ConfigDict(str_strip_whitespace=True)` and `Field(min_length=3)`, and the phone `Annotated[str, AfterValidator(kuwaiti)]`."
+     },
+     {
+      "ar": "القاعدة في كل مسار مكتب: `ad is None or ad[\"office\"] != office` يبقى 404.",
+      "en": "The rule in every office path: `ad is None or ad[\"office\"] != office` becomes 404."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "أول مرة تسوق من غير حد جنبك. نفس العربية ونفس الشارع، بس الصوت اللي كان بيقولك \"بص في المراية\" بقى جواك. ارجع للكود اللي كتبته في الأدوار اللي فاتت: إنت اللي كاتبه.",
+     "en": "The first time you drive with nobody beside you. The same car and the same street, but the voice that used to say \"check the mirror\" is now inside you. Go back to the code you wrote on the earlier floors: you are the one who wrote it."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "إيه أول حاجة هتضيفها عشان دي تبقى جاهزة للإنتاج؟",
+     "en": "What is the first thing you add to make this ready for production?"
+    },
+    "options": [
+     {
+      "ar": "ألوان",
+      "en": "Colours"
+     },
+     {
+      "ar": "داتابيز بقيود، لأن الذاكرة بتروح مع أول إعادة تشغيل",
+      "en": "A database with constraints, because memory is lost at the first restart"
+     },
+     {
+      "ar": "v2",
+      "en": "v2"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "وبعدها الدخول الحقيقي، والاختبارات، والخط. وكلهم عندك.",
+     "en": "And after it the real login, the tests and the pipeline. You have all of them."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "كل حاجة من دور 1 لدور 25، من غير ما حد يمسك إيدك.",
+     "en": "Everything from floor 1 to floor 25, with nobody holding your hand."
+    },
+    "inYourProject": {
+     "ar": "القطعة الجاية اللي ناقصة في AqarFinder: اكتبها كده، من ورقة مطلوب.",
+     "en": "The next piece missing in AqarFinder: write it this way, from a sheet with the request."
+    },
+    "next": {
+     "ar": "اختبار أخير، ومهمة أخيرة، والبرج يخلص.",
+     "en": "A last test, a last mission, and the tower is finished."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic"
+   ],
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-26-test-1",
+   "kind": "quiz",
+   "title": {
+    "ar": "الامتحان الأخير",
+    "en": "The final exam"
+   },
+   "task": {
+    "ar": "10 أسئلة من كل البرج. لازم كلهم صح.",
+    "en": "10 questions from the whole tower. All of them must be right."
+   },
+   "questions": [
+    {
+     "question": {
+      "ar": "`xs = xs.sort()` وبعدها `xs[0]`",
+      "en": "`xs = xs.sort()` and then `xs[0]`"
+     },
+     "options": [
+      {
+       "ar": "أصغر عنصر",
+       "en": "The smallest item"
+      },
+      {
+       "ar": "TypeError، لأن sort بترجّع None",
+       "en": "TypeError, because sort returns None"
+      },
+      {
+       "ar": "أكبر عنصر",
+       "en": "The largest item"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "دور 2.",
+      "en": "Floor 2."
+     }
+    },
+    {
+     "question": {
+      "ar": "POST نجح والرد ضاع، والتطبيق أعاد الطلب",
+      "en": "A POST succeeded, the answer got lost, and the app repeated the request"
+     },
+     "options": [
+      {
+       "ar": "مفيش مشكلة",
+       "en": "No problem"
+      },
+      {
+       "ar": "طلب مكرر إلا لو فيه Idempotency-Key أو قيد فريد",
+       "en": "A repeated request, unless there is an Idempotency-Key or a unique constraint"
+      },
+      {
+       "ar": "السيرفر يرفض لوحده",
+       "en": "The server refuses by itself"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "دور 6 ودور 23.",
+      "en": "Floor 6 and floor 23."
+     }
+    },
+    {
+     "question": {
+      "ar": "صفحة بتعمل 31 استعلام لـ 30 إعلان",
+      "en": "A page makes 31 queries for 30 listings"
+     },
+     "options": [
+      {
+       "ar": "محتاجة سيرفر أكبر",
+       "en": "It needs a bigger server"
+      },
+      {
+       "ar": "N+1: حمّل العلاقة مرة بـ selectinload أو joinedload",
+       "en": "N+1: load the relation once with selectinload or joinedload"
+      },
+      {
+       "ar": "محتاجة Redis",
+       "en": "It needs Redis"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "دور 10. الكاش بيخبّي المشكلة مش بيحلها.",
+      "en": "Floor 10. A cache hides the problem, it does not solve it."
+     }
+    },
+    {
+     "question": {
+      "ar": "مستخدم داخل وغيّر الرقم في الرابط فشاف طلبات مكتب تاني",
+      "en": "A logged-in user changed the number in the link and saw another office's requests"
+     },
+     "options": [
+      {
+       "ar": "XSS",
+       "en": "XSS"
+      },
+      {
+       "ar": "BOLA: المالك مش جوه الاستعلام",
+       "en": "BOLA: the owner is not inside the query"
+      },
+      {
+       "ar": "CORS",
+       "en": "CORS"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "دور 13. رقم واحد في OWASP.",
+      "en": "Floor 13. Number one in OWASP."
+     }
+    },
+    {
+     "question": {
+      "ar": "التعديل على `price` محتاج يبقى عمود جديد، والتطبيق القديم شغال",
+      "en": "The change to `price` needs a new column, and the old app is still running"
+     },
+     "options": [
+      {
+       "ar": "غيّر الاسم على طول",
+       "en": "Rename it right away"
+      },
+      {
+       "ar": "وسّع، انقل، ضيّق",
+       "en": "Expand, migrate, contract"
+      },
+      {
+       "ar": "وقّف الموقع ساعة",
+       "en": "Stop the site for an hour"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "دور 10.",
+      "en": "Floor 10."
+     }
+    },
+    {
+     "question": {
+      "ar": "مهمة Celery اتنفذت مرتين بعد عطل",
+      "en": "A Celery task ran twice after a crash"
+     },
+     "options": [
+      {
+       "ar": "غلطة في Celery",
+       "en": "A mistake in Celery"
+      },
+      {
+       "ar": "متوقع: مرة على الأقل. المهمة لازم تبقى idempotent",
+       "en": "Expected: at least once. The task must be idempotent"
+      },
+      {
+       "ar": "مستحيل",
+       "en": "Impossible"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "دور 16.",
+      "en": "Floor 16."
+     }
+    },
+    {
+     "question": {
+      "ar": "`f\"... WHERE slug = '{slug}'\"` في مسار عام",
+      "en": "`f\"... WHERE slug = '{slug}'\"` in a public path"
+     },
+     "options": [
+      {
+       "ar": "آمن لو slug قصير",
+       "en": "Safe if the slug is short"
+      },
+      {
+       "ar": "SQL injection: مدخلات منفصلة",
+       "en": "SQL injection: pass the inputs separately"
+      },
+      {
+       "ar": "بطيء بس",
+       "en": "Only slow"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "دور 18.",
+      "en": "Floor 18."
+     }
+    },
+    {
+     "question": {
+      "ar": "PostgreSQL مفتوح على الإنترنت رغم إن ufw قافل المنفذ",
+      "en": "PostgreSQL is open on the internet although ufw closes the port"
+     },
+     "options": [
+      {
+       "ar": "مستحيل",
+       "en": "Impossible"
+      },
+      {
+       "ar": "Docker نشر المنفذ بـ `ports`",
+       "en": "Docker published the port with `ports`"
+      },
+      {
+       "ar": "Caddy فتحه",
+       "en": "Caddy opened it"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "دور 20.",
+      "en": "Floor 20."
+     }
+    },
+    {
+     "question": {
+      "ar": "النسخة الجديدة بتطلّع أخطاء بعد 10 دقايق",
+      "en": "The new version gives errors after 10 minutes"
+     },
+     "options": [
+      {
+       "ar": "أصلّح على السيرفر",
+       "en": "I fix it on the server"
+      },
+      {
+       "ar": "أرجّع القديمة، وبعدها أحقق بأرقام الطلبات",
+       "en": "I bring the old one back, and then investigate with the request numbers"
+      },
+      {
+       "ar": "أستنى التقارير",
+       "en": "I wait for reports"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "دور 21 ودور 22.",
+      "en": "Floor 21 and floor 22."
+     }
+    },
+    {
+     "question": {
+      "ar": "زوّدت حقل جديد في رد `/v1`",
+      "en": "You added a new field to the answer of `/v1`"
+     },
+     "options": [
+      {
+       "ar": "محتاج v2",
+       "en": "It needs v2"
+      },
+      {
+       "ar": "آمن للتطبيقات القديمة",
+       "en": "Safe for the old apps"
+      },
+      {
+       "ar": "لازم أوقف القديم",
+       "en": "The old one must be stopped"
+      }
+     ],
+     "answer": 1,
+     "why": {
+      "ar": "دور 23.",
+      "en": "Floor 23."
+     }
+    }
+   ]
+  },
+  {
+   "id": "py-26-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "قرار الإطلاق",
+    "en": "The launch decision"
+   },
+   "task": {
+    "ar": "اكتب `verdict(report)` بتاخد أرقام آخر يوم وترجّع `(\"GO\", [])` أو `(\"NO GO\", reasons)` بالأسباب بالترتيب ده:\n- `error_rate` 0.01 أو أكتر: `errors`\n- `p95_ms` أكتر من 800: `slow`\n- `open_doors` أو `smoke` فيهم أي حاجة: `open doors` و`smoke`\n- `backup_hours` أكتر من 24: `old backup`\n- `restore_days` أكتر من 30 أو `None`: `restore never tested`\n- أي مفتاح ناقص في التقرير: `missing: name`. اللي ما اتقاسش مش سليم\n\nالناقص مكانه في الترتيب مكان الفحص بتاعه.",
+    "en": "Write `verdict(report)` that takes the numbers of the last day and returns `(\"GO\", [])` or `(\"NO GO\", reasons)` with the reasons in this order:\n- `error_rate` 0.01 or more: `errors`\n- `p95_ms` more than 800: `slow`\n- `open_doors` or `smoke` contain anything: `open doors` and `smoke`\n- `backup_hours` more than 24: `old backup`\n- `restore_days` more than 30 or `None`: `restore never tested`\n- Any key missing from the report: `missing: name`. What was not measured is not healthy\n\nA missing one takes the place of its own check in the order."
+   },
+   "starter": "report = {\n    \"error_rate\": 0.002, \"p95_ms\": 340, \"open_doors\": [], \"smoke\": [],\n    \"backup_hours\": 9, \"restore_days\": 12,\n}\n\ndef verdict(report):\n    return \"GO\", []\n\ndecision, reasons = verdict(report)\nprint(decision, reasons)\n",
+   "checks": "_ok = {\"error_rate\": 0.002, \"p95_ms\": 340, \"open_doors\": [], \"smoke\": [], \"backup_hours\": 9, \"restore_days\": 12}\nT(\"كله أخضر\", lambda: verdict(_ok) == (\"GO\", []))\nT(\"سبب واحد\", lambda: [verdict(_ok | x) for x in ({\"error_rate\": 0.01}, {\"p95_ms\": 801}, {\"open_doors\": [\"GET /x\"]}, {\"smoke\": [\"docs\"]}, {\"backup_hours\": 25}, {\"restore_days\": 31}, {\"restore_days\": None})] == [(\"NO GO\", [r]) for r in (\"errors\", \"slow\", \"open doors\", \"smoke\", \"old backup\", \"restore never tested\", \"restore never tested\")])\nT(\"على الحد مقبول\", lambda: verdict(_ok | {\"p95_ms\": 800, \"backup_hours\": 24, \"restore_days\": 30}) == (\"GO\", []))\nT(\"كل الأسباب بالترتيب\", lambda: verdict({\"error_rate\": 1, \"p95_ms\": 9999, \"open_doors\": [\"a\"], \"smoke\": [\"b\"], \"backup_hours\": 99, \"restore_days\": None}) == (\"NO GO\", [\"errors\", \"slow\", \"open doors\", \"smoke\", \"old backup\", \"restore never tested\"]))\nT(\"الناقص مش سليم\", lambda: verdict({k: v for k, v in _ok.items() if k != \"smoke\"}) == (\"NO GO\", [\"missing: smoke\"]))\nT(\"تقرير فاضي\", lambda: verdict({}) == (\"NO GO\", [f\"missing: {k}\" for k in _ok]))\nT(\"0 أخطاء مش ناقص\", lambda: verdict(_ok | {\"error_rate\": 0, \"restore_days\": 0}) == (\"GO\", []), \"افحص وجود المفتاح مش قيمته\")",
+   "checkLabels": {
+    "كله أخضر": "All green",
+    "سبب واحد": "One reason",
+    "على الحد مقبول": "Exactly on the limit is accepted",
+    "كل الأسباب بالترتيب": "All the reasons in order",
+    "الناقص مش سليم": "A missing one is not healthy",
+    "تقرير فاضي": "An empty report",
+    "0 أخطاء مش ناقص": "0 errors is not missing",
+    "افحص وجود المفتاح مش قيمته": "Check that the key exists, not its value"
+   },
+   "solution": "report = {\n    \"error_rate\": 0.002, \"p95_ms\": 340, \"open_doors\": [], \"smoke\": [],\n    \"backup_hours\": 9, \"restore_days\": 12,\n}\n\nCHECKS = [\n    (\"error_rate\", \"errors\", lambda value: value >= 0.01),\n    (\"p95_ms\", \"slow\", lambda value: value > 800),\n    (\"open_doors\", \"open doors\", bool),\n    (\"smoke\", \"smoke\", bool),\n    (\"backup_hours\", \"old backup\", lambda value: value > 24),\n    (\"restore_days\", \"restore never tested\", lambda value: value is None or value > 30),\n]\n\ndef verdict(report):\n    reasons = []\n    for key, reason, is_bad in CHECKS:\n        if key not in report:\n            reasons.append(f\"missing: {key}\")\n        elif is_bad(report[key]):\n            reasons.append(reason)\n    return (\"NO GO\" if reasons else \"GO\"), reasons\n\ndecision, reasons = verdict(report)\nprint(decision, reasons)\n",
+   "verifiedOn": "cpython"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "الافتتاح",
+   "en": "The opening"
+  },
+  "why": {
+   "ar": "دي مش مهمة كورس. ده يوم إطلاق.",
+   "en": "This is not a course mission. This is a launch day."
+  },
+  "steps": [
+   {
+    "ar": "ركّب `smoke.py` اللي تحت في آخر `deploy.sh`، وخلي فشله يرجّع النسخة القديمة.",
+    "en": "Add the `smoke.py` below at the end of `deploy.sh`, and make its failure bring the old version back."
+   },
+   {
+    "ar": "حط `open_doors` في اختبارات مشروعك، واكتب `docs/runbook.md` من القالب اللي تحت.",
+    "en": "Put `open_doors` in your project's tests, and write `docs/runbook.md` from the template below."
+   },
+   {
+    "ar": "افتح لمكتبين أصحابك بس، وراقب يوم كامل: الأخطاء، وp95، ومتوسط وقت الرد على العملاء.",
+    "en": "Open for two friendly offices only, and watch for a whole day: errors, p95, and the average answer time to customers."
+   },
+   {
+    "ar": "افتح للكل. وبعد أسبوع اكتب 3 أرقام: كام مكتب نشر، وكام طلب وصل، وكام طلب اترد عليه في ساعة.",
+    "en": "Open for everyone. And after a week write 3 numbers: how many offices published, how many requests arrived, and how many were answered within an hour."
+   }
+  ],
+  "question": {
+   "ar": "إيه أول حاجة عميل حقيقي عملها وإنت ما كنتش متوقعها؟",
+   "en": "What was the first thing a real customer did that you did not expect?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "smoke.py",
+     "en": "smoke.py"
+    },
+    "code": "\"\"\"uv run python smoke.py https://api.example.com   (exit code 1 = roll back)\"\"\"\nimport sys\nimport httpx\n\ndef smoke(client) -> list[str]:\n    get = client.get\n    checks = {\n        \"health\": lambda: get(\"/health/ready\").status_code == 200,\n        \"search\": lambda: isinstance(get(\"/v1/listings?limit=1\").json()[\"items\"], list),\n        \"errors\": lambda: get(\"/v1/offices/no-such-office\").json()[\"error\"][\"code\"] == \"not_found\",\n        \"auth\": lambda: get(\"/v1/office/leads\").status_code == 401,\n        \"headers\": lambda: \"strict-transport-security\" in get(\"/v1/listings?limit=1\").headers,\n        \"docs\": lambda: get(\"/docs\").status_code == 404,\n    }\n    problems = []\n    for name, question in checks.items():\n        try:\n            ok = question()\n        except Exception as error:\n            print(name, repr(error), file=sys.stderr)\n            ok = False\n        if not ok:\n            problems.append(name)\n    return problems\n\nif __name__ == \"__main__\":\n    with httpx.Client(base_url=sys.argv[1], timeout=10) as client:\n        problems = smoke(client)\n    print(\"all good\" if not problems else \"problems: \" + \", \".join(problems))\n    sys.exit(bool(problems))\n",
+    "language": "py"
+   },
+   {
+    "title": {
+     "ar": "docs/runbook.md",
+     "en": "docs/runbook.md"
+    },
+    "code": "# Runbook\n\n## Roll back\nssh deploy@SERVER /srv/aqar/deploy.sh LAST_GOOD_SHA\nLast good versions: git log --oneline -5 main\n\n## Errors after a release\n1. Roll back.\n2. Take one request id from the alert and read its lines in the log.\n3. Write down: when it started, what changed, who was affected.\n\n## The database does not answer\n1. Neon console: is the branch awake? Is the connection limit reached?\n2. Do not restart the API in a loop.\n3. /health/ready must say down, and the app must show its offline screen.\n\n## A secret leaked\n1. Revoke it at the provider now.\n2. Create a new one, put it in .env.prod, run deploy.sh with the same version.\n3. Search the provider's log for its use since the leak.\n\n## Restore one table\nPractised on: DATE. It took: MINUTES.\n",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "أول 30 يوم",
+     "en": "The first 30 days"
+    },
+    "code": "week 1   watch, fix, do not add features\nweek 2   the 3 slowest routes from the report\nweek 3   talk to 5 offices, write their words down\nweek 4   one feature, the one 3 of them asked for\n",
+    "language": "sh"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "Locust: اختبار الحمل",
+   "url": "https://docs.locust.io/en/stable/"
+  },
+  {
+   "title": "OWASP API Security Top 10",
+   "url": "https://owasp.org/API-Security/editions/2023/en/0x11-t10/"
+  }
+ ]
+}

@@ -1,0 +1,810 @@
+{
+ "n": 12,
+ "title": {
+  "ar": "بطاقة الدخول",
+  "en": "The entry card"
+ },
+ "topics": {
+  "ar": "كلمات المرور وJWT",
+  "en": "Passwords and JWT"
+ },
+ "ships": {
+  "ar": "تسجيل دخول المكاتب",
+  "en": "Office login"
+ },
+ "story": {
+  "ar": "البرج بقى فيه سكان، وكل ساكن محتاج بطاقة. البطاقة اللي بتتنسخ بسهولة أسوأ من مفيش بطاقة. الأسبوع ده هتبني دخول المكاتب: كلمات مرور ما تتسرقش حتى لو الداتابيز اتسرقت، وبطاقات بتنتهي لوحدها.",
+  "en": "The tower has residents now, and each one needs a card. A card that is easy to copy is worse than no card. This week you build office login: passwords that cannot be stolen even if the database is, and cards that expire by themselves."
+ },
+ "lessons": [
+  {
+   "id": "py-12-1",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "كلمات المرور",
+    "en": "Passwords"
+   },
+   "goal": {
+    "ar": "لو الداتابيز اتسرقت، محدش يعرف كلمة مرور واحدة.",
+    "en": "If the database is stolen, nobody learns a single password."
+   },
+   "explain": {
+    "ar": "متخزنش كلمة المرور، ولا حتى متشفّرة. خزّن **hash**: بصمة تمشي في اتجاه واحد. وقت الدخول بتعمل بصمة للي اتكتب وتقارن.\n\nمش أي hash. `MD5` و`SHA-256` سريعين جدًا، وكارت شاشة يجرّب مليارات في الثانية. المطلوب حاجة **بطيئة عن قصد**: `Argon2id` هو اختيار OWASP الأول.\n\nالـ **salt** قيمة عشوائية مع كل بصمة، فنفس كلمة المرور عند اتنين بتطلع بصمتين مختلفتين.\n\nوفخ خفي: لو رديت أسرع لما الاسم مش موجود، المهاجم يعرف مين مسجل عندك من **الوقت**.",
+    "en": "Do not store the password, not even encrypted. Store a **hash**: a fingerprint that only goes one way. At login you make a fingerprint of what was typed and compare.\n\nNot just any hash. `MD5` and `SHA-256` are very fast, and a graphics card tries billions per second. You need something **slow on purpose**: `Argon2id` is OWASP's first choice.\n\nThe **salt** is a random value stored with each fingerprint, so the same password for two people gives two different fingerprints.\n\nAnd a hidden trap: if you answer faster when the name does not exist, an attacker learns who is registered from the **time**."
+   },
+   "compare": {
+    "swift": "// on the phone: Keychain\n// on the server: only a hash",
+    "python": "hasher = PasswordHash.recommended()\nhashed = hasher.hash(password)\nhasher.verify(password, hashed)"
+   },
+   "demo": {
+    "code": "import hashlib\nfrom pwdlib import PasswordHash\n\nhasher = PasswordHash.recommended()\n\nfirst = hasher.hash(\"tower-of-2040\")\nsecond = hasher.hash(\"tower-of-2040\")\nprint(first)\nprint(\"same hash?\", first == second)\nprint(hasher.verify(\"tower-of-2040\", second), hasher.verify(\"Tower-of-2040\", second))\n\n# why not MD5? a small dictionary is enough\nleaked = hashlib.md5(\"123456\".encode()).hexdigest()\nfor guess in [\"password\", \"qwerty\", \"123456\"]:\n    if hashlib.md5(guess.encode()).hexdigest() == leaked:\n        print(\"cracked:\", guess)",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل الدالتين:\n- `register`: الاسم يتخزن حروف صغيرة ومن غير مسافات، وكلمة المرور 12 حرف على الأقل (غير كده `ValueError`)، والتخزين بصمة بس\n- `login`: ترجّع True أو False. ولو الاسم مش موجود، اعمل `verify` على `DUMMY` عشان الوقت يتساوى",
+     "en": "Complete the two functions:\n- `register`: the name is stored in lowercase without spaces, the password is at least 12 characters (otherwise `ValueError`), and only the fingerprint is stored\n- `login`: returns True or False. If the name does not exist, run `verify` on `DUMMY` so the time is the same"
+    },
+    "starter": "from pwdlib import PasswordHash\n\nhasher = PasswordHash.recommended()\nDUMMY = hasher.hash(\"nobody-uses-this\")\nusers: dict[str, str] = {}\n\ndef register(username: str, password: str) -> None:\n    users[username] = password\n\ndef login(username: str, password: str) -> bool:\n    return users.get(username) == password\n\nregister(\"AlMadar \", \"tower-of-2040\")\nprint(users)\nprint(login(\"almadar\", \"tower-of-2040\"))",
+    "checks": "from lab import seconds\nT(\"الدخول شغال\", lambda: login(\"almadar\", \"tower-of-2040\") is True)\nT(\"كلمة غلط مرفوضة\", lambda: login(\"almadar\", \"Tower-of-2040\") is False)\nT(\"الاسم بأي شكل\", lambda: login(\"  ALMADAR\", \"tower-of-2040\") is True, \"username.strip().lower() في الدالتين\")\nT(\"المخزن بصمة مش كلمة\", lambda: all(\"tower\" not in v and v.startswith(\"$argon2\") for v in users.values()))\nT(\"قصيرة مرفوضة\", lambda: raises(ValueError, lambda: register(\"x\", \"12345678901\")))\nT(\"اسم مش موجود = False\", lambda: login(\"ghost\", \"whatever-long\") is False)\nT(\"نفس الوقت في الحالتين\", lambda: near(seconds(login, \"ghost\", \"x\"), seconds(login, \"almadar\", \"x\"), 0.01), \"hasher.verify(password, users.get(name, DUMMY))\")",
+    "checkLabels": {
+     "الدخول شغال": "Login works",
+     "كلمة غلط مرفوضة": "A wrong password is refused",
+     "الاسم بأي شكل": "The name in any form",
+     "username.strip().lower() في الدالتين": "username.strip().lower() in both functions",
+     "المخزن بصمة مش كلمة": "What is stored is a fingerprint, not the password",
+     "قصيرة مرفوضة": "A short one is refused",
+     "اسم مش موجود = False": "An unknown name = False",
+     "نفس الوقت في الحالتين": "The same time in both cases"
+    },
+    "solution": "from pwdlib import PasswordHash\n\nhasher = PasswordHash.recommended()\nDUMMY = hasher.hash(\"nobody-uses-this\")\nusers: dict[str, str] = {}\n\ndef clean(username: str) -> str:\n    return username.strip().lower()\n\ndef register(username: str, password: str) -> None:\n    if len(password) < 12:\n        raise ValueError(\"Password needs at least 12 characters\")\n    users[clean(username)] = hasher.hash(password)\n\ndef login(username: str, password: str) -> bool:\n    name = clean(username)\n    ok = hasher.verify(password, users.get(name, DUMMY))\n    return ok and name in users\n\nregister(\"AlMadar \", \"tower-of-2040\")\nprint(users)\nprint(login(\"almadar\", \"tower-of-2040\"))",
+    "hints": [
+     {
+      "ar": "دالة صغيرة `clean` تستخدمها في الاتنين.",
+      "en": "A small function `clean` that you use in both."
+     },
+     {
+      "ar": "`ok = hasher.verify(password, users.get(name, DUMMY))` وبعدها `return ok and name in users`",
+      "en": "`ok = hasher.verify(password, users.get(name, DUMMY))`, then `return ok and name in users`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "فرّامة لحمة: تحط قطعة لحمة تطلع مفروم، ومستحيل ترجّع المفروم قطعة. عشان تتأكد إن نفس القطعة، بتفرم الجديدة وتقارن. والـ salt رشة بهار مختلفة لكل زبون، فنفس اللحمة تطلع طعمين.",
+     "en": "A meat grinder: you put in a piece of meat and mince comes out, and there is no way to turn mince back into the piece. To check that it is the same piece you grind the new one and compare. And the salt is a different pinch of spice for each customer, so the same meat comes out with two flavours."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه Argon2 بطيء حاجة كويسة؟",
+     "en": "Why is Argon2 being slow a good thing?"
+    },
+    "options": [
+     {
+      "ar": "عشان دقيق",
+      "en": "Because it is accurate"
+     },
+     {
+      "ar": "المستخدم بيستنى جزء من ثانية، والمهاجم بيستنى سنين",
+      "en": "The user waits a fraction of a second, and the attacker waits years"
+     },
+     {
+      "ar": "بيوفر رام",
+      "en": "It saves memory"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "البطء بيتضرب في عدد المحاولات.",
+     "en": "The slowness is multiplied by the number of tries."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "hash وsalt وverify ووقت ثابت.",
+     "en": "hash, salt, verify and constant time."
+    },
+    "inYourProject": {
+     "ar": "حسابات المكاتب عندك على Supabase Auth: هو بيعمل ده بدالك. أي كلمة مرور في جدول من جداولك تبقى مشكلة.",
+     "en": "Your office accounts are on Supabase Auth, which does this for you. Any password in one of your own tables is a problem."
+    },
+    "next": {
+     "ar": "بعد الدخول: البطاقة نفسها.",
+     "en": "After login: the card itself."
+    }
+   },
+   "packages": [
+    "pwdlib[argon2]"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-12-2",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "JWT من جواه",
+    "en": "JWT from the inside"
+   },
+   "goal": {
+    "ar": "تفتح توكن بإيدك وتعرف ليه محدش يقدر يزوّره.",
+    "en": "Open a token by hand and see why nobody can forge it."
+   },
+   "explain": {
+    "ar": "الـ JWT تلات قطع بينهم نقط: رأس، وبيانات، و**توقيع**. الأول والتاني base64 يعني **أي حد يقراهم**. متحطش فيهم سر.\n\nالأمان كله في التوقيع: بيتحسب من القطعتين + مفتاح عند السيرفر بس. غيّرت حرف؟ التوقيع ما يطابقش.\n\n3 قواعد مالهاش استثناء:\n\n1. دايمًا فيه `exp` قصير (15 دقيقة للـ access)\n2. دايمًا تحدد `algorithms=[\"HS256\"]` في `decode`، عشان محدش يبعت توكن \"من غير توقيع\"\n3. المفتاح 32 بايت عشوائي على الأقل ومن البيئة",
+    "en": "A JWT is three parts with dots between them: a header, the data, and a **signature**. The first two are base64, which means **anyone can read them**. Do not put a secret there.\n\nAll the security is in the signature: it is calculated from the two parts plus a key only the server has. Changed one letter? The signature no longer matches.\n\n3 rules with no exceptions:\n\n1. Always a short `exp` (15 minutes for the access token)\n2. Always set `algorithms=[\"HS256\"]` in `decode`, so nobody can send an \"unsigned\" token\n3. The key is at least 32 random bytes and comes from the environment"
+   },
+   "compare": {
+    "swift": "request.setValue(\"Bearer \\(token)\",\n  forHTTPHeaderField: \"Authorization\")",
+    "python": "jwt.encode(payload, KEY, algorithm=\"HS256\")\njwt.decode(token, KEY, algorithms=[\"HS256\"])"
+   },
+   "demo": {
+    "code": "import base64\nimport json\nfrom datetime import UTC, datetime, timedelta\n\nimport jwt\n\nKEY = \"lab-only-key-lab-only-key-lab-only-key\"\n\ntoken = jwt.encode(\n    {\"sub\": \"7\", \"role\": \"office\", \"exp\": datetime.now(UTC) + timedelta(minutes=15)},\n    KEY,\n    algorithm=\"HS256\",\n)\nprint(token)\n\n# anyone can read it without the key\nhead, body, signature = token.split(\".\")\npadded = body + \"=\" * (-len(body) % 4)\nprint(json.loads(base64.urlsafe_b64decode(padded)))\n\n# try to promote myself to admin\nfake = base64.urlsafe_b64encode(b'{\"sub\":\"7\",\"role\":\"admin\"}').decode().rstrip(\"=\")\ntry:\n    jwt.decode(f\"{head}.{fake}.{signature}\", KEY, algorithms=[\"HS256\"])\nexcept jwt.InvalidTokenError as e:\n    print(\"rejected:\", type(e).__name__)",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `make_token(user_id, role, minutes=15)` و`read_token(token)` اللي ترجّع `(user_id, role)` أو `None` لأي توكن مزوّر أو منتهي أو ناقص `exp`. المعرّف في `sub` لازم **نص** في التوكن، ورقم وهو راجع.",
+     "en": "Write `make_token(user_id, role, minutes=15)` and `read_token(token)`, which returns `(user_id, role)`, or `None` for any token that is forged, expired or missing `exp`. The id in `sub` must be **text** in the token and a number when it comes back."
+    },
+    "starter": "from datetime import UTC, datetime, timedelta\n\nimport jwt\n\nKEY = \"lab-only-key-lab-only-key-lab-only-key\"\n\ndef make_token(user_id: int, role: str, minutes: int = 15) -> str:\n    return \"\"\n\ndef read_token(token: str) -> tuple[int, str] | None:\n    return None\n\nprint(read_token(make_token(7, \"office\")))",
+    "checks": "from lab import advance\nt = make_token(7, \"office\")\nT(\"رايح جاي\", lambda: read_token(t) == (7, \"office\"))\nT(\"sub نص\", lambda: jwt.decode(t, KEY, algorithms=[\"HS256\"])[\"sub\"] == \"7\", \"str(user_id)\")\nT(\"مفتاح تاني مرفوض\", lambda: read_token(jwt.encode({\"sub\": \"7\", \"role\": \"admin\", \"exp\": 9999999999}, \"another-key-another-key-another-key\", algorithm=\"HS256\")) is None)\nT(\"كلام فاضي مرفوض\", lambda: read_token(\"abc\") is None)\nT(\"من غير exp مرفوض\", lambda: read_token(jwt.encode({\"sub\": \"7\", \"role\": \"office\"}, KEY, algorithm=\"HS256\")) is None, \"options={\\\"require\\\": [\\\"exp\\\", \\\"sub\\\"]}\")\ndef later():\n    x = make_token(1, \"office\", minutes=5); advance(minutes=4); a = read_token(x); advance(minutes=2); return a, read_token(x)\nT(\"بينتهي في ميعاده\", lambda: later() == ((1, \"office\"), None))",
+    "checkLabels": {
+     "رايح جاي": "There and back",
+     "sub نص": "sub is text",
+     "مفتاح تاني مرفوض": "Another key is refused",
+     "كلام فاضي مرفوض": "Nonsense is refused",
+     "من غير exp مرفوض": "Without exp it is refused",
+     "بينتهي في ميعاده": "It expires on time"
+    },
+    "solution": "from datetime import UTC, datetime, timedelta\n\nimport jwt\n\nKEY = \"lab-only-key-lab-only-key-lab-only-key\"\n\ndef make_token(user_id: int, role: str, minutes: int = 15) -> str:\n    payload = {\n        \"sub\": str(user_id),\n        \"role\": role,\n        \"exp\": datetime.now(UTC) + timedelta(minutes=minutes),\n    }\n    return jwt.encode(payload, KEY, algorithm=\"HS256\")\n\ndef read_token(token: str) -> tuple[int, str] | None:\n    try:\n        data = jwt.decode(token, KEY, algorithms=[\"HS256\"], options={\"require\": [\"exp\", \"sub\"]})\n    except jwt.InvalidTokenError:\n        return None\n    return int(data[\"sub\"]), data[\"role\"]\n\nprint(read_token(make_token(7, \"office\")))",
+    "hints": [
+     {
+      "ar": "امسك `jwt.InvalidTokenError`: كل أخطاء التوكن بتورث منها.",
+      "en": "Catch `jwt.InvalidTokenError`: every token error inherits from it."
+     },
+     {
+      "ar": "`options={\"require\": [\"exp\", \"sub\"]}`",
+      "en": "`options={\"require\": [\"exp\", \"sub\"]}`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "تذكرة سينما شفافة: أي حد يقرا الفيلم والكرسي والميعاد. بس عليها ختم مايعرفش يعمله غير السينما. كتبت بقلمك \"VIP\"؟ الختم مش هيطابق. والتذكرة بتنتهي مع الفيلم.",
+     "en": "A see-through cinema ticket: anyone can read the film, the seat and the time. But it has a stamp only the cinema can make. You wrote \"VIP\" on it with your own pen? The stamp will not match. And the ticket ends with the film."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "حطيت تليفون العميل جوه الـ JWT. مين يقراه؟",
+     "en": "You put the customer's phone number inside the JWT. Who can read it?"
+    },
+    "options": [
+     {
+      "ar": "السيرفر بس",
+      "en": "Only the server"
+     },
+     {
+      "ar": "أي حد معاه التوكن",
+      "en": "Anyone who has the token"
+     },
+     {
+      "ar": "محدش",
+      "en": "Nobody"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "متوقّع، مش متشفّر.",
+     "en": "It is signed, not encrypted."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "التوقيع وexp وalgorithms، وإن الجسم مقروء.",
+     "en": "Signature, exp, algorithms, and that the body is readable."
+    },
+    "inYourProject": {
+     "ar": "افتح توكن Supabase بتاع AqarFinder وشوف sub وrole وexp جواه.",
+     "en": "Open AqarFinder's Supabase token and look at sub, role and exp inside it."
+    },
+    "next": {
+     "ar": "نوصّل ده بـ FastAPI.",
+     "en": "Next we connect this to FastAPI."
+    }
+   },
+   "packages": [
+    "pyjwt[crypto]"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-12-3",
+   "kind": "code",
+   "minutes": 12,
+   "title": {
+    "ar": "الدخول وcurrent_user",
+    "en": "Login and current_user"
+   },
+   "goal": {
+    "ar": "سطر واحد في أي مسار يعرّفك مين اللي بيكلمك.",
+    "en": "One line in any route tells you who is talking to you."
+   },
+   "explain": {
+    "ar": "الدورة كاملة:\n\n1. `POST /auth/login` بالاسم والكلمة، يرجّع `access_token`\n2. الموبايل يبعته مع كل طلب في `Authorization: Bearer ...`\n3. dependency اسمها `current_user` تقراه وتجيب المستخدم، أو 401\n\nبعد كده أي مسار محمي يكتب `user: CurrentUser` وخلاص.\n\nليه بنرجع للداتابيز رغم إن التوكن سليم؟ عشان لو وقّفت المكتب **دلوقتي**، ما يستناش 15 دقيقة لحد ما التوكن ينتهي.",
+    "en": "The full cycle:\n\n1. `POST /auth/login` with the name and password returns an `access_token`\n2. The phone sends it with every request in `Authorization: Bearer ...`\n3. A dependency called `current_user` reads it and gets the user, or answers 401\n\nAfter that, any protected route writes `user: CurrentUser` and that is it.\n\nWhy go back to the database when the token is valid? Because if you suspend the office **now**, it should not take 15 minutes until the token expires."
+   },
+   "compare": {
+    "swift": "struct Session { let accessToken: String }\n// one function adds the header\n// to every request",
+    "python": "CurrentUser = Annotated[User,\n    Depends(current_user)]\n\ndef me(user: CurrentUser): ..."
+   },
+   "demo": {
+    "code": "from typing import Annotated\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.security import OAuth2PasswordRequestForm\nfrom fastapi.testclient import TestClient\nfrom app.security import check_password, make_token\n\napp = FastAPI()\n\n@app.post(\"/auth/login\")\ndef login(form: Annotated[OAuth2PasswordRequestForm, Depends()]):\n    user = check_password(form.username, form.password)\n    if user is None:\n        raise HTTPException(401, \"Wrong username or password\")\n    return {\"access_token\": make_token(user[\"id\"]), \"token_type\": \"bearer\"}\n\nc = TestClient(app)\nr = c.post(\"/auth/login\", data={\"username\": \"almadar\", \"password\": \"wrong\"})\nprint(r.status_code, r.json())\nr = c.post(\"/auth/login\", data={\"username\": \"almadar\", \"password\": \"tower-of-2040\"})\nprint(r.status_code, r.json()[\"access_token\"][:30] + \"...\")",
+    "language": "python",
+    "files": {
+     "app/security.py": "from datetime import UTC, datetime, timedelta\nimport jwt\nfrom pwdlib import PasswordHash\n\nKEY = \"lab-only-key-lab-only-key-lab-only-key\"\nhasher = PasswordHash.recommended()\nDUMMY = hasher.hash(\"nobody-uses-this\")\nUSERS = {\n    1: {\"id\": 1, \"username\": \"almadar\", \"hash\": hasher.hash(\"tower-of-2040\"), \"role\": \"office\", \"active\": True},\n    2: {\"id\": 2, \"username\": \"root\", \"hash\": hasher.hash(\"keys-of-the-tower\"), \"role\": \"admin\", \"active\": True},\n}\n\ndef check_password(username, password):\n    user = next((u for u in USERS.values() if u[\"username\"] == username.strip().lower()), None)\n    ok = hasher.verify(password, user[\"hash\"] if user else DUMMY)\n    return user if ok else None\n\ndef make_token(user_id, minutes=15):\n    return jwt.encode({\"sub\": str(user_id), \"exp\": datetime.now(UTC) + timedelta(minutes=minutes)}, KEY, algorithm=\"HS256\")\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `current_user` ووصّلها بـ `GET /me`:\n- تقرا التوكن من `bearer`، وتجيب المستخدم من `USERS`\n- توكن غلط أو منتهي، أو مستخدم مش موجود، أو `active` بـ False: كلهم 401 بهيدر `WWW-Authenticate: Bearer`\n- `/me` يرجّع `username` و`role` بس",
+     "en": "Write `current_user` and connect it to `GET /me`:\n- it reads the token from `bearer` and gets the user from `USERS`\n- a bad or expired token, a user who does not exist, or `active` set to False: all of them 401 with the header `WWW-Authenticate: Bearer`\n- `/me` returns only `username` and `role`"
+    },
+    "starter": "from typing import Annotated\nimport jwt\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.security import OAuth2PasswordBearer\nfrom app.security import KEY, USERS, make_token\n\napp = FastAPI()\nbearer = OAuth2PasswordBearer(tokenUrl=\"/auth/login\")\n\ndef current_user(token: Annotated[str, Depends(bearer)]) -> dict:\n    return USERS[1]\n\n@app.get(\"/me\")\ndef me():\n    return {}",
+    "files": {
+     "app/security.py": "from datetime import UTC, datetime, timedelta\nimport jwt\nfrom pwdlib import PasswordHash\n\nKEY = \"lab-only-key-lab-only-key-lab-only-key\"\nhasher = PasswordHash.recommended()\nDUMMY = hasher.hash(\"nobody-uses-this\")\nUSERS = {\n    1: {\"id\": 1, \"username\": \"almadar\", \"hash\": hasher.hash(\"tower-of-2040\"), \"role\": \"office\", \"active\": True},\n    2: {\"id\": 2, \"username\": \"root\", \"hash\": hasher.hash(\"keys-of-the-tower\"), \"role\": \"admin\", \"active\": True},\n}\n\ndef check_password(username, password):\n    user = next((u for u in USERS.values() if u[\"username\"] == username.strip().lower()), None)\n    ok = hasher.verify(password, user[\"hash\"] if user else DUMMY)\n    return user if ok else None\n\ndef make_token(user_id, minutes=15):\n    return jwt.encode({\"sub\": str(user_id), \"exp\": datetime.now(UTC) + timedelta(minutes=minutes)}, KEY, algorithm=\"HS256\")\n"
+    },
+    "checks": "from fastapi.testclient import TestClient\nfrom lab import advance\nc = TestClient(app)\ngo = lambda t=None: c.get(\"/me\", headers={\"Authorization\": f\"Bearer {t}\"} if t else {})\nt = make_token(1)\nT(\"المستخدم الصح\", lambda: go(t).json() == {\"username\": \"almadar\", \"role\": \"office\"})\nT(\"الأدمن كمان\", lambda: go(make_token(2)).json()[\"role\"] == \"admin\")\nT(\"من غير توكن 401\", lambda: go().status_code == 401)\nT(\"توكن مزوّر 401 بالهيدر\", lambda: go(\"abc.def.ghi\").status_code == 401 and go(\"abc.def.ghi\").headers.get(\"www-authenticate\") == \"Bearer\")\nT(\"مستخدم اتمسح 401\", lambda: go(make_token(99)).status_code == 401)\ndef stopped():\n    USERS[1][\"active\"] = False; s = go(t).status_code; USERS[1][\"active\"] = True; return s\nT(\"مكتب متوقف 401 فورًا\", lambda: stopped() == 401)\ndef old():\n    x = make_token(1); advance(minutes=16); return go(x).status_code\nT(\"بعد 16 دقيقة 401\", lambda: old() == 401)\nT(\"البصمة مش طالعة\", lambda: \"argon2\" not in go(make_token(1)).text)",
+    "checkLabels": {
+     "المستخدم الصح": "The right user",
+     "الأدمن كمان": "The admin too",
+     "من غير توكن 401": "Without a token: 401",
+     "توكن مزوّر 401 بالهيدر": "A forged token gives 401 with the header",
+     "مستخدم اتمسح 401": "A deleted user gives 401",
+     "مكتب متوقف 401 فورًا": "A suspended office gives 401 at once",
+     "بعد 16 دقيقة 401": "After 16 minutes, 401",
+     "البصمة مش طالعة": "The fingerprint does not go out"
+    },
+    "solution": "from typing import Annotated\nimport jwt\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.security import OAuth2PasswordBearer\nfrom app.security import KEY, USERS, make_token\n\napp = FastAPI()\nbearer = OAuth2PasswordBearer(tokenUrl=\"/auth/login\")\n\ndef current_user(token: Annotated[str, Depends(bearer)]) -> dict:\n    denied = HTTPException(401, \"Please log in again\", headers={\"WWW-Authenticate\": \"Bearer\"})\n    try:\n        data = jwt.decode(token, KEY, algorithms=[\"HS256\"], options={\"require\": [\"exp\", \"sub\"]})\n    except jwt.InvalidTokenError:\n        raise denied\n    user = USERS.get(int(data[\"sub\"]))\n    if user is None or not user[\"active\"]:\n        raise denied\n    return user\n\nCurrentUser = Annotated[dict, Depends(current_user)]\n\n@app.get(\"/me\")\ndef me(user: CurrentUser):\n    return {\"username\": user[\"username\"], \"role\": user[\"role\"]}",
+    "hints": [
+     {
+      "ar": "جهّز الخطأ مرة واحدة في متغير `denied` وارميه في الحالتين.",
+      "en": "Prepare the error once in a variable `denied` and raise it in both cases."
+     },
+     {
+      "ar": "`user = USERS.get(int(data[\"sub\"]))` وبعدها افحص None و`active`.",
+      "en": "`user = USERS.get(int(data[\"sub\"]))`, then check for None and `active`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "بوّاب العمارة: بيبص على الكارت (التوكن)، يتأكد إن الختم سليم ومنتهاش، وبعدين **يفتح الدفتر** يشوف الساكن لسه ساكن ولا اتطرد امبارح. الكارت السليم لوحده مش كفاية.",
+     "en": "The building's doorman: he looks at the card (the token), checks that the stamp is right and not expired, then **opens the book** to see whether the resident still lives there or was removed yesterday. A valid card is not enough on its own."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "رسالة الدخول الغلط: أنهي أأمن؟",
+     "en": "The message for a failed login: which is safer?"
+    },
+    "options": [
+     {
+      "ar": "\"الاسم مش موجود\"",
+      "en": "\"The name does not exist\""
+     },
+     {
+      "ar": "\"كلمة المرور غلط\"",
+      "en": "\"The password is wrong\""
+     },
+     {
+      "ar": "\"الاسم أو كلمة المرور غلط\"",
+      "en": "\"The name or password is wrong\""
+     }
+    ],
+    "answer": 2,
+    "why": {
+     "ar": "مبتقولش للمهاجم أنهي نص صح.",
+     "en": "Do not tell an attacker which half is right."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "login وBearer وcurrent_user.",
+     "en": "login, Bearer and current_user."
+    },
+    "inYourProject": {
+     "ar": "كل مسارات لوحة المكتب في aqar-api هيبقى فيها `user: CurrentUser`.",
+     "en": "Every office dashboard route in aqar-api will have `user: CurrentUser`."
+    },
+    "next": {
+     "ar": "15 دقيقة وبيخرج؟ Refresh token.",
+     "en": "Signed out after 15 minutes? The refresh token."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pwdlib[argon2]",
+    "pyjwt[crypto]"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-12-4",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "Refresh والتدوير",
+    "en": "Refresh and rotation"
+   },
+   "goal": {
+    "ar": "المستخدم يفضل داخل شهر، والتوكن المسروق يتكشف.",
+    "en": "The user stays signed in for a month, and a stolen token gives itself away."
+   },
+   "explain": {
+    "ar": "التوكن القصير أمان، بس محدش هيكتب كلمة مروره كل ربع ساعة. الحل اتنين:\n\n- **access**: JWT، 15 دقيقة، مع كل طلب\n- **refresh**: نص عشوائي طويل، 30 يوم، بيتستخدم في مسار واحد بس عشان يجيب access جديد\n\nالـ refresh بيتخزن عندك **بصمته** (SHA-256 كفاية هنا لأنه عشوائي ومش كلمة بشر). و**بيتدوّر**: كل استخدام يلغيه ويطلّع واحد جديد.\n\nالجميل: لو حد سرق القديم واستخدمه، هتلاقي refresh **مستخدم قبل كده** بييجي تاني. ده معناه سرقة، فتلغي العيلة كلها.",
+    "en": "A short token is safe, but nobody will type their password every quarter of an hour. The answer is two tokens:\n\n- **access**: a JWT, 15 minutes, sent with every request\n- **refresh**: a long random text, 30 days, used in one route only to get a new access token\n\nOn your side you store only the refresh token's **fingerprint** (SHA-256 is enough here because it is random and not a human's word). And it **rotates**: each use cancels it and issues a new one.\n\nThe beauty of it: if someone stole the old one and used it, you will see a refresh token that was **already used** come back again. That means theft, so you cancel the whole family."
+   },
+   "compare": {
+    "swift": "// keep refresh in Keychain only\nkSecAttrAccessible:\n  kSecAttrAccessibleAfterFirstUnlock\n  ThisDeviceOnly",
+    "python": "raw = secrets.token_urlsafe(32)\nsha256(raw)  # store this"
+   },
+   "demo": {
+    "code": "import hashlib\nimport secrets\nfrom datetime import UTC, datetime, timedelta\n\nTOKENS: dict[str, dict] = {}\n\ndef digest(raw: str) -> str:\n    return hashlib.sha256(raw.encode()).hexdigest()\n\ndef issue(user_id: int, family: str | None = None) -> str:\n    raw = secrets.token_urlsafe(32)\n    TOKENS[digest(raw)] = {\n        \"user\": user_id,\n        \"family\": family or secrets.token_hex(4),\n        \"expires\": datetime.now(UTC) + timedelta(days=30),\n        \"used\": False,\n    }\n    return raw\n\nraw = issue(7)\nprint(\"for the phone:\", raw)\nprint(\"what we store:\", list(TOKENS)[0][:24] + \"...\")\nprint(\"exists?\", digest(raw) in TOKENS, \"| forged?\", digest(\"guess\") in TOKENS)",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `rotate(raw)` ترجّع refresh جديد في **نفس العيلة**:\n- مش موجود أو منتهي: `ValueError`\n- مستخدم قبل كده: امسح كل توكنات العيلة وارمي `TokenReuse`\n- سليم: علّمه `used` ورجّع الجديد",
+     "en": "Write `rotate(raw)` that returns a new refresh token in **the same family**:\n- not found or expired: `ValueError`\n- already used: delete all the family's tokens and raise `TokenReuse`\n- valid: mark it `used` and return the new one"
+    },
+    "starter": "import hashlib\nimport secrets\nfrom datetime import UTC, datetime, timedelta\n\nTOKENS: dict[str, dict] = {}\n\nclass TokenReuse(Exception): pass\n\ndef digest(raw: str) -> str:\n    return hashlib.sha256(raw.encode()).hexdigest()\n\ndef issue(user_id: int, family: str | None = None) -> str:\n    raw = secrets.token_urlsafe(32)\n    TOKENS[digest(raw)] = {\"user\": user_id, \"family\": family or secrets.token_hex(4),\n                           \"expires\": datetime.now(UTC) + timedelta(days=30), \"used\": False}\n    return raw\n\ndef rotate(raw: str) -> str:\n    return raw\n\nfirst = issue(7)\nsecond = rotate(first)\nprint(first != second, len(TOKENS))",
+    "checks": "from lab import advance\nTOKENS.clear()\na = issue(7); b = rotate(a); other = issue(7)\nT(\"جديد مختلف\", lambda: a != b and digest(b) in TOKENS)\nT(\"نفس المستخدم والعيلة\", lambda: TOKENS[digest(b)][\"user\"] == 7 and TOKENS[digest(b)][\"family\"] == TOKENS[digest(a)][\"family\"], \"issue(row[\\\"user\\\"], row[\\\"family\\\"])\")\nT(\"القديم اتعلّم used\", lambda: TOKENS[digest(a)][\"used\"] is True)\nT(\"توكن وهمي ValueError\", lambda: raises(ValueError, lambda: rotate(\"nope\")))\nT(\"إعادة استخدام القديم TokenReuse\", lambda: raises(TokenReuse, lambda: rotate(a)))\nT(\"العيلة كلها اتلغت\", lambda: raises(ValueError, lambda: rotate(b)), \"امسح كل صف family بتاعه نفس العيلة\")\nT(\"جهاز تاني لنفس المستخدم سليم\", lambda: digest(other) in TOKENS)\ndef old():\n    x = issue(1); advance(days=31); return raises(ValueError, lambda: rotate(x))\nT(\"بعد 31 يوم منتهي\", old)",
+    "checkLabels": {
+     "جديد مختلف": "A different new one",
+     "نفس المستخدم والعيلة": "The same user and family",
+     "القديم اتعلّم used": "The old one is marked used",
+     "توكن وهمي ValueError": "An unknown token gives ValueError",
+     "إعادة استخدام القديم TokenReuse": "Reusing the old one gives TokenReuse",
+     "العيلة كلها اتلغت": "The whole family was cancelled",
+     "امسح كل صف family بتاعه نفس العيلة": "Delete every row whose family is the same",
+     "جهاز تاني لنفس المستخدم سليم": "Another device of the same user is fine",
+     "بعد 31 يوم منتهي": "After 31 days it is expired"
+    },
+    "solution": "import hashlib\nimport secrets\nfrom datetime import UTC, datetime, timedelta\n\nTOKENS: dict[str, dict] = {}\n\nclass TokenReuse(Exception): pass\n\ndef digest(raw: str) -> str:\n    return hashlib.sha256(raw.encode()).hexdigest()\n\ndef issue(user_id: int, family: str | None = None) -> str:\n    raw = secrets.token_urlsafe(32)\n    TOKENS[digest(raw)] = {\"user\": user_id, \"family\": family or secrets.token_hex(4),\n                           \"expires\": datetime.now(UTC) + timedelta(days=30), \"used\": False}\n    return raw\n\ndef rotate(raw: str) -> str:\n    row = TOKENS.get(digest(raw))\n    if row is None or row[\"expires\"] <= datetime.now(UTC):\n        raise ValueError(\"Please log in again\")\n    if row[\"used\"]:\n        for key in [k for k, t in TOKENS.items() if t[\"family\"] == row[\"family\"]]:\n            del TOKENS[key]\n        raise TokenReuse(row[\"user\"])\n    row[\"used\"] = True\n    return issue(row[\"user\"], row[\"family\"])\n\nfirst = issue(7)\nsecond = rotate(first)\nprint(first != second, len(TOKENS))",
+    "hints": [
+     {
+      "ar": "3 فحوص بالترتيب: موجود وساري، بعده used، بعده التدوير.",
+      "en": "3 checks in order: it exists and is still valid, then used, then the rotation."
+     },
+     {
+      "ar": "المسح وإنت بتلف: لف على لستة مفاتيح منسوخة `[k for k, t in TOKENS.items() if ...]`",
+      "en": "Deleting while looping: loop over a copied list of keys `[k for k, t in TOKENS.items() if ...]`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "شيك مسرّك: كل مرة تصرفه البنك ياخده ويديك واحد جديد برقم جديد. لو شيك **اتصرف امبارح** ظهر تاني النهارده، يبقى فيه نسخة مسروقة، فالبنك يجمّد السلسلة كلها.",
+     "en": "A travelling cheque: each time you cash it the bank keeps it and gives you a new one with a new number. If a cheque that was **cashed yesterday** shows up again today, there is a stolen copy, so the bank freezes the whole series."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه SHA-256 كفاية هنا ومش كفاية لكلمة المرور؟",
+     "en": "Why is SHA-256 enough here but not for a password?"
+    },
+    "options": [
+     {
+      "ar": "لأنه أحدث",
+      "en": "Because it is newer"
+     },
+     {
+      "ar": "التوكن عشوائي 256 بت، مفيش قاموس يخمّنه",
+      "en": "The token is 256 random bits, and no dictionary can guess it"
+     },
+     {
+      "ar": "مش كفاية",
+      "en": "It is not enough"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "المشكلة في كلمات البشر، مش في الـ hash.",
+     "en": "The problem is human words, not the hash."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "access وrefresh والتدوير وكشف السرقة.",
+     "en": "access, refresh, rotation and catching theft."
+    },
+    "inYourProject": {
+     "ar": "تطبيق المكتب يفضل داخل، ولو موبايل اتسرق تلغي عيلته بس.",
+     "en": "The office app stays signed in, and if a phone is stolen you cancel only its family."
+    },
+    "next": {
+     "ar": "عندك Supabase أصلًا. نستفيد منه إزاي؟",
+     "en": "You already have Supabase. How do we make use of it?"
+    }
+   },
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-12-5",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "توكن من بره: Supabase",
+    "en": "A token from outside: Supabase"
+   },
+   "goal": {
+    "ar": "الـ API بتاعك يثق في دخول Supabase من غير ما يكلمه.",
+    "en": "Your API trusts a Supabase login without calling it."
+   },
+   "explain": {
+    "ar": "في AqarFinder الدخول على **Supabase Auth**. الـ API بتاعك مش محتاج يعيد اختراع login: محتاج **يتحقق** من التوكن اللي جاي.\n\nSupabase بيوقّع بمفتاح **خاص** عنده، وينشر المفتاح **العام** في رابط اسمه JWKS. إنت تنزّل العام وتتحقق بيه. محدش يقدر يوقّع بالعام، فمفيش سر مشترك يتسرّب.\n\nالفحوصات الخمسة: المفتاح حسب `kid` من الرأس، والتوقيع، و`exp`، و`iss` (مين أصدره)، و`aud` (لمين).\n\nفي المعمل بنمثّل بمفتاحين HS256. الكود الحقيقي بـ `PyJWKClient` في مهمة الأسبوع.",
+    "en": "In AqarFinder, login is on **Supabase Auth**. Your API does not need to reinvent login. It needs to **verify** the token that arrives.\n\nSupabase signs with a **private** key it keeps, and publishes the **public** key at an address called JWKS. You download the public one and verify with it. Nobody can sign with the public key, so there is no shared secret to leak.\n\nThe five checks: the key by the `kid` in the header, the signature, `exp`, `iss` (who issued it) and `aud` (who it is for).\n\nIn the lab we act it out with two HS256 keys. The real code with `PyJWKClient` is in this week's mission."
+   },
+   "compare": {
+    "swift": "let session = try await\n  supabase.auth.session\nsession.accessToken",
+    "python": "jwks = PyJWKClient(ISSUER +\n  \"/.well-known/jwks.json\")\nkey = jwks.get_signing_key_from_jwt(token)"
+   },
+   "demo": {
+    "code": "import jwt\nfrom app.keys import ISSUER, KEYS, supabase_token\n\ntoken = supabase_token()\nprint(jwt.get_unverified_header(token))\n\nkid = jwt.get_unverified_header(token)[\"kid\"]\ndata = jwt.decode(\n    token,\n    KEYS[kid],\n    algorithms=[\"HS256\"],\n    audience=\"authenticated\",\n    issuer=ISSUER,\n)\nprint(data[\"sub\"], data[\"email\"])\n\ntry:\n    jwt.decode(supabase_token(iss=\"https://evil.example\"), KEYS[\"k-2040\"],\n               algorithms=[\"HS256\"], audience=\"authenticated\", issuer=ISSUER)\nexcept jwt.InvalidTokenError as e:\n    print(\"rejected:\", type(e).__name__)",
+    "language": "python",
+    "files": {
+     "app/keys.py": "# a stand-in for JWKS: every key has a kid\nfrom datetime import UTC, datetime, timedelta\nimport jwt\n\nISSUER = \"https://demo.supabase.co/auth/v1\"\nKEYS = {\n    \"k-2039\": \"old-key-old-key-old-key-old-key-old-key\",\n    \"k-2040\": \"new-key-new-key-new-key-new-key-new-key\",\n}\n\ndef supabase_token(sub=\"u-1\", kid=\"k-2040\", key=None, **claims):\n    payload = {\"sub\": sub, \"email\": \"office@example.com\", \"aud\": \"authenticated\", \"iss\": ISSUER,\n               \"exp\": datetime.now(UTC) + timedelta(hours=1), **claims}\n    return jwt.encode(payload, key or KEYS.get(kid, \"x\" * 32), algorithm=\"HS256\", headers={\"kid\": kid})\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `login_from(token)`:\n- يتحقق بالخمس فحوصات، وأي فشل يرجّع `None` (حتى `kid` مش معروف أو توكن مخرّب)\n- لو سليم: أول مرة يعمل بروفايل `{\"id\": 1, \"auth_id\": sub, \"email\": ..., \"role\": \"office\"}` في `PROFILES`، وبعد كده يرجّع نفس البروفايل",
+     "en": "Write `login_from(token)`:\n- it makes the five checks, and any failure returns `None` (even an unknown `kid` or a broken token)\n- if valid: the first time, it creates a profile `{\"id\": 1, \"auth_id\": sub, \"email\": ..., \"role\": \"office\"}` in `PROFILES`, and after that it returns the same profile"
+    },
+    "starter": "import jwt\nfrom app.keys import ISSUER, KEYS, supabase_token\n\nPROFILES: dict[str, dict] = {}\n\ndef login_from(token: str) -> dict | None:\n    return None\n\nprint(login_from(supabase_token()))",
+    "files": {
+     "app/keys.py": "# a stand-in for JWKS: every key has a kid\nfrom datetime import UTC, datetime, timedelta\nimport jwt\n\nISSUER = \"https://demo.supabase.co/auth/v1\"\nKEYS = {\n    \"k-2039\": \"old-key-old-key-old-key-old-key-old-key\",\n    \"k-2040\": \"new-key-new-key-new-key-new-key-new-key\",\n}\n\ndef supabase_token(sub=\"u-1\", kid=\"k-2040\", key=None, **claims):\n    payload = {\"sub\": sub, \"email\": \"office@example.com\", \"aud\": \"authenticated\", \"iss\": ISSUER,\n               \"exp\": datetime.now(UTC) + timedelta(hours=1), **claims}\n    return jwt.encode(payload, key or KEYS.get(kid, \"x\" * 32), algorithm=\"HS256\", headers={\"kid\": kid})\n"
+    },
+    "checks": "PROFILES.clear()\np = login_from(supabase_token(\"u-1\"))\nT(\"بروفايل جديد\", lambda: p == {\"id\": 1, \"auth_id\": \"u-1\", \"email\": \"office@example.com\", \"role\": \"office\"})\nT(\"تاني مرة نفس البروفايل\", lambda: login_from(supabase_token(\"u-1\"))[\"id\"] == 1 and len(PROFILES) == 1)\nT(\"مستخدم تاني رقم 2\", lambda: login_from(supabase_token(\"u-2\"))[\"id\"] == 2)\nT(\"المفتاح القديم لسه مقبول\", lambda: login_from(supabase_token(\"u-1\", kid=\"k-2039\")) is not None, \"اختار المفتاح بالـ kid\")\nT(\"kid غريب مرفوض\", lambda: login_from(supabase_token(kid=\"k-1999\")) is None)\nT(\"توقيع بمفتاح تاني مرفوض\", lambda: login_from(supabase_token(key=\"z\" * 32)) is None)\nT(\"aud غلط مرفوض\", lambda: login_from(supabase_token(aud=\"anon\")) is None)\nT(\"iss غلط مرفوض\", lambda: login_from(supabase_token(iss=\"https://evil.example\")) is None)\nT(\"منتهي مرفوض\", lambda: login_from(supabase_token(exp=1000)) is None)\nT(\"كلام فاضي مرفوض\", lambda: login_from(\"a.b\") is None)\nT(\"المرفوض ما بيتسجلش\", lambda: len(PROFILES) == 2)",
+    "checkLabels": {
+     "بروفايل جديد": "A new profile",
+     "تاني مرة نفس البروفايل": "The second time, the same profile",
+     "مستخدم تاني رقم 2": "A second user is number 2",
+     "المفتاح القديم لسه مقبول": "The old key is still accepted",
+     "اختار المفتاح بالـ kid": "Pick the key by kid",
+     "kid غريب مرفوض": "An odd kid is refused",
+     "توقيع بمفتاح تاني مرفوض": "A signature by another key is refused",
+     "aud غلط مرفوض": "A wrong aud is refused",
+     "iss غلط مرفوض": "A wrong iss is refused",
+     "منتهي مرفوض": "Expired is refused",
+     "كلام فاضي مرفوض": "Nonsense is refused",
+     "المرفوض ما بيتسجلش": "Refused ones are not recorded"
+    },
+    "solution": "import jwt\nfrom app.keys import ISSUER, KEYS, supabase_token\n\nPROFILES: dict[str, dict] = {}\n\ndef verify(token: str) -> dict | None:\n    try:\n        key = KEYS.get(jwt.get_unverified_header(token).get(\"kid\"))\n        if key is None:\n            return None\n        return jwt.decode(\n            token, key, algorithms=[\"HS256\"],\n            audience=\"authenticated\", issuer=ISSUER,\n            options={\"require\": [\"exp\", \"sub\"]},\n        )\n    except (jwt.InvalidTokenError, ValueError):\n        return None\n\ndef login_from(token: str) -> dict | None:\n    data = verify(token)\n    if data is None:\n        return None\n    sub = data[\"sub\"]\n    if sub not in PROFILES:\n        PROFILES[sub] = {\"id\": len(PROFILES) + 1, \"auth_id\": sub,\n                         \"email\": data[\"email\"], \"role\": \"office\"}\n    return PROFILES[sub]\n\nprint(login_from(supabase_token()))",
+    "hints": [
+     {
+      "ar": "المفتاح: `KEYS.get(jwt.get_unverified_header(token).get(\"kid\"))`",
+      "en": "The key: `KEYS.get(jwt.get_unverified_header(token).get(\"kid\"))`"
+     },
+     {
+      "ar": "التوكن المخرّب بيقع في قراية الرأس نفسه، فحط السطر ده جوه الـ try.",
+      "en": "A broken token fails while reading the header itself, so put that line inside the try."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "جواز سفر: إنت مش وزارة الخارجية ومش بتطبع جوازات، بس بتعرف **تتأكد** منه: الختم صح (التوقيع)، من بلد حقيقي (iss)، تأشيرته ليك (aud)، وساري (exp). ومعاك كتيّب بأشكال الأختام القديمة والجديدة (JWKS).",
+     "en": "A passport: you are not the foreign ministry and you do not print passports, but you know how to **check** one: the stamp is right (signature), it is from a real country (iss), the visa is for you (aud), and it is valid (exp). And you hold a booklet with the old and new stamp shapes (JWKS)."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه بنتحقق من `aud`؟",
+     "en": "Why do we check `aud`?"
+    },
+    "options": [
+     {
+      "ar": "عشان السرعة",
+      "en": "For speed"
+     },
+     {
+      "ar": "توكن سليم بس طالع لتطبيق تاني ما ينفعش يدخل عندك",
+      "en": "A valid token that was issued for another app must not get in"
+     },
+     {
+      "ar": "عشان اللغة",
+      "en": "For the language"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "نفس المُصدر ممكن يخدم كذا تطبيق.",
+     "en": "The same issuer can serve several apps."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "JWKS وkid وiss وaud وربط المستخدم ببروفايل عندك.",
+     "en": "JWKS, kid, iss, aud, and linking a user to a profile of yours."
+    },
+    "inYourProject": {
+     "ar": "ده الطريق اللي aqar-api هيمشي عليه فعلًا: Supabase للدخول، والـ API للصلاحيات.",
+     "en": "This is the road aqar-api will really take: Supabase for login, and the API for permissions."
+    },
+    "next": {
+     "ar": "مشروع الأسبوع: دخول المكاتب.",
+     "en": "This week's project: office login."
+    }
+   },
+   "packages": [
+    "pyjwt[crypto]"
+   ],
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-12-6",
+   "kind": "code",
+   "minutes": 19,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: دخول المكاتب",
+    "en": "Project: office login"
+   },
+   "goal": {
+    "ar": "دخول كامل بحماية من التخمين وتغيير كلمة مرور يطرد الكل.",
+    "en": "A complete login with protection from guessing, and a password change that signs everyone out."
+   },
+   "explain": {
+    "ar": "هتجمع الأسبوع، ومعاه حاجتين جداد:\n\n**القفل المؤقت**: بعد 5 محاولات غلط على نفس الحساب خلال 15 دقيقة، رد 429 حتى لو الكلمة صح. كده التخمين بيبقى مستحيل عمليًا.\n\n**رقم نسخة**: كل حساب فيه `version` وبيتحط في التوكن. غيّرت كلمة المرور؟ زوّد الرقم، فكل التوكنات القديمة تبقى باطلة فورًا على كل الأجهزة.",
+    "en": "You will combine the week, with two new things:\n\n**A temporary lock**: after 5 wrong tries on the same account within 15 minutes, answer 429 even if the password is right. That makes guessing practically impossible.\n\n**A version number**: each account has a `version`, and it goes in the token. Password changed? Raise the number, and every old token becomes invalid at once on every device."
+   },
+   "demo": {
+    "code": "from collections import defaultdict\nfrom datetime import UTC, datetime, timedelta\nfrom lab import advance\n\nfails: dict[str, list] = defaultdict(list)\nWINDOW = timedelta(minutes=15)\n\ndef locked(name: str) -> bool:\n    now = datetime.now(UTC)\n    fails[name] = [t for t in fails[name] if now - t < WINDOW]\n    return len(fails[name]) >= 5\n\nfor attempt in range(1, 7):\n    if locked(\"almadar\"):\n        print(attempt, \"locked\")\n        continue\n    fails[\"almadar\"].append(datetime.now(UTC))\n    print(attempt, \"wrong\")\n\nadvance(minutes=16)\nprint(\"after 15 minutes, locked?\", locked(\"almadar\"))",
+    "language": "python",
+    "files": {
+     "app/security.py": "from collections import defaultdict\nfrom datetime import UTC, datetime, timedelta\nfrom pwdlib import PasswordHash\n\nKEY = \"lab-only-key-lab-only-key-lab-only-key\"\nhasher = PasswordHash.recommended()\nDUMMY = hasher.hash(\"nobody-uses-this\")\nUSERS = {1: {\"id\": 1, \"username\": \"almadar\", \"hash\": hasher.hash(\"tower-of-2040\"), \"version\": 1}}\nfails = defaultdict(list)\n\ndef locked(name):\n    now = datetime.now(UTC)\n    fails[name] = [t for t in fails[name] if now - t < timedelta(minutes=15)]\n    return len(fails[name]) >= 5\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "الجاهز في `app/security.py`: `USERS` و`hasher` و`KEY` و`DUMMY` و`locked` و`fails`. ابنِ:\n- `POST /auth/login` بجسم JSON (`username` و`password`): 429 لو مقفول، 401 لو غلط (وتتسجل محاولة)، و200 بـ `access_token` لو صح (وتتمسح المحاولات). التوكن فيه `sub` و`ver` و`exp` بعد 15 دقيقة\n- `GET /me`: 401 لو التوكن باطل أو `ver` قديم\n- `POST /me/password` (`old` و`new` من 12 حرف): 403 لو القديمة غلط، و204 لو نجح، ويزوّد `version`",
+     "en": "Ready in `app/security.py`: `USERS`, `hasher`, `KEY`, `DUMMY`, `locked` and `fails`. Build:\n- `POST /auth/login` with a JSON body (`username` and `password`): 429 if locked, 401 if wrong (and the try is recorded), and 200 with an `access_token` if right (and the tries are cleared). The token has `sub`, `ver` and an `exp` 15 minutes ahead\n- `GET /me`: 401 if the token is invalid or `ver` is old\n- `POST /me/password` (`old`, and `new` with 12 characters): 403 if the old one is wrong, 204 on success, and it raises `version`"
+    },
+    "starter": "from datetime import UTC, datetime, timedelta\nfrom typing import Annotated\nimport jwt\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.security import HTTPAuthorizationCredentials, HTTPBearer\nfrom pydantic import BaseModel, Field\nfrom app.security import DUMMY, KEY, USERS, fails, hasher, locked\n\napp = FastAPI()\nbearer = HTTPBearer()\n\nclass LoginIn(BaseModel):\n    username: str\n    password: str\n\nclass PasswordIn(BaseModel):\n    old: str\n    new: str = Field(min_length=12)",
+    "files": {
+     "app/security.py": "from collections import defaultdict\nfrom datetime import UTC, datetime, timedelta\nfrom pwdlib import PasswordHash\n\nKEY = \"lab-only-key-lab-only-key-lab-only-key\"\nhasher = PasswordHash.recommended()\nDUMMY = hasher.hash(\"nobody-uses-this\")\nUSERS = {1: {\"id\": 1, \"username\": \"almadar\", \"hash\": hasher.hash(\"tower-of-2040\"), \"version\": 1}}\nfails = defaultdict(list)\n\ndef locked(name):\n    now = datetime.now(UTC)\n    fails[name] = [t for t in fails[name] if now - t < timedelta(minutes=15)]\n    return len(fails[name]) >= 5\n"
+    },
+    "checks": "from fastapi.testclient import TestClient\nfrom lab import advance\nc = TestClient(app)\nlogin = lambda p=\"tower-of-2040\", u=\"almadar\": c.post(\"/auth/login\", json={\"username\": u, \"password\": p})\nH = lambda t: {\"Authorization\": \"Bearer \" + t}\nr = login()\nT(\"دخول سليم\", lambda: r.status_code == 200 and \"access_token\" in r.json())\ntok = r.json()[\"access_token\"] if r.status_code == 200 else \"\"\nT(\"/me شغال ومن غير بصمة\", lambda: c.get(\"/me\", headers=H(tok)).json()[\"username\"] == \"almadar\" and \"argon2\" not in c.get(\"/me\", headers=H(tok)).text)\nT(\"كلمة غلط 401\", lambda: login(\"x\").status_code == 401)\nT(\"اسم غلط 401\", lambda: login(\"x\", \"ghost\").status_code == 401)\nT(\"الدخول الصح بيمسح المحاولات\", lambda: login().status_code == 200 and len(fails[\"almadar\"]) == 0)\ndef brute():\n    s = [login(\"bad\").status_code for _ in range(6)]; return s, login().status_code\nT(\"بعد 5 غلطات 429 حتى بالصح\", lambda: brute() == ([401] * 5 + [429], 429))\ndef wait(): advance(minutes=16); return login()\nfresh = wait()\nT(\"بعد ربع ساعة يفتح\", lambda: fresh.status_code == 200)\nt2 = fresh.json().get(\"access_token\", \"\") if fresh.status_code == 200 else \"\"\nT(\"قديمة غلط 403\", lambda: c.post(\"/me/password\", json={\"old\": \"no\", \"new\": \"brand-new-pass\"}, headers=H(t2)).status_code == 403)\nT(\"جديدة قصيرة 422\", lambda: c.post(\"/me/password\", json={\"old\": \"tower-of-2040\", \"new\": \"short\"}, headers=H(t2)).status_code == 422)\nT(\"التغيير 204\", lambda: c.post(\"/me/password\", json={\"old\": \"tower-of-2040\", \"new\": \"brand-new-pass\"}, headers=H(t2)).status_code == 204)\nT(\"التوكن القديم اتطرد\", lambda: c.get(\"/me\", headers=H(t2)).status_code == 401, \"قارن data[\\\"ver\\\"] بـ user[\\\"version\\\"]\")\nT(\"الدخول بالجديدة\", lambda: login(\"brand-new-pass\").status_code == 200)",
+    "checkLabels": {
+     "دخول سليم": "A good login",
+     "/me شغال ومن غير بصمة": "/me works and shows no fingerprint",
+     "كلمة غلط 401": "A wrong password gives 401",
+     "اسم غلط 401": "A wrong name gives 401",
+     "الدخول الصح بيمسح المحاولات": "A right login clears the tries",
+     "بعد 5 غلطات 429 حتى بالصح": "After 5 mistakes, 429 even with the right one",
+     "بعد ربع ساعة يفتح": "After a quarter of an hour it opens",
+     "قديمة غلط 403": "A wrong old password gives 403",
+     "جديدة قصيرة 422": "A short new one gives 422",
+     "التغيير 204": "The change gives 204",
+     "التوكن القديم اتطرد": "The old token is out",
+     "قارن data[\"ver\"] بـ user[\"version\"]": "Compare data[\"ver\"] with user[\"version\"]",
+     "الدخول بالجديدة": "Login with the new one"
+    },
+    "solution": "from datetime import UTC, datetime, timedelta\nfrom typing import Annotated\nimport jwt\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.security import HTTPAuthorizationCredentials, HTTPBearer\nfrom pydantic import BaseModel, Field\nfrom app.security import DUMMY, KEY, USERS, fails, hasher, locked\n\napp = FastAPI()\nbearer = HTTPBearer()\n\nclass LoginIn(BaseModel):\n    username: str\n    password: str\n\nclass PasswordIn(BaseModel):\n    old: str\n    new: str = Field(min_length=12)\n\n@app.post(\"/auth/login\")\ndef login(data: LoginIn):\n    name = data.username.strip().lower()\n    if locked(name):\n        raise HTTPException(429, \"Too many attempts. Try again in 15 minutes\")\n    user = next((u for u in USERS.values() if u[\"username\"] == name), None)\n    ok = hasher.verify(data.password, user[\"hash\"] if user else DUMMY)\n    if user is None or not ok:\n        fails[name].append(datetime.now(UTC))\n        raise HTTPException(401, \"Wrong username or password\")\n    fails[name].clear()\n    payload = {\"sub\": str(user[\"id\"]), \"ver\": user[\"version\"],\n               \"exp\": datetime.now(UTC) + timedelta(minutes=15)}\n    return {\"access_token\": jwt.encode(payload, KEY, algorithm=\"HS256\"), \"token_type\": \"bearer\"}\n\ndef current_user(cred: Annotated[HTTPAuthorizationCredentials, Depends(bearer)]) -> dict:\n    denied = HTTPException(401, \"Please log in again\", headers={\"WWW-Authenticate\": \"Bearer\"})\n    try:\n        data = jwt.decode(cred.credentials, KEY, algorithms=[\"HS256\"], options={\"require\": [\"exp\", \"sub\"]})\n    except jwt.InvalidTokenError:\n        raise denied\n    user = USERS.get(int(data[\"sub\"]))\n    if user is None or data.get(\"ver\") != user[\"version\"]:\n        raise denied\n    return user\n\nCurrentUser = Annotated[dict, Depends(current_user)]\n\n@app.get(\"/me\")\ndef me(user: CurrentUser):\n    return {\"id\": user[\"id\"], \"username\": user[\"username\"]}\n\n@app.post(\"/me/password\", status_code=204)\ndef change_password(data: PasswordIn, user: CurrentUser):\n    if not hasher.verify(data.old, user[\"hash\"]):\n        raise HTTPException(403, \"Current password is wrong\")\n    user[\"hash\"] = hasher.hash(data.new)\n    user[\"version\"] += 1",
+    "hints": [
+     {
+      "ar": "ابدأ بـ login: قفل، بعده تحقق، بعده توكن فيه `\"ver\": user[\"version\"]`.",
+      "en": "Start with login: the lock, then the check, then a token that has `\"ver\": user[\"version\"]`."
+     },
+     {
+      "ar": "`current_user` زي درس الأسبوع، وزوّد عليها مقارنة `ver`.",
+      "en": "`current_user` is like this week's lesson, plus comparing `ver`."
+     },
+     {
+      "ar": "تغيير الكلمة: verify للقديمة، hash للجديدة، و`user[\"version\"] += 1`.",
+      "en": "Changing the password: verify the old one, hash the new one, and `user[\"version\"] += 1`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "غيّرت كالون الشقة: كل المفاتيح القديمة اللي مع الناس بقت حديدة مالهاش لازمة، من غير ما تلف تلمّها. رقم النسخة هو الكالون.",
+     "en": "You changed the lock on the flat: every old key people hold is now a useless piece of metal, without you going around to collect them. The version number is the lock."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "القفل على الحساب بس. إيه عيبه؟",
+     "en": "The lock is only per account. What is its flaw?"
+    },
+    "options": [
+     {
+      "ar": "مفيش",
+      "en": "There is none"
+     },
+     {
+      "ar": "حد يقدر يقفل حساب غيره بالعمد",
+      "en": "Someone can lock another person's account on purpose"
+     },
+     {
+      "ar": "بطيء",
+      "en": "It is slow"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "عشان كده بنحط معاه حد لكل IP. ده في الأسبوع 18.",
+     "en": "That is why we add a limit per IP next to it. That is in week 18."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "دخول وقفل وإلغاء فوري للجلسات.",
+     "en": "Login, locking and cancelling sessions at once."
+    },
+    "inYourProject": {
+     "ar": "لو كلمة مرور مكتب اتسربت: تغييرها يطرد كل الأجهزة في ثانية.",
+     "en": "If an office's password leaks, changing it signs out every device within a second."
+    },
+    "next": {
+     "ar": "اختبار بطاقة الدخول.",
+     "en": "The entry card test."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pwdlib[argon2]",
+    "pydantic",
+    "pyjwt[crypto]"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-12-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "دعوة موظف",
+    "en": "Inviting an employee"
+   },
+   "task": {
+    "ar": "صاحب المكتب بيبعت رابط دعوة لموظف. ابنِ:\n- `invite(email)` ترجّع كود عشوائي 32 حرف أو أكتر، وتخزّن في `INVITES` **بصمته** مع الإيميل وانتهاء بعد 48 ساعة\n- `accept(code)` ترجّع الإيميل مرة **واحدة** بس. منتهي أو مستخدم أو وهمي: `ValueError`",
+    "en": "An office owner sends an invitation link to an employee. Build:\n- `invite(email)` returns a random code of 32 characters or more, and stores in `INVITES` its **fingerprint** with the email and an expiry after 48 hours\n- `accept(code)` returns the email **once** only. Expired, used or unknown: `ValueError`"
+   },
+   "starter": "import hashlib\nimport secrets\nfrom datetime import UTC, datetime, timedelta\n\nINVITES: dict[str, dict] = {}\n\ndef invite(email: str) -> str:\n    return \"123\"\n\ndef accept(code: str) -> str:\n    return \"\"\n\ncode = invite(\"staff@example.com\")\nprint(accept(code))",
+   "checks": "from lab import advance\nINVITES.clear()\na = invite(\"a@example.com\"); b = invite(\"b@example.com\")\nT(\"طويل وعشوائي\", lambda: len(a) >= 32 and a != b)\nT(\"الكود نفسه مش متخزن\", lambda: a not in str(INVITES))\nT(\"القبول يرجّع الإيميل\", lambda: accept(a) == \"a@example.com\")\nT(\"مرة واحدة بس\", lambda: raises(ValueError, lambda: accept(a)))\nT(\"كود وهمي\", lambda: raises(ValueError, lambda: accept(\"x\" * 40)))\ndef late(): advance(hours=49); return raises(ValueError, lambda: accept(b))\nT(\"بعد 49 ساعة منتهي\", late)\ndef ontime():\n    x = invite(\"c@example.com\"); advance(hours=47); return accept(x)\nT(\"بعد 47 ساعة شغال\", lambda: ontime() == \"c@example.com\")",
+   "checkLabels": {
+    "طويل وعشوائي": "Long and random",
+    "الكود نفسه مش متخزن": "The code itself is not stored",
+    "القبول يرجّع الإيميل": "Accepting returns the email",
+    "مرة واحدة بس": "Only once",
+    "كود وهمي": "An unknown code",
+    "بعد 49 ساعة منتهي": "After 49 hours it is expired",
+    "بعد 47 ساعة شغال": "After 47 hours it works"
+   },
+   "solution": "import hashlib\nimport secrets\nfrom datetime import UTC, datetime, timedelta\n\nINVITES: dict[str, dict] = {}\n\ndef digest(code: str) -> str:\n    return hashlib.sha256(code.encode()).hexdigest()\n\ndef invite(email: str) -> str:\n    code = secrets.token_urlsafe(32)\n    INVITES[digest(code)] = {\"email\": email, \"expires\": datetime.now(UTC) + timedelta(hours=48)}\n    return code\n\ndef accept(code: str) -> str:\n    row = INVITES.pop(digest(code), None)\n    if row is None or row[\"expires\"] <= datetime.now(UTC):\n        raise ValueError(\"Invite is not valid\")\n    return row[\"email\"]\n\ncode = invite(\"staff@example.com\")\nprint(accept(code))",
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-12-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "سد 4 ثغرات في الدخول",
+    "en": "Close 4 holes in the login"
+   },
+   "task": {
+    "ar": "الكود ده بيشتغل، وفيه 4 مصايب:\n1. كلمات المرور مكتوبة زي ما هي\n2. التوكن مالوش نهاية\n3. `decode` مش بيتحقق من التوقيع\n4. الرسالة بتقول مين مسجل ومين لأ\n\nصلّحهم، وسيب نفس الأسماء والمسارات.",
+    "en": "This code works, and it has 4 disasters:\n1. Passwords are stored as they are\n2. The token never ends\n3. `decode` does not check the signature\n4. The message tells who is registered and who is not\n\nFix them, and keep the same names and routes."
+   },
+   "starter": "from datetime import UTC, datetime, timedelta\nfrom typing import Annotated\nimport jwt\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.security import OAuth2PasswordBearer\nfrom pwdlib import PasswordHash\nfrom pydantic import BaseModel\n\nKEY = \"lab-only-key-lab-only-key-lab-only-key\"\nhasher = PasswordHash.recommended()\nUSERS = {\"almadar\": \"tower-of-2040\"}\napp = FastAPI()\nbearer = OAuth2PasswordBearer(tokenUrl=\"/login\")\n\nclass LoginIn(BaseModel):\n    username: str\n    password: str\n\n@app.post(\"/login\")\ndef login(data: LoginIn):\n    if data.username not in USERS:\n        raise HTTPException(404, \"User not found\")\n    if USERS[data.username] != data.password:\n        raise HTTPException(401, \"Wrong password\")\n    return {\"access_token\": jwt.encode({\"sub\": data.username}, KEY, algorithm=\"HS256\")}\n\n@app.get(\"/me\")\ndef me(token: Annotated[str, Depends(bearer)]):\n    data = jwt.decode(token, options={\"verify_signature\": False})\n    return {\"username\": data[\"sub\"]}",
+   "checks": "from fastapi.testclient import TestClient\nfrom lab import advance\nc = TestClient(app, raise_server_exceptions=False)\ngo = lambda u, p: c.post(\"/login\", json={\"username\": u, \"password\": p})\nme_ = lambda t: c.get(\"/me\", headers={\"Authorization\": \"Bearer \" + t})\nr = go(\"almadar\", \"tower-of-2040\")\ntok = r.json().get(\"access_token\", \"\")\nT(\"الدخول لسه شغال\", lambda: r.status_code == 200 and me_(tok).json() == {\"username\": \"almadar\"})\nT(\"مفيش كلمة مرور ظاهرة\", lambda: \"tower-of-2040\" not in str(USERS))\nT(\"نفس الرد للاسم الغلط والكلمة الغلط\", lambda: (go(\"ghost\", \"x\").status_code, go(\"ghost\", \"x\").json()) == (go(\"almadar\", \"x\").status_code, go(\"almadar\", \"x\").json()))\nT(\"توكن مزوّر مرفوض\", lambda: me_(jwt.encode({\"sub\": \"root\", \"exp\": 9999999999}, \"evil-key-evil-key-evil-key-evil-key\", algorithm=\"HS256\")).status_code == 401)\nT(\"توكن من غير نهاية مرفوض\", lambda: me_(jwt.encode({\"sub\": \"almadar\"}, KEY, algorithm=\"HS256\")).status_code == 401)\ndef old(): advance(hours=25); return me_(tok).status_code\nT(\"بينتهي\", lambda: old() == 401)",
+   "checkLabels": {
+    "الدخول لسه شغال": "Login still works",
+    "مفيش كلمة مرور ظاهرة": "No password is visible",
+    "نفس الرد للاسم الغلط والكلمة الغلط": "The same answer for a wrong name and a wrong password",
+    "توكن مزوّر مرفوض": "A forged token is refused",
+    "توكن من غير نهاية مرفوض": "A token with no end is refused",
+    "بينتهي": "It expires"
+   },
+   "solution": "from datetime import UTC, datetime, timedelta\nfrom typing import Annotated\nimport jwt\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.security import OAuth2PasswordBearer\nfrom pwdlib import PasswordHash\nfrom pydantic import BaseModel\n\nKEY = \"lab-only-key-lab-only-key-lab-only-key\"\nhasher = PasswordHash.recommended()\nUSERS = {\"almadar\": hasher.hash(\"tower-of-2040\")}\nDUMMY = hasher.hash(\"nobody-uses-this\")\napp = FastAPI()\nbearer = OAuth2PasswordBearer(tokenUrl=\"/login\")\n\nclass LoginIn(BaseModel):\n    username: str\n    password: str\n\n@app.post(\"/login\")\ndef login(data: LoginIn):\n    ok = hasher.verify(data.password, USERS.get(data.username, DUMMY))\n    if not ok or data.username not in USERS:\n        raise HTTPException(401, \"Wrong username or password\")\n    payload = {\"sub\": data.username, \"exp\": datetime.now(UTC) + timedelta(minutes=15)}\n    return {\"access_token\": jwt.encode(payload, KEY, algorithm=\"HS256\")}\n\n@app.get(\"/me\")\ndef me(token: Annotated[str, Depends(bearer)]):\n    try:\n        data = jwt.decode(token, KEY, algorithms=[\"HS256\"], options={\"require\": [\"exp\", \"sub\"]})\n    except jwt.InvalidTokenError:\n        raise HTTPException(401, \"Please log in again\", headers={\"WWW-Authenticate\": \"Bearer\"})\n    return {\"username\": data[\"sub\"]}",
+   "packages": [
+    "fastapi[standard]",
+    "pwdlib[argon2]",
+    "pydantic",
+    "pyjwt[crypto]"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "aqar-api يعرف مستخدمين Supabase",
+   "en": "aqar-api knows your Supabase users"
+  },
+  "why": {
+   "ar": "نفس الحسابات الموجودة، من غير ما حد يسجّل من جديد.",
+   "en": "The same accounts you already have, with nobody signing up again."
+  },
+  "steps": [
+   {
+    "ar": "انسخ `security.py` اللي تحت، وحط `SUPABASE_REF` في `.env`.",
+    "en": "Copy the `security.py` below and put `SUPABASE_REF` in `.env`."
+   },
+   {
+    "ar": "ادخل على AqarFinder بحساب تجريبي، وانسخ الـ access token من أدوات المطور.",
+    "en": "Sign in to AqarFinder with a test account and copy the access token from the developer tools."
+   },
+   {
+    "ar": "نادي `/me` في aqar-api بالتوكن ده واتأكد إنه عرفك. غيّر حرف فيه واتأكد إنه 401.",
+    "en": "Call `/me` in aqar-api with that token and check that it recognises you. Change one letter in it and check that you get 401."
+   },
+   {
+    "ar": "في سويفت احفظ التوكنات في Keychain بالكود اللي تحت، مش في UserDefaults.",
+    "en": "In Swift, keep the tokens in the Keychain with the code below, not in UserDefaults."
+   }
+  ],
+  "question": {
+   "ar": "الخوارزمية (alg) في توكن Supabase بتاعك طلعت إيه؟",
+   "en": "What did the algorithm (alg) in your Supabase token turn out to be?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "app/security.py",
+     "en": "app/security.py"
+    },
+    "code": "from typing import Annotated\n\nimport jwt\nfrom fastapi import Depends, HTTPException\nfrom fastapi.security import HTTPAuthorizationCredentials, HTTPBearer\nfrom jwt import PyJWKClient\n\nfrom app.settings import settings\n\nISSUER = f\"https://{settings.supabase_ref}.supabase.co/auth/v1\"\njwks = PyJWKClient(f\"{ISSUER}/.well-known/jwks.json\", cache_keys=True)\nbearer = HTTPBearer()\n\ndef token_claims(cred: Annotated[HTTPAuthorizationCredentials, Depends(bearer)]) -> dict:\n    try:\n        key = jwks.get_signing_key_from_jwt(cred.credentials)\n        return jwt.decode(\n            cred.credentials,\n            key.key,\n            algorithms=[\"ES256\", \"RS256\"],\n            audience=\"authenticated\",\n            issuer=ISSUER,\n            options={\"require\": [\"exp\", \"sub\"]},\n        )\n    except jwt.PyJWTError:\n        raise HTTPException(401, \"Please log in again\", headers={\"WWW-Authenticate\": \"Bearer\"})\n",
+    "language": "py"
+   },
+   {
+    "title": {
+     "ar": "التثبيت",
+     "en": "Installing"
+    },
+    "code": "uv add \"pyjwt[crypto]\" \"pwdlib[argon2]\"",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "Keychain.swift",
+     "en": "Keychain.swift"
+    },
+    "code": "import Security\n\nenum Keychain {\n    static func save(_ value: String, key: String) {\n        let base: [CFString: Any] = [\n            kSecClass: kSecClassGenericPassword,\n            kSecAttrAccount: key,\n        ]\n        SecItemDelete(base as CFDictionary)\n        var item = base\n        item[kSecValueData] = Data(value.utf8)\n        item[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly\n        SecItemAdd(item as CFDictionary, nil)\n    }\n\n    static func read(_ key: String) -> String? {\n        let query: [CFString: Any] = [\n            kSecClass: kSecClassGenericPassword,\n            kSecAttrAccount: key,\n            kSecReturnData: true,\n        ]\n        var out: CFTypeRef?\n        guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess,\n              let data = out as? Data else { return nil }\n        return String(decoding: data, as: UTF8.self)\n    }\n}",
+    "language": "swift"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "OWASP: Password Storage",
+   "url": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
+  },
+  {
+   "title": "Supabase: JWT Signing Keys",
+   "url": "https://supabase.com/docs/guides/auth/signing-keys"
+  },
+  {
+   "title": "FastAPI: Security",
+   "url": "https://fastapi.tiangolo.com/tutorial/security/"
+  }
+ ]
+}

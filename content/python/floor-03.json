@@ -1,0 +1,621 @@
+{
+ "n": 3,
+ "title": {
+  "ar": "كود ما بيقعش",
+  "en": "Code that stays up"
+ },
+ "topics": {
+  "ar": "الأخطاء والملفات والوحدات",
+  "en": "Errors, files and modules"
+ },
+ "ships": {
+  "ar": "مستورد إعلانات من CSV بتقرير أخطاء",
+  "en": "A CSV listing importer with an error report"
+ },
+ "story": {
+  "ar": "مكتب كبير بعتلك ملف Excel فيه 400 إعلان. نصه مظبوط، والنص التاني فيه أسعار مكتوبة \"حسب الاتفاق\" وخانات فاضية. لو البرنامج وقع عند سطر 7، كأنك ما عملتش حاجة. الدور ده عن كود بيتخبط ومابيقعش.",
+  "en": "A big office sent you an Excel file with 400 listings. Half of it is fine. The other half has prices written as \"by agreement\" and empty cells. If the program falls over at row 7, you might as well have done nothing. This floor is about code that takes a hit and stays standing."
+ },
+ "lessons": [
+  {
+   "id": "py-03-1",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "التعامل مع الأخطاء",
+    "en": "Handling errors"
+   },
+   "goal": {
+    "ar": "تمسك الخطأ وترد عليه بدل ما البرنامج يقف.",
+    "en": "Catch an error and respond to it instead of letting the program stop."
+   },
+   "explain": {
+    "ar": "`try` جرّب، `except` لو حصل خطأ من النوع ده اعمل كذا. زي `do / catch` في سويفت، بس من غير كلمة try قدام كل سطر.\n\n**امسك نوع محدد** زي `ValueError`، مش `except:` فاضية: دي بتخبّي أخطاء حقيقية وتضيّعلك ساعات.\n\nولما المدخل غلط من عندك إنت، ارمي الخطأ بـ `raise ValueError(\"clear message\")`.",
+    "en": "`try` runs something, and `except` says what to do if this type of error happens. It is `do / catch` in Swift, without the word try in front of every line.\n\n**Catch a specific type** such as `ValueError`, not a bare `except:`. A bare one hides real errors and costs you hours.\n\nAnd when the input you were given is wrong, raise the error yourself with `raise ValueError(\"clear message\")`."
+   },
+   "compare": {
+    "swift": "do {\n  let p = try parse(text)\n} catch ParseError.bad {\n  print(\"bad price\")\n}",
+    "python": "try:\n    p = parse(text)\nexcept ValueError as e:\n    print(\"bad price:\", e)"
+   },
+   "demo": {
+    "code": "def parse_price(text):\n    price = int(text)\n    if price <= 0:\n        raise ValueError(\"Price must be above zero\")\n    return price\n\nfor value in [\"350\", \"ask for price\", \"-5\"]:\n    try:\n        print(\"OK:\", parse_price(value))\n    except ValueError as e:\n        print(\"Rejected:\", value, \"|\", e)\n    finally:\n        print(\"--\")",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `safe_price(text)`: بترجع السعر كـ `int`، ولو النص مش رقم أو السعر صفر أو أقل ترجع `None`. من غير ما البرنامج يقع أبدًا.",
+     "en": "Write `safe_price(text)`: it returns the price as an `int`, and returns `None` if the text is not a number or the price is zero or less. The program must never crash."
+    },
+    "starter": "def safe_price(text):\n    return int(text)\n\nrows = [\"350\", \"ask for price\", \"0\", \" 420 \"]\nprint([safe_price(r) for r in rows])",
+    "checks": "T(\"رقم سليم\", lambda: safe_price(\"350\") == 350)\nT(\"نص يرجع None\", lambda: safe_price(\"ask for price\") is None)\nT(\"صفر يرجع None\", lambda: safe_price(\"0\") is None)\nT(\"سالب يرجع None\", lambda: safe_price(\"-3\") is None)\nT(\"مسافات حوالين الرقم عادي\", lambda: safe_price(\" 420 \") == 420)\nT(\"بتمسك ValueError بالاسم\", lambda: \"except ValueError\" in src, \"متستخدمش except فاضية\")",
+    "checkLabels": {
+     "رقم سليم": "A valid number",
+     "نص يرجع None": "Text returns None",
+     "صفر يرجع None": "Zero returns None",
+     "سالب يرجع None": "A negative number returns None",
+     "مسافات حوالين الرقم عادي": "Spaces around the number are fine",
+     "بتمسك ValueError بالاسم": "You catch ValueError by name",
+     "متستخدمش except فاضية": "Do not use a bare except"
+    },
+    "solution": "def safe_price(text):\n    try:\n        price = int(text)\n    except ValueError:\n        return None\n    if price <= 0:\n        return None\n    return price\n\nrows = [\"350\", \"ask for price\", \"0\", \" 420 \"]\nprint([safe_price(r) for r in rows])",
+    "hints": [
+     {
+      "ar": "حط `int(text)` لوحدها جوه try، والـ except يرجع None.",
+      "en": "Put `int(text)` alone inside try, and let except return None."
+     },
+     {
+      "ar": "بعد الـ try اعمل شرط `if price <= 0: return None`.",
+      "en": "After the try, add `if price <= 0: return None`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "الـ try شبكة تحت لاعب السيرك. خليها تحت **الحركة الخطيرة بس**، مش تحت العرض كله: سطر التحويل جوه الـ try، والباقي بره. كده تعرف مين اللي وقع.",
+     "en": "try is the net under an acrobat. Keep it under the **dangerous move only**, not under the whole show: the conversion line goes inside try and the rest stays outside. That way you know exactly who fell."
+    },
+    "code": "office = {\"name\": \"Almadar\"}\ntry:\n    phone = office[\"phone\"]\nexcept KeyError:\n    phone = \"main office number\"\nprint(phone)"
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه `except:` من غير نوع فكرة وحشة؟",
+     "en": "Why is `except:` with no type a bad idea?"
+    },
+    "options": [
+     {
+      "ar": "بطيئة",
+      "en": "It is slow"
+     },
+     {
+      "ar": "بتبلع أخطاء ما كنتش متوقعها زي اسم متغير غلط",
+      "en": "It swallows errors you did not expect, like a misspelled variable"
+     },
+     {
+      "ar": "ممنوعة في بايثون",
+      "en": "It is forbidden in Python"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "هتخبّي NameError وانت فاكر إن البيانات هي الغلط.",
+     "en": "It would hide a NameError while you think the data is to blame."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "try وexcept وraise وfinally.",
+     "en": "try, except, raise and finally."
+    },
+    "inYourProject": {
+     "ar": "استيراد إعلانات المكاتب من ملفات مش هيقف عند أول خانة فاضية.",
+     "en": "Importing office listings from files will not stop at the first empty cell."
+    },
+    "next": {
+     "ar": "أنواع أخطاء خاصة بيك إنت.",
+     "en": "Error types of your own."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-03-2",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "أخطاء بأسماءك",
+    "en": "Errors with your own names"
+   },
+   "goal": {
+    "ar": "تعمل نوع خطأ خاص بالمشروع وتفرّق بين الحالات.",
+    "en": "Create an error type for the project and tell the cases apart."
+   },
+   "explain": {
+    "ar": "لما كل الأخطاء `ValueError`، مش هتعرف ترد صح: \"الإعلان مش موجود\" غير \"السعر غلط\". الحل: كلاس خطأ ليك.\n\n`class ListingNotFound(Exception)` كفاية بسطر واحد. ولو عايز تحمّل بيانات معاه، اكتب `__init__`.\n\nفي الأسبوع 8 كل نوع هيتحول لكود HTTP: ده 404 وده 422 وده 403.",
+    "en": "When every error is a `ValueError` you cannot respond properly: \"listing not found\" is different from \"bad price\". The answer is an error class of your own.\n\n`class ListingNotFound(Exception)` is enough, in one line. If you want it to carry data, write an `__init__`.\n\nIn week 8 each type turns into an HTTP code: this one is 404, this one 422, this one 403."
+   },
+   "compare": {
+    "swift": "enum AppError: Error {\n  case notFound(id: Int)\n}",
+    "python": "class ListingNotFound(Exception):\n    def __init__(self, listing_id):\n        super().__init__(f\"Listing {listing_id} not found\")\n        self.listing_id = listing_id"
+   },
+   "demo": {
+    "code": "class AppError(Exception):\n    \"\"\"Base class for all project errors.\"\"\"\n\nclass ListingNotFound(AppError):\n    def __init__(self, listing_id):\n        super().__init__(f\"Listing {listing_id} not found\")\n        self.listing_id = listing_id\n\nclass NotYourListing(AppError):\n    pass\n\nADS = {1: {\"title\": \"Flat\", \"office\": \"almadar\"}}\n\ndef edit(listing_id, office):\n    if listing_id not in ADS:\n        raise ListingNotFound(listing_id)\n    if ADS[listing_id][\"office\"] != office:\n        raise NotYourListing(\"This listing belongs to another office\")\n    return \"updated\"\n\nfor args in [(1, \"almadar\"), (9, \"almadar\"), (1, \"sidra\")]:\n    try:\n        print(edit(*args))\n    except ListingNotFound as e:\n        print(\"404 |\", e, \"| id\", e.listing_id)\n    except AppError as e:\n        print(\"403 |\", e)",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اعمل `PriceTooLow(Exception)` بياخد `price` و`minimum` ويحفظهم، ورسالته بالشكل ده: `Price 50 is below the minimum 100`. واكتب `publish(price, minimum=100)` ترميه لو السعر أقل، وإلا ترجع `\"published\"`.",
+     "en": "Create `PriceTooLow(Exception)` that takes `price` and `minimum`, stores them, and has a message like this: `Price 50 is below the minimum 100`. Then write `publish(price, minimum=100)` that raises it if the price is lower, and otherwise returns `\"published\"`."
+    },
+    "starter": "class PriceTooLow(Exception):\n    pass\n\ndef publish(price, minimum=100):\n    return \"published\"\n\ntry:\n    print(publish(50))\nexcept PriceTooLow as e:\n    print(\"Error:\", e)",
+    "checks": "def grab(p, m=100):\n    try: publish(p, m)\n    except PriceTooLow as e: return e\nT(\"سعر كويس يتنشر\", lambda: publish(300) == \"published\")\nT(\"سعر قليل يرمي PriceTooLow\", lambda: grab(50) is not None)\nT(\"الرسالة مظبوطة\", lambda: str(grab(50)) == \"Price 50 is below the minimum 100\")\nT(\"الخطأ شايل البيانات\", lambda: grab(20, 40).price == 20 and grab(20, 40).minimum == 40)\nT(\"السعر المساوي للحد مقبول\", lambda: publish(100) == \"published\")",
+    "checkLabels": {
+     "سعر كويس يتنشر": "A good price is published",
+     "سعر قليل يرمي PriceTooLow": "A low price raises PriceTooLow",
+     "الرسالة مظبوطة": "The message is right",
+     "الخطأ شايل البيانات": "The error carries the data",
+     "السعر المساوي للحد مقبول": "A price equal to the minimum is accepted"
+    },
+    "solution": "class PriceTooLow(Exception):\n    def __init__(self, price, minimum):\n        super().__init__(f\"Price {price} is below the minimum {minimum}\")\n        self.price = price\n        self.minimum = minimum\n\ndef publish(price, minimum=100):\n    if price < minimum:\n        raise PriceTooLow(price, minimum)\n    return \"published\"\n\ntry:\n    print(publish(50))\nexcept PriceTooLow as e:\n    print(\"Error:\", e)",
+    "hints": [
+     {
+      "ar": "انسخ شكل `ListingNotFound` من المثال وغيّر المدخلات لـ price وminimum.",
+      "en": "Copy the shape of `ListingNotFound` from the example and change the inputs to price and minimum."
+     },
+     {
+      "ar": "جوه publish: `raise PriceTooLow(price, minimum)`",
+      "en": "Inside publish: `raise PriceTooLow(price, minimum)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "زي بطاقات الإنذار في الكورة: صفرا وحمرا. الحكم ما بيقولش \"فيه مشكلة\" وخلاص، اللون بيقول للمدرب يتصرف إزاي. نوع الخطأ هو اللون، والرسالة تفاصيل.",
+     "en": "Like cards in football: yellow and red. The referee does not just say \"there is a problem\". The colour tells the coach what to do next. The error type is the colour, and the message is the detail."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه ListingNotFound بترث من AppError؟",
+     "en": "Why does ListingNotFound inherit from AppError?"
+    },
+    "options": [
+     {
+      "ar": "لازم",
+      "en": "It has to"
+     },
+     {
+      "ar": "عشان نقدر نمسك كل أخطاء المشروع بـ except واحدة",
+      "en": "So we can catch every project error with one except"
+     },
+     {
+      "ar": "عشان السرعة",
+      "en": "For speed"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "`except AppError` بتمسك كل الأولاد.",
+     "en": "`except AppError` catches all its children."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "كلاسات أخطاء هرمية شايلة بيانات.",
+     "en": "A family of error classes that carry data."
+    },
+    "inYourProject": {
+     "ar": "خطأ \"الإعلان مش بتاع مكتبك\" في AqarFinder هيبقى نوع لوحده.",
+     "en": "The error \"this listing does not belong to your office\" in AqarFinder becomes its own type."
+    },
+    "next": {
+     "ar": "نقرا ونكتب ملفات وJSON.",
+     "en": "Next: reading and writing files and JSON."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-03-3",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "الملفات وJSON",
+    "en": "Files and JSON"
+   },
+   "goal": {
+    "ar": "تحفظ بيانات في ملف وتقراها تاني.",
+    "en": "Save data to a file and read it back."
+   },
+   "explain": {
+    "ar": "`with open(...) as f` بيفتح الملف ويقفله لوحده حتى لو حصل خطأ. دايمًا حدد `encoding=\"utf-8\"` عشان العربي.\n\n`json.dumps` من بايثون لنص، و`json.loads` العكس. ومع العربي: `ensure_ascii=False` وإلا هتلاقي رموز `\\u0634`.\n\nانتبه: `None` بتبقى `null`، و`True` بتبقى `true`، ومفاتيح القاموس كلها بتبقى نصوص.",
+    "en": "`with open(...) as f` opens the file and closes it by itself, even if an error happens. Always set `encoding=\"utf-8\"` because of Arabic text.\n\n`json.dumps` turns Python into text and `json.loads` does the reverse. With Arabic, use `ensure_ascii=False`, or you will see codes like `\\u0634`.\n\nWatch out: `None` becomes `null`, `True` becomes `true`, and all dictionary keys become text."
+   },
+   "compare": {
+    "swift": "let data = try JSONEncoder().encode(ad)\ntry data.write(to: url)",
+    "python": "with open(\"ad.json\", \"w\", encoding=\"utf-8\") as f:\n    json.dump(ad, f, ensure_ascii=False)"
+   },
+   "demo": {
+    "code": "import json\n\nad = {\"id\": 1, \"title\": \"شقة غرفتين\", \"price\": 350, \"photo\": None}\n\nwith open(\"ad.json\", \"w\", encoding=\"utf-8\") as f:\n    json.dump(ad, f, ensure_ascii=False, indent=2)\n\nwith open(\"ad.json\", encoding=\"utf-8\") as f:\n    text = f.read()\nprint(text)\n\nloaded = json.loads(text)\nprint(loaded[\"title\"], loaded[\"photo\"] is None)\n\ntry:\n    json.loads(\"{bad json}\")\nexcept json.JSONDecodeError as e:\n    print(\"Broken JSON:\", e)",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `save_ads(path, ads)` بتحفظ اللستة JSON بالعربي مقروء، و`load_ads(path)` بترجعها، ولو الملف مش موجود ترجع لستة فاضية.",
+     "en": "Write `save_ads(path, ads)` that saves the list as JSON with readable Arabic, and `load_ads(path)` that reads it back and returns an empty list if the file does not exist."
+    },
+    "starter": "import json\n\ndef save_ads(path, ads):\n    pass\n\ndef load_ads(path):\n    pass\n\nsave_ads(\"ads.json\", [{\"id\": 1, \"title\": \"شقة\"}])\nprint(load_ads(\"ads.json\"))\nprint(load_ads(\"missing.json\"))",
+    "checks": "T(\"بتحفظ وترجّع نفس البيانات\", lambda: (save_ads(\"t.json\", [{\"a\": 1}]), load_ads(\"t.json\"))[1] == [{\"a\": 1}])\nT(\"ملف مش موجود يرجع لستة فاضية\", lambda: load_ads(\"nope.json\") == [])\nT(\"العربي مقروء جوه الملف\", lambda: (save_ads(\"t2.json\", [{\"t\": \"شقة\"}]), \"شقة\" in open(\"t2.json\", encoding=\"utf-8\").read())[1], \"ضيف ensure_ascii=False\")",
+    "checkLabels": {
+     "بتحفظ وترجّع نفس البيانات": "Saves and returns the same data",
+     "ملف مش موجود يرجع لستة فاضية": "A missing file returns an empty list",
+     "العربي مقروء جوه الملف": "Arabic is readable inside the file",
+     "شقة": "شقة",
+     "ضيف ensure_ascii=False": "Add ensure_ascii=False"
+    },
+    "solution": "import json\n\ndef save_ads(path, ads):\n    with open(path, \"w\", encoding=\"utf-8\") as f:\n        json.dump(ads, f, ensure_ascii=False, indent=2)\n\ndef load_ads(path):\n    try:\n        with open(path, encoding=\"utf-8\") as f:\n            return json.load(f)\n    except FileNotFoundError:\n        return []\n\nsave_ads(\"ads.json\", [{\"id\": 1, \"title\": \"شقة\"}])\nprint(load_ads(\"ads.json\"))\nprint(load_ads(\"missing.json\"))",
+    "hints": [
+     {
+      "ar": "الحفظ: `json.dump(ads, f, ensure_ascii=False, indent=2)` جوه with.",
+      "en": "Saving: `json.dump(ads, f, ensure_ascii=False, indent=2)` inside with."
+     },
+     {
+      "ar": "القراءة جوه try، و`except FileNotFoundError: return []`.",
+      "en": "Reading goes inside try, with `except FileNotFoundError: return []`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "الـ `with` زي باب تلاجة بيقفل لوحده: تفتح، تاخد اللي إنت عايزه، ولو ناداك حد فجأة الباب برضه هيتقفل. من غيره هتنسى ملفات مفتوحة والسيرفر هيتخنق.",
+     "en": "`with` is like a fridge door that closes by itself: you open it, take what you need, and even if someone suddenly calls you the door still closes. Without it you leave files open and the server slowly chokes."
+    },
+    "code": "import json\nsettings = {\"office\": \"المدار\", \"theme\": {\"color\": \"#0A5C63\"}}\nprint(json.dumps(settings, ensure_ascii=False))"
+   },
+   "quiz": {
+    "question": {
+     "ar": "`json.dumps({1: True})` ناتجها؟",
+     "en": "What does `json.dumps({1: True})` give?"
+    },
+    "options": [
+     {
+      "ar": "{1: True}",
+      "en": "{1: True}"
+     },
+     {
+      "ar": "{\"1\": true}",
+      "en": "{\"1\": true}"
+     },
+     {
+      "ar": "خطأ",
+      "en": "An error"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "المفاتيح في JSON لازم نصوص، وtrue بحرف صغير.",
+     "en": "Keys in JSON must be text, and true is lowercase."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "with وopen وjson وFileNotFoundError.",
+     "en": "with, open, json and FileNotFoundError."
+    },
+    "inYourProject": {
+     "ar": "نسخة احتياطية JSON من إعلانات مكتب قبل أي تعديل كبير.",
+     "en": "A JSON backup of an office's listings before any big change."
+    },
+    "next": {
+     "ar": "نقسم الكود على ملفات.",
+     "en": "Next: splitting code into files."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-03-4",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "الوحدات وتقسيم الكود",
+    "en": "Modules and splitting code"
+   },
+   "goal": {
+    "ar": "تقسم المشروع لملفات وتستورد بينهم.",
+    "en": "Split the project into files and import between them."
+   },
+   "explain": {
+    "ar": "كل ملف `.py` هو module. و`from pricing import commission` بتجيب اسم منه.\n\nالملف بيتنفّذ كله أول مرة يتعمله import. عشان كده الكود اللي للتجربة بس بيتحط تحت `if __name__ == \"__main__\":`، يعني \"لو أنا اللي متشغّل مباشرة\".\n\nفولدر جواه ملفات = package. ومشروعك هيبقى `app/models.py` و`app/main.py` وهكذا.",
+    "en": "Every `.py` file is a module. `from pricing import commission` brings one name out of it.\n\nThe whole file runs the first time it is imported. That is why code meant only for trying things out goes under `if __name__ == \"__main__\":`, which means \"only if I am the file being run\".\n\nA folder of files is a package. Your project will become `app/models.py`, `app/main.py` and so on."
+   },
+   "compare": {
+    "swift": "// Swift: files in one target\n// see each other with no import",
+    "python": "from app.pricing import commission\nimport app.pricing as pricing"
+   },
+   "demo": {
+    "code": "# the lab already has a file named pricing.py\nimport pricing\nfrom pricing import commission\n\nprint(commission(400))\nprint(pricing.RATE)\nprint(__name__, \"|\", pricing.__name__)\n\nfrom datetime import date, timedelta\nexpires = date(2026, 12, 29) + timedelta(days=30)\nprint(\"Listing expires:\", expires)",
+    "language": "python",
+    "files": {
+     "pricing.py": "RATE = 0.5\n\ndef commission(price):\n    return price * RATE\n\nif __name__ == \"__main__\":\n    print(\"Printed only when pricing.py runs directly\")\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "فيه ملف `app/text.py` فيه دالة `slugify`. استوردها، واستورد `date` من `datetime`، واعمل `slug` من الاسم `\"Al Madar Real Estate\"` و`year` سنة التاريخ `date(2040, 1, 5)`.",
+     "en": "There is a file `app/text.py` with a function `slugify`. Import it, import `date` from `datetime`, then create `slug` from the name `\"Al Madar Real Estate\"` and `year` as the year of `date(2040, 1, 5)`."
+    },
+    "starter": "# import slugify and date\n\n\nslug = \"\"\nyear = 0\nprint(slug, year)",
+    "files": {
+     "app/__init__.py": "",
+     "app/text.py": "def slugify(name):\n    return \"-\".join(name.lower().split())\n"
+    },
+    "checks": "T(\"slug صح\", lambda: slug == \"al-madar-real-estate\")\nT(\"year صح\", lambda: year == 2040)\nT(\"استوردت من app.text\", lambda: \"app.text\" in src or \"from app import text\" in src)\nT(\"استخدمت date\", lambda: \"date(2040\" in src)",
+    "checkLabels": {
+     "slug صح": "slug is right",
+     "year صح": "year is right",
+     "استوردت من app.text": "You imported from app.text",
+     "استخدمت date": "You used date"
+    },
+    "solution": "from datetime import date\nfrom app.text import slugify\n\nslug = slugify(\"Al Madar Real Estate\")\nyear = date(2040, 1, 5).year\nprint(slug, year)",
+    "hints": [
+     {
+      "ar": "`from app.text import slugify`",
+      "en": "`from app.text import slugify`"
+     },
+     {
+      "ar": "`date(2040, 1, 5).year`",
+      "en": "`date(2040, 1, 5).year`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "زي أدوار البرج: السباكة في دور والكهربا في دور. مش عشان المنظر، عشان لو ماسورة ضربت تعرف تنزل أنهي دور. ملف للموديلز، وملف للمسارات، وملف للداتابيز.",
+     "en": "Like the floors of the tower: plumbing on one floor, electricity on another. Not for looks, but so that when a pipe bursts you know which floor to run to. One file for models, one for routes, one for the database."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "الكود تحت `if __name__ == \"__main__\":` بيشتغل إمتى؟",
+     "en": "When does the code under `if __name__ == \"__main__\":` run?"
+    },
+    "options": [
+     {
+      "ar": "كل مرة",
+      "en": "Every time"
+     },
+     {
+      "ar": "لما تشغّل الملف مباشرة",
+      "en": "When you run the file directly"
+     },
+     {
+      "ar": "لما حد يستورده",
+      "en": "When someone imports it"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "وقت الاستيراد الاسم بيبقى اسم الملف مش __main__.",
+     "en": "On import the name is the file's name, not __main__."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "import وmodules وpackages و__name__.",
+     "en": "import, modules, packages and __name__."
+    },
+    "inYourProject": {
+     "ar": "مشروع aqar-api هيتقسم لـ app/models وapp/routers وapp/db من أول يوم.",
+     "en": "The aqar-api project is split into app/models, app/routers and app/db from day one."
+    },
+    "next": {
+     "ar": "مشروع الأسبوع: المستورد.",
+     "en": "This week's project: the importer."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-03-5",
+   "kind": "code",
+   "minutes": 16,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: مستورد CSV",
+    "en": "Project: CSV importer"
+   },
+   "goal": {
+    "ar": "تستورد ملف فيه أخطاء وتطلع تقرير بالسطر.",
+    "en": "Import a file with mistakes in it and produce a report by row."
+   },
+   "explain": {
+    "ar": "`csv.DictReader` بيحوّل كل سطر لقاموس مفاتيحه من أول سطر في الملف. وكل القيم بترجع **نصوص**، فالتحويل عليك.\n\nالفكرة الأهم: الصف البايظ يتسجّل في `errors` برقم سطره، والباقي يكمل. ده اللي المكتب محتاجه: \"صلّح سطر 3 و5\"، مش \"حصل خطأ\".",
+    "en": "`csv.DictReader` turns each row into a dictionary whose keys come from the first row of the file. Every value comes back as **text**, so converting is your job.\n\nThe key idea: a bad row is recorded in `errors` with its row number, and the rest carries on. That is what the office needs: \"fix rows 3 and 5\", not \"an error occurred\"."
+   },
+   "demo": {
+    "code": "import csv\n\nwith open(\"ads.csv\", encoding=\"utf-8\") as f:\n    reader = csv.DictReader(f)\n    for line, row in enumerate(reader, start=2):\n        print(line, row)",
+    "language": "python",
+    "files": {
+     "ads.csv": "title,area,price\n2-bedroom flat,Hawally,350\nFull floor,Salmiya,ask for price\n,Hawally,200\nStudio,Hawally,220\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `import_ads(path)` بترجع `(ads, errors)`:\n- `ads` لستة قواميس والسعر فيها `int`\n- عنوان فاضي: `\"row 4: missing title\"`\n- سعر مش رقم: `\"row 3: bad price\"`\n- الترقيم يبدأ من 2 لأن سطر 1 هو العناوين",
+     "en": "Write `import_ads(path)` that returns `(ads, errors)`:\n- `ads` is a list of dictionaries with the price as `int`\n- empty title: `\"row 4: missing title\"`\n- price is not a number: `\"row 3: bad price\"`\n- row numbers start at 2, because row 1 holds the headers"
+    },
+    "starter": "import csv\n\ndef import_ads(path):\n    ads, errors = [], []\n    with open(path, encoding=\"utf-8\") as f:\n        for line, row in enumerate(csv.DictReader(f), start=2):\n            ads.append(row)\n    return ads, errors\n\nads, errors = import_ads(\"ads.csv\")\nprint(\"Accepted:\", len(ads))\nprint(errors)",
+    "files": {
+     "ads.csv": "title,area,price\n2-bedroom flat,Hawally,350\nFull floor,Salmiya,ask for price\n,Hawally,200\nStudio,Hawally,220\n"
+    },
+    "checks": "A, E = import_ads(\"ads.csv\")\nT(\"اتنين اتقبلوا\", lambda: [a[\"title\"] for a in A] == [\"2-bedroom flat\", \"Studio\"])\nT(\"السعر بقى رقم\", lambda: [a[\"price\"] for a in A] == [350, 220])\nT(\"خطأ السعر برقم السطر\", lambda: \"row 3: bad price\" in E)\nT(\"خطأ العنوان برقم السطر\", lambda: \"row 4: missing title\" in E)\nT(\"مفيش أخطاء زيادة\", lambda: len(E) == 2)",
+    "checkLabels": {
+     "اتنين اتقبلوا": "Two were accepted",
+     "السعر بقى رقم": "The price is now a number",
+     "خطأ السعر برقم السطر": "The price error has its row number",
+     "خطأ العنوان برقم السطر": "The title error has its row number",
+     "مفيش أخطاء زيادة": "No extra errors"
+    },
+    "preview": {
+     "type": "phoneList",
+     "expression": "ads"
+    },
+    "solution": "import csv\n\ndef import_ads(path):\n    ads, errors = [], []\n    with open(path, encoding=\"utf-8\") as f:\n        for line, row in enumerate(csv.DictReader(f), start=2):\n            if not row[\"title\"].strip():\n                errors.append(f\"row {line}: missing title\")\n                continue\n            try:\n                price = int(row[\"price\"])\n            except ValueError:\n                errors.append(f\"row {line}: bad price\")\n                continue\n            ads.append({\"title\": row[\"title\"], \"area\": row[\"area\"], \"price\": price})\n    return ads, errors\n\nads, errors = import_ads(\"ads.csv\")\nprint(\"Accepted:\", len(ads))\nprint(errors)",
+    "hints": [
+     {
+      "ar": "بعد تسجيل الخطأ استخدم `continue` عشان تروح للصف اللي بعده.",
+      "en": "After recording the error use `continue` to move to the next row."
+     },
+     {
+      "ar": "التحويل في try لوحده: `price = int(row[\"price\"])`",
+      "en": "Put the conversion alone in try: `price = int(row[\"price\"])`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "زي عامل بوابة بيفحص عربيات: العربية المخالفة بيكتب نمرتها على جنب ويعدّي اللي وراها. ما بيقفلش الشارع كله عشان واحدة.",
+     "en": "Like a gate guard checking cars: he writes down the plate of the car with a problem and waves the next one through. He does not close the whole road because of one."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه نبدأ العدّ من 2؟",
+     "en": "Why do we start counting at 2?"
+    },
+    "options": [
+     {
+      "ar": "بايثون بتعدّ من 2",
+      "en": "Python counts from 2"
+     },
+     {
+      "ar": "سطر 1 في الملف هو العناوين",
+      "en": "Row 1 in the file holds the headers"
+     },
+     {
+      "ar": "مالوش سبب",
+      "en": "No reason"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "عشان الرقم يطابق اللي المكتب شايفه في Excel.",
+     "en": "So the number matches what the office sees in Excel."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "مستورد متحمّل للأخطاء بتقرير مفيد.",
+     "en": "An importer that survives mistakes and gives a useful report."
+    },
+    "inYourProject": {
+     "ar": "رفع ملف إعلانات من أدمن المكتب بدل الإدخال واحد واحد.",
+     "en": "Uploading a listings file from the office admin instead of typing them one by one."
+    },
+    "next": {
+     "ar": "اختبار الدور التالت.",
+     "en": "The third floor test."
+    }
+   },
+   "verifiedOn": "cpython"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-03-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "إعدادات بأمان",
+    "en": "Safe settings"
+   },
+   "task": {
+    "ar": "اكتب `load_config(path)`: ترجع قاموس الإعدادات من ملف JSON. لو الملف مش موجود أو الـ JSON بايظ ترجع `{\"theme\": \"light\"}`.",
+    "en": "Write `load_config(path)`: it returns the settings dictionary from a JSON file. If the file does not exist or the JSON is broken, it returns `{\"theme\": \"light\"}`."
+   },
+   "starter": "import json\n\ndef load_config(path):\n    pass\n\nprint(load_config(\"ok.json\"))",
+   "files": {
+    "ok.json": "{\"theme\": \"dark\"}",
+    "bad.json": "{theme: }"
+   },
+   "checks": "T(\"ملف سليم\", lambda: load_config(\"ok.json\") == {\"theme\": \"dark\"})\nT(\"ملف مش موجود\", lambda: load_config(\"none.json\") == {\"theme\": \"light\"})\nT(\"JSON بايظ\", lambda: load_config(\"bad.json\") == {\"theme\": \"light\"})\nT(\"الأنواع محددة\", lambda: \"except:\" not in src and \"except Exception\" not in src)",
+   "checkLabels": {
+    "ملف سليم": "A valid file",
+    "ملف مش موجود": "A missing file",
+    "JSON بايظ": "Broken JSON",
+    "الأنواع محددة": "The error types are specific"
+   },
+   "solution": "import json\n\ndef load_config(path):\n    try:\n        with open(path, encoding=\"utf-8\") as f:\n            return json.load(f)\n    except (FileNotFoundError, json.JSONDecodeError):\n        return {\"theme\": \"light\"}\n\nprint(load_config(\"ok.json\"))",
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-03-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "محفظة العمولات",
+    "en": "The commission wallet"
+   },
+   "task": {
+    "ar": "اعمل خطأ `InsufficientBalance(Exception)`، ودالة `withdraw(balance, amount)`: ترجع الرصيد بعد السحب. لو `amount` صفر أو أقل ترمي `ValueError`، ولو أكبر من الرصيد ترمي `InsufficientBalance`.",
+    "en": "Create an error `InsufficientBalance(Exception)` and a function `withdraw(balance, amount)` that returns the balance after the withdrawal. If `amount` is zero or less, raise `ValueError`. If it is more than the balance, raise `InsufficientBalance`."
+   },
+   "starter": "def withdraw(balance, amount):\n    pass",
+   "checks": "T(\"سحب عادي\", lambda: withdraw(100, 30) == 70)\nT(\"سحب الرصيد كله\", lambda: withdraw(100, 100) == 0)\nT(\"مبلغ صفر\", lambda: raises(ValueError, lambda: withdraw(100, 0)))\nT(\"رصيد مش كفاية\", lambda: raises(InsufficientBalance, lambda: withdraw(10, 50)))",
+   "checkLabels": {
+    "سحب عادي": "A normal withdrawal",
+    "سحب الرصيد كله": "Withdrawing the whole balance",
+    "مبلغ صفر": "A zero amount",
+    "رصيد مش كفاية": "Not enough balance"
+   },
+   "solution": "class InsufficientBalance(Exception):\n    pass\n\ndef withdraw(balance, amount):\n    if amount <= 0:\n        raise ValueError(\"Amount must be above zero\")\n    if amount > balance:\n        raise InsufficientBalance(f\"Balance {balance} is not enough\")\n    return balance - amount",
+   "verifiedOn": "cpython"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "استورد إعلانات مكتب حقيقي",
+   "en": "Import a real office's listings"
+  },
+  "why": {
+   "ar": "ملف حقيقي فيه عيوب حقيقية أحسن مدرّس.",
+   "en": "A real file with real flaws is the best teacher."
+  },
+  "steps": [
+   {
+    "ar": "في Google Sheets اكتب 10 إعلانات من مكتب عندك، وسيب عمدًا سعر فاضي وعنوان ناقص.",
+    "en": "In Google Sheets, write 10 listings from one of your offices, and leave an empty price and a missing title on purpose."
+   },
+   {
+    "ar": "نزّله CSV، واسحب الملف جوه المشروع باسم `ads.csv`.",
+    "en": "Download it as CSV and drag the file into the project as `ads.csv`."
+   },
+   {
+    "ar": "شغّل المستورد وشوف التقرير.",
+    "en": "Run the importer and read the report."
+   },
+   {
+    "ar": "لاقي حالة ما كنتش حاسبها وضيفلها رسالة خطأ.",
+    "en": "Find a case you did not think of and add an error message for it."
+   }
+  ],
+  "question": {
+   "ar": "إيه الحالة الجديدة اللي ظهرت من البيانات الحقيقية؟",
+   "en": "Which new case came out of the real data?"
+  },
+  "snippets": []
+ },
+ "references": [
+  {
+   "title": "بايثون: الأخطاء",
+   "url": "https://docs.python.org/3/tutorial/errors.html"
+  },
+  {
+   "title": "بايثون: csv",
+   "url": "https://docs.python.org/3/library/csv.html"
+  }
+ ]
+}

@@ -1,0 +1,664 @@
+{
+ "n": 22,
+ "title": {
+  "ar": "غرفة التحكم",
+  "en": "The control room"
+ },
+ "topics": {
+  "ar": "Logs ومراقبة وأعطال",
+  "en": "Logs, monitoring and incidents"
+ },
+ "ships": {
+  "ar": "تحقيق في عطل حقيقي",
+  "en": "Investigating a real outage"
+ },
+ "story": {
+  "ar": "البرج ساكن وشغال. الساعة 2 بالليل صاحب مكتب بعت: \"الموقع مش شغال\". إنت نايم، ومفيش عندك غير كلمته. غرفة التحكم بتغيّر الجملة لـ \"الموقع اتأخر من 2:04، بسبب نسخة 1.7.2، ورجّعناها 2:09\". نفس العطل، وواحد فيهم بس محترف.",
+  "en": "The tower is occupied and running. At 2 at night an office owner wrote: \"the site is not working\". You are asleep, and all you have is his word. The control room turns the sentence into \"the site slowed down at 2:04 because of version 1.7.2, and we went back at 2:09\". The same outage, and only one of the two is professional."
+ },
+ "lessons": [
+  {
+   "id": "py-22-1",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "سجل بيتسأل",
+    "en": "A log you can question"
+   },
+   "goal": {
+    "ar": "تجيب قصة طلب واحد كاملة برقمه.",
+    "en": "Get the whole story of one request by its number."
+   },
+   "explain": {
+    "ar": "`print(\"error!\")` وسط 40 ألف سطر مالهاش قيمة. السجل المفيد **سطر JSON لكل حدث**، تقدر تفلتره: وريني كل أخطاء مكتب المدار من الساعة 2.\n\nوأهم حقل: **رقم الطلب**. كل طلب بياخد رقم أول ما يدخل، وكل سطر يتكتب جواه شايل نفس الرقم، والرد بيرجّعه في `X-Request-ID`. الموبايل يعرضه مع رسالة الخطأ، والعميل يبعتهولك، وإنت تجيب القصة كلها في ثانية.\n\n`ContextVar` هو اللي بيخلي الرقم متاح لأي دالة من غير ما تمرره بإيدك، ومن غير ما طلبين يتلخبطوا.\n\nوقاعدة مالهاش استثناء: **مفيش أسرار في السجل**. لا كلمة مرور ولا توكن.",
+    "en": "`print(\"error!\")` in the middle of 40 thousand lines is worth nothing. A useful log is **one JSON line per event** that you can filter: show me all the errors of Almadar office since 2 o'clock.\n\nAnd the most important field: the **request number**. Every request gets a number the moment it enters, every line written inside it carries the same number, and the answer returns it in `X-Request-ID`. The phone shows it with the error message, the customer sends it to you, and you get the whole story in a second.\n\n`ContextVar` is what makes the number available to any function without passing it by hand, and without two requests getting mixed up.\n\nAnd a rule without exceptions: **no secrets in the log**. No password and no token."
+   },
+   "demo": {
+    "code": "import json, logging, secrets\nfrom contextvars import ContextVar\nfrom fastapi import FastAPI, Request\nfrom fastapi.testclient import TestClient\n\nrequest_id = ContextVar(\"request_id\", default=\"-\")\n\nclass JsonFormatter(logging.Formatter):\n    def format(self, record):\n        return json.dumps({\"level\": record.levelname, \"id\": request_id.get(), \"msg\": record.getMessage()})\n\nhandler = logging.StreamHandler()\nhandler.setFormatter(JsonFormatter())\nlog = logging.getLogger(\"aqar\")\nlog.addHandler(handler)\nlog.setLevel(\"INFO\")\n\napp = FastAPI()\n\n@app.middleware(\"http\")\nasync def trace(request: Request, call_next):\n    request_id.set(secrets.token_hex(4))\n    response = await call_next(request)\n    response.headers[\"X-Request-ID\"] = request_id.get()\n    return response\n\n@app.get(\"/listings/{listing_id}\")\ndef read(listing_id: int):\n    log.info(\"looking for listing %s\", listing_id)\n    log.info(\"found it\")\n    return {\"id\": listing_id}\n\nclient = TestClient(app)\nclient.get(\"/listings/7\")\nclient.get(\"/listings/8\")\n",
+    "language": "python",
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل `trace` و`clean`:\n- كل طلب يكتب سطر واحد في آخره: `log.info(\"request\", extra={\"data\": {...}})` وفيه `method` و`path` و`status` و`ms` (رقم صحيح)\n- لو الموبايل بعت `X-Request-ID` استخدمه، بشرط حروف وأرقام وشرط بس وبحد أقصى 64. غير كده اعمل واحد جديد\n- `clean(data)` ترجّع نسخة: أي مفتاح في `SECRET` قيمته تبقى `\"***\"`",
+     "en": "Complete `trace` and `clean`:\n- Every request writes one line at its end: `log.info(\"request\", extra={\"data\": {...}})` with `method`, `path`, `status` and `ms` (a whole number)\n- If the phone sent `X-Request-ID`, use it, provided it is only letters, digits and dashes and at most 64 long. Otherwise make a new one\n- `clean(data)` returns a copy: any key in `SECRET` has its value turned into `\"***\"`"
+    },
+    "starter": "import json, logging, re, secrets, time\nfrom contextvars import ContextVar\nfrom fastapi import FastAPI, Request\nfrom fastapi.testclient import TestClient\n\nrequest_id = ContextVar(\"request_id\", default=\"-\")\nSECRET = {\"password\", \"token\", \"authorization\"}\n\ndef clean(data):\n    return data\n\nclass JsonFormatter(logging.Formatter):\n    def format(self, record):\n        line = {\"level\": record.levelname, \"id\": request_id.get(), \"msg\": record.getMessage()}\n        return json.dumps(line | clean(getattr(record, \"data\", {})), ensure_ascii=False)\n\nhandler = logging.StreamHandler()\nhandler.setFormatter(JsonFormatter())\nlog = logging.getLogger(\"aqar\")\nlog.addHandler(handler)\nlog.setLevel(\"INFO\")\n\napp = FastAPI()\n\n@app.middleware(\"http\")\nasync def trace(request: Request, call_next):\n    # time.monotonic() before and after call_next\n    request_id.set(secrets.token_hex(4))\n    return await call_next(request)\n\n@app.post(\"/login\")\ndef login(data: dict):\n    log.info(\"login try\", extra={\"data\": data})\n    time.sleep(0.12)\n    return {\"ok\": True}\n\nclient = TestClient(app)\nclient.post(\"/login\", json={\"username\": \"almadar\", \"password\": \"kuwait-2040\"})\n",
+    "checks": "import json as _j\ndef _go(**h):\n    r = {}\n    def f(): r[\"r\"] = client.post(\"/login\", json={\"username\": \"almadar\", \"password\": \"kuwait-2040\", \"token\": \"t1\"}, headers=h)\n    lines = [_j.loads(x) for x in capture(f).strip().split(\"\\n\") if x.startswith(\"{\")]\n    return r[\"r\"], lines\n_r, _l = _go()\nT(\"سطرين للطلب، والأخير request\", lambda: (len(_l), _l[-1][\"msg\"]) == (2, \"request\"))\nT(\"method وpath وstatus\", lambda: [_l[-1].get(k) for k in (\"method\", \"path\", \"status\")] == [\"POST\", \"/login\", 200])\nT(\"المدة رقم صحيح بالملي ثانية\", lambda: type(_l[-1][\"ms\"]) is int and 110 <= _l[-1][\"ms\"] <= 200, \"int((time.monotonic() - start) * 1000)\")\nT(\"نفس الرقم في السطرين وفي الرد\", lambda: _l[0][\"id\"] == _l[1][\"id\"] == _r.headers[\"X-Request-ID\"] and len(_l[0][\"id\"]) >= 8)\nT(\"كلمة المرور والتوكن مخفيين\", lambda: (_l[0][\"password\"], _l[0][\"token\"], _l[0][\"username\"]) == (\"***\", \"***\", \"almadar\"))\nT(\"الطلب نفسه ما اتغيرش\", lambda: clean({\"password\": \"x\", \"a\": 1}) == {\"password\": \"***\", \"a\": 1} and (lambda d: (clean(d), d[\"password\"])[1])({\"password\": \"x\"}) == \"x\", \"رجّع قاموس جديد\")\n_r2, _l2 = _go(**{\"X-Request-ID\": \"ios-7f3a\"})\nT(\"رقم الموبايل بيتستخدم\", lambda: _r2.headers[\"X-Request-ID\"] == \"ios-7f3a\" and _l2[0][\"id\"] == \"ios-7f3a\")\nT(\"رقم فيه رموز غريبة مرفوض\", lambda: _go(**{\"X-Request-ID\": 'a\"b {x}'})[0].headers[\"X-Request-ID\"] != 'a\"b {x}', 're.fullmatch(r\"[A-Za-z0-9-]{1,64}\", value)')\nT(\"رقم طويل مرفوض\", lambda: len(_go(**{\"X-Request-ID\": \"a\" * 500})[0].headers[\"X-Request-ID\"]) <= 64)",
+    "checkLabels": {
+     "سطرين للطلب، والأخير request": "Two lines for the request, and the last one is request",
+     "method وpath وstatus": "method, path and status",
+     "المدة رقم صحيح بالملي ثانية": "The duration is a whole number of milliseconds",
+     "نفس الرقم في السطرين وفي الرد": "The same number in both lines and in the answer",
+     "كلمة المرور والتوكن مخفيين": "The password and the token are hidden",
+     "الطلب نفسه ما اتغيرش": "The request itself did not change",
+     "رجّع قاموس جديد": "Return a new dictionary",
+     "رقم الموبايل بيتستخدم": "The phone's number is used",
+     "رقم فيه رموز غريبة مرفوض": "A number with strange symbols is refused",
+     "رقم طويل مرفوض": "A long number is refused"
+    },
+    "solution": "import json, logging, re, secrets, time\nfrom contextvars import ContextVar\nfrom fastapi import FastAPI, Request\nfrom fastapi.testclient import TestClient\n\nrequest_id = ContextVar(\"request_id\", default=\"-\")\nSECRET = {\"password\", \"token\", \"authorization\"}\n\ndef clean(data):\n    return {key: \"***\" if key.lower() in SECRET else value for key, value in data.items()}\n\nclass JsonFormatter(logging.Formatter):\n    def format(self, record):\n        line = {\"level\": record.levelname, \"id\": request_id.get(), \"msg\": record.getMessage()}\n        return json.dumps(line | clean(getattr(record, \"data\", {})), ensure_ascii=False)\n\nhandler = logging.StreamHandler()\nhandler.setFormatter(JsonFormatter())\nlog = logging.getLogger(\"aqar\")\nlog.addHandler(handler)\nlog.setLevel(\"INFO\")\n\napp = FastAPI()\n\n@app.middleware(\"http\")\nasync def trace(request: Request, call_next):\n    sent = request.headers.get(\"x-request-id\", \"\")\n    request_id.set(sent if re.fullmatch(r\"[A-Za-z0-9-]{1,64}\", sent) else secrets.token_hex(8))\n    start = time.monotonic()\n    response = await call_next(request)\n    ms = int((time.monotonic() - start) * 1000)\n    log.info(\"request\", extra={\"data\": {\"method\": request.method, \"path\": request.url.path, \"status\": response.status_code, \"ms\": ms}})\n    response.headers[\"X-Request-ID\"] = request_id.get()\n    return response\n\n@app.post(\"/login\")\ndef login(data: dict):\n    log.info(\"login try\", extra={\"data\": data})\n    time.sleep(0.12)\n    return {\"ok\": True}\n\nclient = TestClient(app)\nclient.post(\"/login\", json={\"username\": \"almadar\", \"password\": \"kuwait-2040\"})\n",
+    "hints": [
+     {
+      "ar": "`clean`: قاموس جديد بـ comprehension، والشرط `key.lower() in SECRET`.",
+      "en": "`clean`: a new dictionary with a comprehension, and the condition `key.lower() in SECRET`."
+     },
+     {
+      "ar": "الرقم: `sent if re.fullmatch(r\"[A-Za-z0-9-]{1,64}\", sent) else secrets.token_hex(8)`",
+      "en": "The number: `sent if re.fullmatch(r\"[A-Za-z0-9-]{1,64}\", sent) else secrets.token_hex(8)`"
+     },
+     {
+      "ar": "خد `time.monotonic()` قبل `call_next` وبعدها، والفرق × 1000.",
+      "en": "Take `time.monotonic()` before `call_next` and after it, and the difference × 1000."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "شركة شحن: كل طرد عليه رقم تتبع من أول ما يدخل. كل موظف يلمسه يسجّل الرقم. العميل بيقولك الرقم بس، وإنت تشوف الرحلة كلها. من غير الرقم؟ \"كان صندوق بني\".",
+     "en": "A shipping company: every parcel has a tracking number from the moment it enters. Every employee who touches it writes the number down. The customer tells you only the number, and you see the whole journey. Without the number? \"It was a brown box\"."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه بنفحص `X-Request-ID` اللي جاي من بره؟",
+     "en": "Why do we check the `X-Request-ID` that comes from outside?"
+    },
+    "options": [
+     {
+      "ar": "عشان السرعة",
+      "en": "For speed"
+     },
+     {
+      "ar": "عشان محدش يحقن سطور أو كلام في سجلك",
+      "en": "So nobody injects lines or text into your log"
+     },
+     {
+      "ar": "مالوش لازمة",
+      "en": "There is no point"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "أي حاجة من بره بتتفحص، حتى الهيدرات.",
+     "en": "Anything from outside gets checked, even the headers."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "JSON logs ورقم طلب ومنع الأسرار.",
+     "en": "JSON logs, a request number, and no secrets."
+    },
+    "inYourProject": {
+     "ar": "رسالة الخطأ في تطبيق عقار فيها رقم، والمكتب يبعتهولك.",
+     "en": "The error message in the AqarFinder app carries a number, and the office sends it to you."
+    },
+    "next": {
+     "ar": "السيرفر نفسه بيقول أنا كويس؟",
+     "en": "Does the server itself say \"I am fine\"?"
+    }
+   },
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-22-2",
+   "kind": "code",
+   "minutes": 8,
+   "title": {
+    "ar": "شغال ولا جاهز؟",
+    "en": "Alive or ready?"
+   },
+   "goal": {
+    "ar": "فحص صحة بيقول الحقيقة لخط النشر.",
+    "en": "A health check that tells the truth to the deploy pipeline."
+   },
+   "explain": {
+    "ar": "`/health` اللي بيرجّع `ok` دايمًا بيكذب: ممكن الداتابيز واقعة وهو بيقول تمام، وخط النشر يحوّل الزوار على سيرفر أعمى.\n\nفيه سؤالين مختلفين:\n\n- **live**: العملية عايشة؟ لو لأ، أعد تشغيلها. ما يلمسش الداتابيز\n- **ready**: تقدر تستقبل زوار **دلوقتي**؟ يجرّب اللي محتاجه فعلًا\n\nليه مهم الفصل؟ لو الداتابيز وقعت و`live` بيفحصها، النظام هيعيد تشغيل كل السيرفرات بلا فايدة، والمشكلة أصلًا في حتة تانية.\n\nومش كل حاجة **أساسية**: Redis وقع؟ الصفحات أبطأ بس شغالة. دي `degraded` مش \"مش جاهز\".",
+    "en": "A `/health` that always returns `ok` is lying: the database may be down while it says all is well, and the deploy pipeline moves the visitors to a blind server.\n\nThere are two different questions:\n\n- **live**: is the process alive? If not, restart it. It does not touch the database\n- **ready**: can it take visitors **right now**? It tries what it really needs\n\nWhy does the split matter? If the database falls and `live` checks it, the system will restart every server for nothing, while the problem is somewhere else.\n\nAnd not everything is **essential**: Redis fell? The pages are slower but they work. That is `degraded`, not \"not ready\"."
+   },
+   "demo": {
+    "code": "from fastapi import FastAPI\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\ndatabase_up = False\n\n@app.get(\"/health\")\ndef health():\n    return {\"status\": \"ok\"}      # always!\n\n@app.get(\"/offices\")\ndef offices():\n    if not database_up:\n        raise RuntimeError(\"database is down\")\n    return []\n\nclient = TestClient(app, raise_server_exceptions=False)\nprint(\"health says:\", client.get(\"/health\").json())\nprint(\"a visitor gets:\", client.get(\"/offices\").status_code)\n",
+    "language": "python",
+    "steppable": false
+   },
+   "exercise": {
+    "task": {
+     "ar": "اعمل المسارين. `CHECKS` فيه دوال بترمي خطأ لو الخدمة واقعة، و`REQUIRED` الأساسي منها:\n- `/health/live`: دايمًا 200 و`{\"status\": \"ok\"}` من غير ما ينادي أي فحص\n- `/health/ready`: `{\"status\": ..., \"checks\": {\"database\": \"ok\", \"redis\": \"down\"}}`\n  - كله سليم: `ok` و200\n  - حاجة مش أساسية واقعة: `degraded` و200\n  - حاجة أساسية واقعة: `down` و503\n- رسالة الخطأ نفسها ما تظهرش في الرد",
+     "en": "Make both paths. `CHECKS` holds functions that raise an error if the service is down, and `REQUIRED` names the essential ones:\n- `/health/live`: always 200 and `{\"status\": \"ok\"}` without calling any check\n- `/health/ready`: `{\"status\": ..., \"checks\": {\"database\": \"ok\", \"redis\": \"down\"}}`\n  - Everything healthy: `ok` and 200\n  - Something not essential is down: `degraded` and 200\n  - Something essential is down: `down` and 503\n- The error message itself does not show in the answer"
+    },
+    "starter": "from fastapi import FastAPI\nfrom fastapi.responses import JSONResponse\nfrom fastapi.testclient import TestClient\nfrom app.checks import CHECKS, REQUIRED\n\napp = FastAPI()\n\n@app.get(\"/health/live\")\ndef live():\n    return {\"status\": \"ok\"}\n\n@app.get(\"/health/ready\")\ndef ready():\n    return {\"status\": \"ok\", \"checks\": {}}\n\nclient = TestClient(app)\nprint(client.get(\"/health/ready\").json())\n",
+    "files": {
+     "app/checks.py": "state = {\"database\": True, \"redis\": True}\ncalls = []\n\ndef _check(name):\n    def run():\n        calls.append(name)\n        if not state[name]:\n            raise ConnectionError(f\"{name} at 10.0.0.5 refused\")\n    return run\n\nCHECKS = {\"database\": _check(\"database\"), \"redis\": _check(\"redis\")}\nREQUIRED = {\"database\"}\n"
+    },
+    "checks": "from app.checks import state as _s, calls as _calls\ndef _try(database, redis): _s.update(database=database, redis=redis); r = client.get(\"/health/ready\"); return r.status_code, r.json()\nT(\"كله سليم\", lambda: _try(True, True) == (200, {\"status\": \"ok\", \"checks\": {\"database\": \"ok\", \"redis\": \"ok\"}}))\nT(\"Redis واقع: degraded و200\", lambda: _try(True, False) == (200, {\"status\": \"degraded\", \"checks\": {\"database\": \"ok\", \"redis\": \"down\"}}))\nT(\"الداتابيز واقعة: down و503\", lambda: _try(False, True) == (503, {\"status\": \"down\", \"checks\": {\"database\": \"down\", \"redis\": \"ok\"}}))\nT(\"الاتنين واقعين: 503\", lambda: _try(False, False)[0] == 503)\nT(\"التفاصيل الداخلية مش ظاهرة\", lambda: \"10.0.0.5\" not in str(_try(False, False)))\n_calls.clear()\nT(\"live مش بينادي أي فحص\", lambda: client.get(\"/health/live\").json() == {\"status\": \"ok\"} and _calls == [])",
+    "checkLabels": {
+     "كله سليم": "Everything healthy",
+     "Redis واقع: degraded و200": "Redis down: degraded and 200",
+     "الداتابيز واقعة: down و503": "Database down: down and 503",
+     "الاتنين واقعين: 503": "Both down: 503",
+     "التفاصيل الداخلية مش ظاهرة": "The internal details do not show",
+     "live مش بينادي أي فحص": "live does not call any check"
+    },
+    "solution": "from fastapi import FastAPI\nfrom fastapi.responses import JSONResponse\nfrom fastapi.testclient import TestClient\nfrom app.checks import CHECKS, REQUIRED\n\napp = FastAPI()\n\n@app.get(\"/health/live\")\ndef live():\n    return {\"status\": \"ok\"}\n\n@app.get(\"/health/ready\")\ndef ready():\n    checks = {}\n    for name, check in CHECKS.items():\n        try:\n            check()\n            checks[name] = \"ok\"\n        except Exception:\n            checks[name] = \"down\"\n    down = {name for name, result in checks.items() if result == \"down\"}\n    status = \"down\" if down & REQUIRED else \"degraded\" if down else \"ok\"\n    return JSONResponse({\"status\": status, \"checks\": checks}, status_code=503 if status == \"down\" else 200)\n\nclient = TestClient(app)\nprint(client.get(\"/health/ready\").json())\n",
+    "hints": [
+     {
+      "ar": "لف على `CHECKS.items()`، وكل فحص في try لوحده.",
+      "en": "Loop over `CHECKS.items()`, with each check in its own try."
+     },
+     {
+      "ar": "الأساسي الواقع: `down & REQUIRED` لو `down` مجموعة.",
+      "en": "The essential ones that are down: `down & REQUIRED` if `down` is a set."
+     },
+     {
+      "ar": "الكود 503 محتاج `JSONResponse(..., status_code=503)`.",
+      "en": "The 503 code needs `JSONResponse(..., status_code=503)`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "دكتور طوارئ: \"بيتنفس؟\" سؤال، و\"يقدر يشتغل النهارده؟\" سؤال تاني. لو كل واحد عنده برد اتحط على جهاز تنفس، المستشفى هتقف.",
+     "en": "An emergency doctor: \"is he breathing?\" is one question, and \"can he work today?\" is another. If everyone with a cold were put on a ventilator, the hospital would stop."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "خدمة الواتساب واقعة. `/health/ready` يرجّع؟",
+     "en": "The WhatsApp service is down. What does `/health/ready` return?"
+    },
+    "options": [
+     {
+      "ar": "503",
+      "en": "503"
+     },
+     {
+      "ar": "200 مع degraded",
+      "en": "200 with degraded"
+     },
+     {
+      "ar": "500",
+      "en": "500"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "الموقع شغال، والرسايل في الطابور هتتبعت لما ترجع.",
+     "en": "The site works, and the messages in the queue will go out when it comes back."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "live وready والفرق بين أساسي وإضافي.",
+     "en": "live and ready, and the difference between essential and extra."
+    },
+    "inYourProject": {
+     "ar": "خط النشر من الأسبوع اللي فات يسأل ready مش live.",
+     "en": "Last week's deploy pipeline asks ready, not live."
+    },
+    "next": {
+     "ar": "السيرفر جاهز، بس بطيء على مين؟",
+     "en": "The server is ready, but slow for whom?"
+    }
+   },
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-22-3",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "المتوسط بيكدب: p95",
+    "en": "The average lies: p95"
+   },
+   "goal": {
+    "ar": "تعرف أسوأ تجربة حقيقية مش المتوسط الجميل.",
+    "en": "Know the worst real experience, not the pretty average."
+   },
+   "explain": {
+    "ar": "90 زائر خدوا 50 ملي ثانية، و10 خدوا 4 ثواني. المتوسط 445، رقم **محدش عاشه**. لا السريع ولا البطيء.\n\nالحل **النسب**: رتّب الأزمنة، وشوف اللي عند 95%. اسمه **p95**: \"95 من كل 100 زائر خدوا الرقم ده أو أقل\". وp50 هو الزائر العادي.\n\nلو p50 حلو وp95 وحش، فيه ناس بتعاني: مكتب إعلاناته كتير، أو صفحة من غير فهرس.\n\nراقب 4 أرقام لكل مسار: **العدد**، و**نسبة الأخطاء**، و**p50**، و**p95**. وسمّي المسار بالقالب `/listings/{id}` مش `/listings/7`، وإلا كل إعلان هيبقى سطر لوحده.",
+    "en": "90 visitors took 50 milliseconds, and 10 took 4 seconds. The average is 445, a number **nobody lived**. Not the fast ones and not the slow ones.\n\nThe answer is **percentiles**: sort the times and look at the one at 95%. It is called **p95**: \"95 of every 100 visitors took this number or less\". And p50 is the ordinary visitor.\n\nIf p50 is good and p95 is bad, some people suffer: an office with many listings, or a page without an index.\n\nWatch 4 numbers for every path: the **count**, the **error rate**, **p50** and **p95**. And name the path by its template `/listings/{id}`, not `/listings/7`, or every listing becomes a line of its own."
+   },
+   "demo": {
+    "code": "times = [50] * 90 + [4000] * 10\n\naverage = sum(times) / len(times)\nordered = sorted(times)\np50 = ordered[len(ordered) // 2]\np95 = ordered[int(len(ordered) * 0.95)]\n\nprint(\"average:\", average)\nprint(\"p50:\", p50)\nprint(\"p95:\", p95)\n",
+    "language": "python",
+    "steppable": true,
+    "preview": {
+     "type": "bars",
+     "expression": "[(\"المتوسط\", average, \"445 ms\"), (\"p50\", p50, \"50 ms\"), (\"p95\", p95, \"4000 ms\")]"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب:\n- `percentile(values, p)` بطريقة أقرب رتبة: رتّب، وخد العنصر رقم `ceil(p / 100 * n)` (العدّ من 1). لستة فاضية ترجّع 0\n- `report(rows)`: قاموس، كل `path` وقدامه `{\"count\", \"errors\", \"p50\", \"p95\"}`. الخطأ هو 500 وفوق، و`errors` نسبة مئوية مقرّبة لرقم عشري واحد. المسارات مترتبة بالأسوأ في p95 الأول",
+     "en": "Write:\n- `percentile(values, p)` by the nearest-rank method: sort, and take element number `ceil(p / 100 * n)` (counting from 1). An empty list returns 0\n- `report(rows)`: a dictionary, each `path` with `{\"count\", \"errors\", \"p50\", \"p95\"}`. An error is 500 and above, and `errors` is a percentage rounded to one decimal. The paths are ordered by the worst p95 first"
+    },
+    "starter": "import math\n\nrows = [(\"/listings\", 200, 40 + i % 9) for i in range(95)] + [(\"/listings\", 500, 900)] * 5\nrows += [(\"/search\", 200, 120 if i % 10 else 2600) for i in range(60)]\nrows += [(\"/health/live\", 200, 1)] * 30\n\ndef percentile(values, p):\n    return sum(values) / len(values)\n\ndef report(rows):\n    return {}\n\nfor path, numbers in report(rows).items():\n    print(path, numbers)\n",
+    "checks": "T(\"p95 لـ 1..100 هو 95\", lambda: percentile(range(1, 101), 95) == 95)\nT(\"p50 لـ 4 عناصر\", lambda: percentile([40, 10, 30, 20], 50) == 20, \"ceil(0.5 * 4) = 2، يعني التاني بعد الترتيب\")\nT(\"عنصر واحد\", lambda: percentile([7], 95) == 7)\nT(\"p100 هو الأكبر\", lambda: percentile([3, 9, 1], 100) == 9)\nT(\"فاضية = 0\", lambda: percentile([], 95) == 0)\n_r = report(rows)\nT(\"الترتيب بالأسوأ\", lambda: list(_r) == [\"/search\", \"/listings\", \"/health/live\"])\nT(\"البحث\", lambda: _r[\"/search\"] == {\"count\": 60, \"errors\": 0.0, \"p50\": 120, \"p95\": 2600})\nT(\"نسبة الأخطاء\", lambda: (_r[\"/listings\"][\"count\"], _r[\"/listings\"][\"errors\"]) == (100, 5.0))\nT(\"p95 بيوصل للأخطاء البطيئة لما تزيد\", lambda: report([(\"/a\", 200, 10)] * 9 + [(\"/a\", 503, 700)] * 2)[\"/a\"] == {\"count\": 11, \"errors\": 18.2, \"p50\": 10, \"p95\": 700})\nT(\"404 مش خطأ سيرفر\", lambda: report([(\"/a\", 404, 5)])[\"/a\"][\"errors\"] == 0)",
+    "checkLabels": {
+     "p95 لـ 1..100 هو 95": "p95 of 1..100 is 95",
+     "p50 لـ 4 عناصر": "p50 of 4 items",
+     "ceil(0.5 * 4) = 2، يعني التاني بعد الترتيب": "ceil(0.5 * 4) = 2, which means the second after sorting",
+     "عنصر واحد": "A single item",
+     "p100 هو الأكبر": "p100 is the largest",
+     "فاضية = 0": "Empty = 0",
+     "الترتيب بالأسوأ": "Ordered by the worst",
+     "البحث": "Search",
+     "نسبة الأخطاء": "The error rate",
+     "p95 بيوصل للأخطاء البطيئة لما تزيد": "p95 reaches the slow errors when they grow",
+     "404 مش خطأ سيرفر": "404 is not a server error"
+    },
+    "solution": "import math\nfrom collections import defaultdict\n\nrows = [(\"/listings\", 200, 40 + i % 9) for i in range(95)] + [(\"/listings\", 500, 900)] * 5\nrows += [(\"/search\", 200, 120 if i % 10 else 2600) for i in range(60)]\nrows += [(\"/health/live\", 200, 1)] * 30\n\ndef percentile(values, p):\n    ordered = sorted(values)\n    if not ordered:\n        return 0\n    return ordered[max(1, math.ceil(p / 100 * len(ordered))) - 1]\n\ndef report(rows):\n    groups = defaultdict(list)\n    for path, status, ms in rows:\n        groups[path].append((status, ms))\n    result = {}\n    for path, seen in groups.items():\n        times = [ms for _, ms in seen]\n        errors = sum(status >= 500 for status, _ in seen)\n        result[path] = {\"count\": len(seen), \"errors\": round(errors / len(seen) * 100, 1), \"p50\": percentile(times, 50), \"p95\": percentile(times, 95)}\n    return dict(sorted(result.items(), key=lambda item: -item[1][\"p95\"]))\n\nfor path, numbers in report(rows).items():\n    print(path, numbers)\n",
+    "hints": [
+     {
+      "ar": "العنصر رقم k بعد الترتيب هو `ordered[k - 1]`.",
+      "en": "Element number k after sorting is `ordered[k - 1]`."
+     },
+     {
+      "ar": "جمّع بـ `defaultdict(list)` زي الأسبوع 2.",
+      "en": "Group with `defaultdict(list)` like week 2."
+     },
+     {
+      "ar": "الترتيب: `sorted(result.items(), key=lambda item: -item[1][\"p95\"])`",
+      "en": "The order: `sorted(result.items(), key=lambda item: -item[1][\"p95\"])`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "واحد حط رجل في ميّه بتغلي ورجل في تلج، وقال \"في المتوسط، الحرارة ممتازة\". p95 بيسأل الرجل اللي بتغلي.",
+     "en": "A man put one foot in boiling water and one in ice, and said \"on average the temperature is excellent\". p95 asks the foot in the boiling water."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "p50 = 60ms وp95 = 3 ثواني على صفحة المكتب. تبدأ منين؟",
+     "en": "p50 = 60ms and p95 = 3 seconds on the office page. Where do you start?"
+    },
+    "options": [
+     {
+      "ar": "أزوّد السيرفرات",
+      "en": "I add more servers"
+     },
+     {
+      "ar": "أشوف الطلبات البطيئة: مكتب معين؟ استعلام معين؟",
+      "en": "I look at the slow requests: a certain office? A certain query?"
+     },
+     {
+      "ar": "مفيش مشكلة، المتوسط كويس",
+      "en": "No problem, the average is good"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "المشكلة عند ناس بعينهم، والسجل بأرقام الطلبات بيقولك مين.",
+     "en": "The problem is with certain people, and the log with its request numbers tells you who."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "p50 وp95 ونسبة الأخطاء لكل مسار.",
+     "en": "p50, p95 and the error rate for every path."
+    },
+    "inYourProject": {
+     "ar": "جدول أسبوعي بأبطأ 5 مسارات في aqar-api، وتصلّح أول واحد.",
+     "en": "A weekly table of the 5 slowest paths in aqar-api, and you fix the first one."
+    },
+    "next": {
+     "ar": "مين يصحّيك لما الأرقام توحش؟",
+     "en": "Who wakes you up when the numbers go bad?"
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-22-4",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "تنبيه يستاهل يصحّيك",
+    "en": "An alarm worth waking up for"
+   },
+   "goal": {
+    "ar": "رسالة واحدة وقت العطل، ورسالة لما يخلص.",
+    "en": "One message when the outage starts, and one when it ends."
+   },
+   "explain": {
+    "ar": "تنبيه بيرن 40 مرة في اليوم بيتقفل. وبعدها العطل الحقيقي بيعدّي في صمت. التنبيه الكويس:\n\n- على **أثر** الزائر (أخطاء، بطء) مش على سبب ممكن (المعالج 80%)\n- **مستمر**: دقيقة وحشة ممكن تبقى صدفة، 3 ورا بعض لأ\n- فيه **عدد كفاية**: خطأ من طلبين = 50% ومالوش معنى\n- **مرة واحدة** لكل عطل، ورسالة لما يخلص\n\nوفيه نوع تاني مايتبنيش جوه السيرفر: **مراقبة من بره**. لو السيرفر نفسه مات، مين اللي هيبعت التنبيه؟ خدمة خارجية بتخبط على `/health/ready` كل دقيقة.",
+    "en": "An alarm that rings 40 times a day gets switched off. And then the real outage passes in silence. A good alarm:\n\n- Is about the **effect** on the visitor (errors, slowness), not a possible cause (processor at 80%)\n- Is **sustained**: one bad minute may be chance, 3 in a row are not\n- Has **enough numbers**: one error in two requests = 50% and means nothing\n- Rings **once** per outage, with a message when it ends\n\nAnd one kind is never built inside the server: **watching from outside**. If the server itself dies, who sends the alarm? An outside service that knocks on `/health/ready` every minute."
+   },
+   "demo": {
+    "code": "minutes = [(100, 1), (120, 0), (90, 30), (110, 2), (3, 1), (100, 40), (90, 45), (95, 50), (100, 1)]\n\n# the noisy way: shout at every bad minute\nfor minute, (total, errors) in enumerate(minutes):\n    rate = errors / total\n    if rate > 0.05:\n        print(f\"minute {minute}: ALERT {rate:.0%} of {total} requests\")\n",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `Alarm(limit=0.05, minutes=3, least=20)` وفيها `feed(total, errors)` بتتنادى كل دقيقة وترجّع `\"fire\"` أو `\"resolved\"` أو `None`:\n- دقيقة **وحشة**: عدد الطلبات `least` أو أكتر، ونسبة الأخطاء **أكبر من** `limit`\n- `minutes` دقايق وحشة ورا بعض: `\"fire\"` مرة واحدة\n- بعد كده `None` لحد ما `minutes` دقايق **كويسة** ورا بعض: `\"resolved\"`\n- بعد الحل، عطل جديد يرن من جديد",
+     "en": "Write `Alarm(limit=0.05, minutes=3, least=20)` with `feed(total, errors)`, called every minute, returning `\"fire\"` or `\"resolved\"` or `None`:\n- A **bad** minute: the number of requests is `least` or more, and the error rate is **greater than** `limit`\n- `minutes` bad minutes in a row: `\"fire\"` once\n- After that `None` until `minutes` **good** minutes in a row: `\"resolved\"`\n- After it is resolved, a new outage rings again"
+    },
+    "starter": "class Alarm:\n    def __init__(self, limit=0.05, minutes=3, least=20):\n        self.limit, self.minutes, self.least = limit, minutes, least\n\n    def feed(self, total, errors):\n        if errors / total > self.limit:\n            return \"fire\"\n\nalarm = Alarm()\nminutes = [(100, 1), (90, 30), (110, 2), (100, 40), (90, 45), (95, 50), (99, 48), (100, 1), (100, 0), (100, 2)]\nfor minute, (total, errors) in enumerate(minutes):\n    print(minute, alarm.feed(total, errors))\n",
+    "checks": "def _run(L, **k): a = Alarm(**k); return [a.feed(*x) for x in L]\n_B, _G = (100, 40), (100, 0)\nT(\"دقيقة واحدة وحشة مش كفاية\", lambda: _run([_G, _B, _G, _B, _G]) == [None] * 5)\nT(\"التالتة ورا بعض بترن\", lambda: _run([_B, _B, _B]) == [None, None, \"fire\"])\nT(\"مرة واحدة بس\", lambda: _run([_B] * 6).count(\"fire\") == 1)\nT(\"3 كويسة تقفل العطل\", lambda: _run([_B] * 3 + [_G] * 3)[-1] == \"resolved\")\nT(\"كويسة وسط العطل مش كفاية\", lambda: _run([_B] * 3 + [_G, _G, _B, _G, _G]).count(\"resolved\") == 0, \"العدّاد يرجع صفر مع أول دقيقة من النوع التاني\")\nT(\"عطل جديد يرن من جديد\", lambda: _run([_B] * 3 + [_G] * 3 + [_B] * 3).count(\"fire\") == 2)\nT(\"طلبات قليلة مش وحشة\", lambda: _run([(5, 5)] * 4) == [None] * 4)\nT(\"مفيش طلبات خالص ما تقعش\", lambda: _run([(0, 0)] * 4) == [None] * 4, \"افحص العدد قبل القسمة\")\nT(\"5% بالظبط مش وحشة\", lambda: _run([(100, 5)] * 4) == [None] * 4)\nT(\"الإعدادات بتتغير\", lambda: _run([(10, 3)] * 2, limit=0.2, minutes=2, least=10) == [None, \"fire\"])",
+    "checkLabels": {
+     "دقيقة واحدة وحشة مش كفاية": "One bad minute is not enough",
+     "التالتة ورا بعض بترن": "The third in a row rings",
+     "مرة واحدة بس": "Only once",
+     "3 كويسة تقفل العطل": "3 good ones close the outage",
+     "كويسة وسط العطل مش كفاية": "One good minute inside the outage is not enough",
+     "العدّاد يرجع صفر مع أول دقيقة من النوع التاني": "The counter goes back to zero with the first minute of the other kind",
+     "عطل جديد يرن من جديد": "A new outage rings again",
+     "طلبات قليلة مش وحشة": "A few requests are not a bad minute",
+     "مفيش طلبات خالص ما تقعش": "No requests at all does not crash",
+     "افحص العدد قبل القسمة": "Check the count before you divide",
+     "5% بالظبط مش وحشة": "Exactly 5% is not bad",
+     "الإعدادات بتتغير": "The settings can change"
+    },
+    "solution": "class Alarm:\n    def __init__(self, limit=0.05, minutes=3, least=20):\n        self.limit, self.minutes, self.least = limit, minutes, least\n        self.firing = False\n        self.streak = 0          # minutes in a row that disagree with the current state\n\n    def feed(self, total, errors):\n        bad = total >= self.least and errors / total > self.limit\n        self.streak = self.streak + 1 if bad != self.firing else 0\n        if self.streak < self.minutes:\n            return None\n        self.firing, self.streak = bad, 0\n        return \"fire\" if bad else \"resolved\"\n\nalarm = Alarm()\nminutes = [(100, 1), (90, 30), (110, 2), (100, 40), (90, 45), (95, 50), (99, 48), (100, 1), (100, 0), (100, 2)]\nfor minute, (total, errors) in enumerate(minutes):\n    print(minute, alarm.feed(total, errors))\n",
+    "hints": [
+     {
+      "ar": "محتاج تفتكر حاجتين بين النداءات: إحنا في عطل؟ وعدّاد.",
+      "en": "You need to remember two things between calls: are we in an outage? And a counter."
+     },
+     {
+      "ar": "العدّاد يزيد لما الدقيقة **عكس** الحالة الحالية، ويرجع صفر غير كده.",
+      "en": "The counter grows when the minute is the **opposite** of the current state, and goes back to zero otherwise."
+     },
+     {
+      "ar": "لما العدّاد يوصل `minutes`: اقلب الحالة، وصفّر، ورجّع الكلمة.",
+      "en": "When the counter reaches `minutes`: flip the state, reset it, and return the word."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "جرس إنذار العربية اللي بيرن مع كل قطة: بعد أسبوع محدش بيبص من الشباك، حتى لما العربية تتسرق فعلًا. جرس بيرن مرة في السنة، الشارع كله بيطلع.",
+     "en": "A car alarm that rings for every cat: after a week nobody looks out of the window, even when the car really is stolen. An alarm that rings once a year brings the whole street out."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "أحسن حاجة ترن عليها؟",
+     "en": "What is the best thing to ring for?"
+    },
+    "options": [
+     {
+      "ar": "المعالج فوق 80%",
+      "en": "The processor above 80%"
+     },
+     {
+      "ar": "نسبة أخطاء الزوار فوق 5% لمدة 3 دقايق",
+      "en": "The visitors' error rate above 5% for 3 minutes"
+     },
+     {
+      "ar": "كل خطأ يحصل",
+      "en": "Every error that happens"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "المعالج ممكن يبقى 90% والزوار مبسوطين.",
+     "en": "The processor may be at 90% while the visitors are happy."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "تنبيه على الأثر، ومستمر، ومرة واحدة.",
+     "en": "An alarm on the effect, sustained, and once."
+    },
+    "inYourProject": {
+     "ar": "رسالة واتساب واحدة لما AqarFinder يعطل، وواحدة لما يرجع.",
+     "en": "One WhatsApp message when AqarFinder goes down, and one when it comes back."
+    },
+    "next": {
+     "ar": "رنّ. تعمل إيه؟",
+     "en": "It rang. What do you do?"
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-22-5",
+   "kind": "code",
+   "minutes": 13,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: عطل الساعة 14:08",
+    "en": "Project: outage at 14:08"
+   },
+   "goal": {
+    "ar": "تلاقي السبب من السجلات، وتصلّح السطر.",
+    "en": "Find the cause in the logs, and fix the line."
+   },
+   "explain": {
+    "ar": "التنبيه رنّ: نص الطلبات 500. قبل ما تفتح الكود، الترتيب ده بيوفر ساعات:\n\n1. **وقّف النزيف**: فيه نسخة جديدة؟ رجّع القديمة. افهم بعدين\n2. **إمتى بدأ؟** أول خطأ، بالدقيقة\n3. **إيه اللي اتغير قبله؟** نشر، إعداد، زحمة\n4. **مين البادئ؟** المسار اللي بيقع مش دايمًا هو السبب. دوّر على اللي **ظهر** قبل العطل\n\nمعاك `logs.jsonl`: 12 دقيقة من السجل. الخطأ بيقول `QueuePool limit of size 10 reached`: فيه 10 اتصالات بالداتابيز، وكلهم مشغولين، والباقي مستني لحد ما يزهق.\n\nالسؤال: مين بياخد اتصال ومابيرجّعوش؟",
+    "en": "The alarm rang: half the requests are 500. Before you open the code, this order saves hours:\n\n1. **Stop the bleeding**: is there a new version? Bring the old one back. Understand later\n2. **When did it start?** The first error, to the minute\n3. **What changed before it?** A deploy, a setting, a crowd\n4. **Who started it?** The path that falls is not always the cause. Look for what **appeared** before the outage\n\nYou have `logs.jsonl`: 12 minutes of the log. The error says `QueuePool limit of size 10 reached`: there are 10 connections to the database, all of them busy, and the rest wait until they give up.\n\nThe question: who takes a connection and does not give it back?"
+   },
+   "demo": {
+    "code": "import json\nfrom collections import Counter\n\nrows = [json.loads(line) for line in open(\"logs.jsonl\")]\nprint(len(rows), \"lines, from\", rows[0][\"time\"], \"to\", rows[-1][\"time\"])\n\nerrors = [row for row in rows if row[\"status\"] >= 500]\nprint(\"errors:\", len(errors))\nprint(\"first one:\", errors[0])\nprint(\"paths that fail:\", Counter(row[\"path\"] for row in errors))\n",
+    "language": "python",
+    "files": {
+     "logs.jsonl": "{\"time\":\"14:00:00\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":20}\n{\"time\":\"14:00:06\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":27}\n{\"time\":\"14:00:12\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":34}\n{\"time\":\"14:00:18\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":41}\n{\"time\":\"14:00:24\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":48}\n{\"time\":\"14:00:30\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":55}\n{\"time\":\"14:00:36\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":22}\n{\"time\":\"14:00:42\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":29}\n{\"time\":\"14:00:48\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":36}\n{\"time\":\"14:00:54\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":43}\n{\"time\":\"14:01:00\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":23}\n{\"time\":\"14:01:06\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":30}\n{\"time\":\"14:01:12\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":37}\n{\"time\":\"14:01:18\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":44}\n{\"time\":\"14:01:24\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":51}\n{\"time\":\"14:01:30\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":58}\n{\"time\":\"14:01:36\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":25}\n{\"time\":\"14:01:42\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":32}\n{\"time\":\"14:01:48\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":39}\n{\"time\":\"14:01:54\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":46}\n{\"time\":\"14:02:00\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":26}\n{\"time\":\"14:02:06\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":33}\n{\"time\":\"14:02:12\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":40}\n{\"time\":\"14:02:18\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":47}\n{\"time\":\"14:02:24\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":54}\n{\"time\":\"14:02:30\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":21}\n{\"time\":\"14:02:36\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":28}\n{\"time\":\"14:02:42\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":35}\n{\"time\":\"14:02:48\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":42}\n{\"time\":\"14:02:54\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":49}\n{\"time\":\"14:03:00\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":29}\n{\"time\":\"14:03:06\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":36}\n{\"time\":\"14:03:12\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":43}\n{\"time\":\"14:03:18\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":50}\n{\"time\":\"14:03:24\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":57}\n{\"time\":\"14:03:30\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":24}\n{\"time\":\"14:03:36\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":31}\n{\"time\":\"14:03:42\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":38}\n{\"time\":\"14:03:48\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":45}\n{\"time\":\"14:03:54\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":52}\n{\"time\":\"14:04:00\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":32}\n{\"time\":\"14:04:06\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":39}\n{\"time\":\"14:04:12\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":46}\n{\"time\":\"14:04:18\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":53}\n{\"time\":\"14:04:24\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":20}\n{\"time\":\"14:04:30\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":27}\n{\"time\":\"14:04:36\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":34}\n{\"time\":\"14:04:42\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":41}\n{\"time\":\"14:04:48\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":48}\n{\"time\":\"14:04:54\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":55}\n{\"time\":\"14:05:00\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":35}\n{\"time\":\"14:05:06\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":42}\n{\"time\":\"14:05:12\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":200,\"ms\":49}\n{\"time\":\"14:05:18\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":200,\"ms\":56}\n{\"time\":\"14:05:24\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":23}\n{\"time\":\"14:05:30\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":30}\n{\"time\":\"14:05:36\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":200,\"ms\":37}\n{\"time\":\"14:05:42\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":200,\"ms\":44}\n{\"time\":\"14:05:48\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":51}\n{\"time\":\"14:05:54\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":58}\n{\"time\":\"14:06:00\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":200,\"ms\":38}\n{\"time\":\"14:06:06\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":45}\n{\"time\":\"14:06:12\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":200,\"ms\":52}\n{\"time\":\"14:06:18\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":59}\n{\"time\":\"14:06:24\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":200,\"ms\":26}\n{\"time\":\"14:06:30\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":33}\n{\"time\":\"14:06:36\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":200,\"ms\":40}\n{\"time\":\"14:06:42\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":47}\n{\"time\":\"14:06:48\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":200,\"ms\":54}\n{\"time\":\"14:06:54\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":21}\n{\"time\":\"14:07:00\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":200,\"ms\":41}\n{\"time\":\"14:07:06\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":48}\n{\"time\":\"14:07:12\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":55}\n{\"time\":\"14:07:18\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":200,\"ms\":22}\n{\"time\":\"14:07:24\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":200,\"ms\":29}\n{\"time\":\"14:07:30\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":36}\n{\"time\":\"14:07:36\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":43}\n{\"time\":\"14:07:42\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":200,\"ms\":50}\n{\"time\":\"14:07:48\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":200,\"ms\":57}\n{\"time\":\"14:07:54\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":24}\n{\"time\":\"14:08:00\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":200,\"ms\":44}\n{\"time\":\"14:08:06\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":51}\n{\"time\":\"14:08:12\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:08:18\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:08:24\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:08:30\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:08:36\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:08:42\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:08:48\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:08:54\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:00\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:06\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:12\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:18\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:24\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:30\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:36\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:42\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:48\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:54\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:00\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:06\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:12\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:18\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:24\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:30\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:36\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:42\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:48\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:54\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:00\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:06\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:12\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:18\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:24\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:30\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:36\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:42\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:48\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:54\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "- `error_rate(rows)`: قاموس كل `release` ونسبة أخطائها مقرّبة لرقمين\n- `new_paths(rows)`: مجموعة المسارات اللي ظهرت في آخر نسخة ومكانتش في اللي قبلها\n- `leaked_before_crash(rows)`: كام نداء **ناجح** للمسار الجديد حصل قبل أول خطأ\n- وصلّح `office_stats` بحيث الاتصال يرجع **دايمًا**، حتى لو الاستعلام وقع. متلمسش `app/pool.py`",
+     "en": "- `error_rate(rows)`: a dictionary of each `release` and its error rate, rounded to two decimals\n- `new_paths(rows)`: the set of paths that appeared in the last version and were not in the one before it\n- `leaked_before_crash(rows)`: how many **successful** calls to the new path happened before the first error\n- And fix `office_stats` so the connection **always** goes back, even if the query falls. Do not touch `app/pool.py`"
+    },
+    "starter": "import json\nfrom app.pool import Pool\n\nrows = [json.loads(line) for line in open(\"logs.jsonl\")]\npool = Pool()\n\ndef error_rate(rows):\n    return {}\n\ndef new_paths(rows):\n    return set()\n\ndef leaked_before_crash(rows):\n    return 0\n\ndef office_stats(slug):\n    conn = pool.take()\n    return {\"slug\": slug, \"views\": conn.count(slug)}\n\nprint(error_rate(rows), new_paths(rows), leaked_before_crash(rows))\nfor i in range(12):\n    print(i, office_stats(\"almadar\"))\n",
+    "files": {
+     "logs.jsonl": "{\"time\":\"14:00:00\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":20}\n{\"time\":\"14:00:06\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":27}\n{\"time\":\"14:00:12\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":34}\n{\"time\":\"14:00:18\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":41}\n{\"time\":\"14:00:24\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":48}\n{\"time\":\"14:00:30\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":55}\n{\"time\":\"14:00:36\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":22}\n{\"time\":\"14:00:42\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":29}\n{\"time\":\"14:00:48\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":36}\n{\"time\":\"14:00:54\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":43}\n{\"time\":\"14:01:00\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":23}\n{\"time\":\"14:01:06\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":30}\n{\"time\":\"14:01:12\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":37}\n{\"time\":\"14:01:18\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":44}\n{\"time\":\"14:01:24\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":51}\n{\"time\":\"14:01:30\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":58}\n{\"time\":\"14:01:36\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":25}\n{\"time\":\"14:01:42\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":32}\n{\"time\":\"14:01:48\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":39}\n{\"time\":\"14:01:54\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":46}\n{\"time\":\"14:02:00\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":26}\n{\"time\":\"14:02:06\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":33}\n{\"time\":\"14:02:12\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":40}\n{\"time\":\"14:02:18\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":47}\n{\"time\":\"14:02:24\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":54}\n{\"time\":\"14:02:30\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":21}\n{\"time\":\"14:02:36\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":28}\n{\"time\":\"14:02:42\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":35}\n{\"time\":\"14:02:48\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":42}\n{\"time\":\"14:02:54\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":49}\n{\"time\":\"14:03:00\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":29}\n{\"time\":\"14:03:06\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":36}\n{\"time\":\"14:03:12\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":43}\n{\"time\":\"14:03:18\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":50}\n{\"time\":\"14:03:24\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":57}\n{\"time\":\"14:03:30\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":24}\n{\"time\":\"14:03:36\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":31}\n{\"time\":\"14:03:42\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":38}\n{\"time\":\"14:03:48\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":45}\n{\"time\":\"14:03:54\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":52}\n{\"time\":\"14:04:00\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":32}\n{\"time\":\"14:04:06\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":39}\n{\"time\":\"14:04:12\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":46}\n{\"time\":\"14:04:18\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":53}\n{\"time\":\"14:04:24\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":20}\n{\"time\":\"14:04:30\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":27}\n{\"time\":\"14:04:36\",\"release\":\"1.7.1\",\"path\":\"/search\",\"status\":200,\"ms\":34}\n{\"time\":\"14:04:42\",\"release\":\"1.7.1\",\"path\":\"/leads\",\"status\":200,\"ms\":41}\n{\"time\":\"14:04:48\",\"release\":\"1.7.1\",\"path\":\"/listings\",\"status\":200,\"ms\":48}\n{\"time\":\"14:04:54\",\"release\":\"1.7.1\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":55}\n{\"time\":\"14:05:00\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":35}\n{\"time\":\"14:05:06\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":42}\n{\"time\":\"14:05:12\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":200,\"ms\":49}\n{\"time\":\"14:05:18\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":200,\"ms\":56}\n{\"time\":\"14:05:24\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":23}\n{\"time\":\"14:05:30\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":30}\n{\"time\":\"14:05:36\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":200,\"ms\":37}\n{\"time\":\"14:05:42\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":200,\"ms\":44}\n{\"time\":\"14:05:48\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":51}\n{\"time\":\"14:05:54\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":58}\n{\"time\":\"14:06:00\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":200,\"ms\":38}\n{\"time\":\"14:06:06\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":45}\n{\"time\":\"14:06:12\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":200,\"ms\":52}\n{\"time\":\"14:06:18\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":59}\n{\"time\":\"14:06:24\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":200,\"ms\":26}\n{\"time\":\"14:06:30\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":33}\n{\"time\":\"14:06:36\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":200,\"ms\":40}\n{\"time\":\"14:06:42\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":47}\n{\"time\":\"14:06:48\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":200,\"ms\":54}\n{\"time\":\"14:06:54\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":21}\n{\"time\":\"14:07:00\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":200,\"ms\":41}\n{\"time\":\"14:07:06\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":48}\n{\"time\":\"14:07:12\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":55}\n{\"time\":\"14:07:18\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":200,\"ms\":22}\n{\"time\":\"14:07:24\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":200,\"ms\":29}\n{\"time\":\"14:07:30\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":36}\n{\"time\":\"14:07:36\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":200,\"ms\":43}\n{\"time\":\"14:07:42\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":200,\"ms\":50}\n{\"time\":\"14:07:48\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":200,\"ms\":57}\n{\"time\":\"14:07:54\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":24}\n{\"time\":\"14:08:00\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":200,\"ms\":44}\n{\"time\":\"14:08:06\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":200,\"ms\":51}\n{\"time\":\"14:08:12\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:08:18\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:08:24\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:08:30\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:08:36\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:08:42\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:08:48\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:08:54\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:00\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:06\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:12\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:18\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:24\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:30\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:36\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:42\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:48\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:09:54\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:00\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:06\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:12\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:18\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:24\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:30\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:36\",\"release\":\"1.7.2\",\"path\":\"/listings\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:42\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:48\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:10:54\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:00\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:06\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:12\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:18\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:24\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:30\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:36\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:42\",\"release\":\"1.7.2\",\"path\":\"/search\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:48\",\"release\":\"1.7.2\",\"path\":\"/leads\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n{\"time\":\"14:11:54\",\"release\":\"1.7.2\",\"path\":\"/offices/{slug}/stats\",\"status\":500,\"ms\":30000,\"error\":\"QueuePool limit of size 10 reached\"}\n",
+     "app/pool.py": "from contextlib import contextmanager\n\nclass Pool:\n    \"\"\"10 connections. Take one, give it back.\"\"\"\n    def __init__(self, size=10):\n        self.free = size\n\n    def take(self):\n        if self.free == 0:\n            raise TimeoutError(\"QueuePool limit of size 10 reached\")\n        self.free -= 1\n        return self\n\n    def give_back(self):\n        self.free += 1\n\n    @contextmanager\n    def connection(self):\n        conn = self.take()\n        try:\n            yield conn\n        finally:\n            self.give_back()\n\n    def count(self, slug):\n        if slug == \"ghost\":\n            raise LookupError(slug)\n        return len(slug)\n"
+    },
+    "checks": "import json as _j\n_rows = [_j.loads(x) for x in open(\"logs.jsonl\")]\n_e = lambda s, r=\"2\", p=\"/a\", t=\"1\": {\"release\": r, \"status\": s, \"path\": p, \"time\": t}\nT(\"نسبة كل نسخة\", lambda: error_rate(_rows) == {\"1.7.1\": 0.0, \"1.7.2\": round(sum(r[\"status\"] >= 500 for r in _rows if r[\"release\"] == \"1.7.2\") / sum(r[\"release\"] == \"1.7.2\" for r in _rows), 2)})\nT(\"النسب على بيانات تانية\", lambda: error_rate([_e(200), _e(500), _e(503), _e(404, \"1\")]) == {\"2\": 0.67, \"1\": 0.0})\nT(\"المسار الجديد\", lambda: new_paths(_rows) == {\"/offices/{slug}/stats\"})\nT(\"المسارات على بيانات تانية\", lambda: new_paths([_e(200, \"1\", \"/a\"), _e(200, \"2\", \"/a\"), _e(200, \"2\", \"/b\"), _e(500, \"2\", \"/c\")]) == {\"/b\", \"/c\"}, \"آخر نسخة هي rows[-1]['release']\")\nT(\"10 نداءات قبل العطل = حجم الـ pool\", lambda: leaked_before_crash(_rows) == 10)\nfrom app.pool import Pool as _P\ndef _st(n, slug=\"almadar\"):\n    global pool; pool = _P(); r = [office_stats(slug) for _ in range(n)]; return pool.free, r[-1]\nT(\"50 نداء ورا بعض\", lambda: _st(50) == (10, {\"slug\": \"almadar\", \"views\": 7}))\ndef _ghost():\n    global pool; pool = _P()\n    for _ in range(20):\n        try: office_stats(\"ghost\")\n        except LookupError: pass\n    return pool.free\nT(\"بيرجع حتى لو الاستعلام وقع\", lambda: _ghost() == 10, \"with pool.connection() as conn:\")",
+    "checkLabels": {
+     "نسبة كل نسخة": "The rate of each version",
+     "النسب على بيانات تانية": "The rates on other data",
+     "المسار الجديد": "The new path",
+     "المسارات على بيانات تانية": "The paths on other data",
+     "آخر نسخة هي rows[-1]['release']": "The last version is rows[-1]['release']",
+     "10 نداءات قبل العطل = حجم الـ pool": "10 calls before the outage = the pool size",
+     "50 نداء ورا بعض": "50 calls in a row",
+     "بيرجع حتى لو الاستعلام وقع": "It goes back even if the query falls"
+    },
+    "solution": "import json\nfrom collections import defaultdict\nfrom app.pool import Pool\n\nrows = [json.loads(line) for line in open(\"logs.jsonl\")]\npool = Pool()\n\ndef error_rate(rows):\n    seen = defaultdict(list)\n    for row in rows:\n        seen[row[\"release\"]].append(row[\"status\"] >= 500)\n    return {release: round(sum(bad) / len(bad), 2) for release, bad in seen.items()}\n\ndef new_paths(rows):\n    last = rows[-1][\"release\"]\n    before = {row[\"path\"] for row in rows if row[\"release\"] != last}\n    return {row[\"path\"] for row in rows if row[\"release\"] == last} - before\n\ndef leaked_before_crash(rows):\n    suspects, calls = new_paths(rows), 0\n    for row in rows:\n        if row[\"status\"] >= 500:\n            break\n        calls += row[\"path\"] in suspects\n    return calls\n\ndef office_stats(slug):\n    with pool.connection() as conn:\n        return {\"slug\": slug, \"views\": conn.count(slug)}\n\nprint(error_rate(rows), new_paths(rows), leaked_before_crash(rows))\nfor i in range(12):\n    print(i, office_stats(\"almadar\"))\n",
+    "hints": [
+     {
+      "ar": "المسارات الجديدة: مجموعة آخر نسخة ناقص مجموعة اللي قبلها.",
+      "en": "The new paths: the set of the last version minus the set of the one before it."
+     },
+     {
+      "ar": "العدّ: لف على الصفوف، وأول 500 اعمل `break`.",
+      "en": "The count: loop over the rows, and at the first 500 do a `break`."
+     },
+     {
+      "ar": "الإصلاح سطر واحد: `with pool.connection() as conn:`",
+      "en": "The fix is one line: `with pool.connection() as conn:`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "مكتبة فيها 10 نسخ من كتاب. واحد بيستعير ومابيرجّعش. اليوم الأول محدش بيلاحظ. بعد عاشر مرة، الطابور كله واقف قدام رف فاضي، والكل بيزعّق لأمين المكتبة. اللي بيقع (كل المسارات) مش هو اللي عمل المشكلة (stats).",
+     "en": "A library with 10 copies of a book. Someone borrows and never returns. On the first day nobody notices. After the tenth time the whole queue stands in front of an empty shelf, and everyone shouts at the librarian. What falls (all the paths) is not what made the problem (stats)."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "`/listings` بيقع والكود بتاعه ما اتغيرش. ليه؟",
+     "en": "`/listings` falls and its code did not change. Why?"
+    },
+    "options": [
+     {
+      "ar": "فيه غلطة قديمة ظهرت",
+      "en": "An old mistake showed up"
+     },
+     {
+      "ar": "مسار تاني خلّص الاتصالات اللي الكل بيستخدمها",
+      "en": "Another path used up the connections everyone shares"
+     },
+     {
+      "ar": "السجل غلطان",
+      "en": "The log is wrong"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "المورد المشترك بينقل العطل من مسار للكل.",
+     "en": "A shared resource carries the outage from one path to all of them."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "إمتى؟ إيه اللي اتغير؟ مين البادئ؟ وبعدها السطر.",
+     "en": "When? What changed? Who started it? And then the line."
+    },
+    "inYourProject": {
+     "ar": "صفحة \"عطل حصل\": 5 سطور بعد كل عطل: البداية، الأثر، السبب، الإصلاح، المنع.",
+     "en": "An \"outage happened\" page: 5 lines after every outage: the start, the effect, the cause, the fix, the prevention."
+    },
+    "next": {
+     "ar": "اختبار غرفة التحكم، وبعده الافتتاح.",
+     "en": "The control room test, and after it the opening."
+    }
+   },
+   "verifiedOn": "cpython"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-22-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "سجل بيسرّب عملاء",
+    "en": "A log that leaks customers"
+   },
+   "task": {
+    "ar": "السجل ده بيتبعت لخدمة خارجية، وفيه أرقام عملاء وتوكنات. اكتب `safe(event)` ترجّع نسخة:\n- `password` و`token` و`authorization` بأي حالة حروف: `\"***\"`\n- `phone`: آخر 3 أرقام بس، زي `\"*****678\"` (نجمة لكل رقم مخفي)\n- جوه القواميس المتداخلة واللستات كمان\n- الأصل ما يتغيرش",
+    "en": "This log is sent to an outside service, and it holds customers' numbers and tokens. Write `safe(event)` that returns a copy:\n- `password`, `token` and `authorization` in any letter case: `\"***\"`\n- `phone`: only the last 3 digits, like `\"*****678\"` (a star for every hidden digit)\n- Inside nested dictionaries and lists too\n- The original does not change"
+   },
+   "starter": "event = {\n    \"msg\": \"new lead\",\n    \"user\": {\"name\": \"almadar\", \"Token\": \"abc.def.ghi\"},\n    \"leads\": [{\"phone\": \"55512678\", \"budget\": 400}, {\"phone\": \"99887766\"}],\n}\n\ndef safe(event):\n    return event\n\nprint(safe(event))\n",
+   "checks": "_e = {\"msg\": \"new lead\", \"user\": {\"name\": \"almadar\", \"Token\": \"abc.def.ghi\"}, \"leads\": [{\"phone\": \"55512678\", \"budget\": 400}, {\"phone\": \"99887766\"}]}\nT(\"التوكن مخفي بأي حالة حروف\", lambda: safe(_e)[\"user\"] == {\"name\": \"almadar\", \"Token\": \"***\"})\nT(\"آخر 3 أرقام بس\", lambda: [x[\"phone\"] for x in safe(_e)[\"leads\"]] == [\"*****678\", \"*****766\"])\nT(\"الباقي زي ما هو\", lambda: safe(_e)[\"msg\"] == \"new lead\" and safe(_e)[\"leads\"][0][\"budget\"] == 400)\nT(\"الأصل ما اتغيرش\", lambda: (safe(_e), _e[\"leads\"][0][\"phone\"], _e[\"user\"][\"Token\"])[1:] == (\"55512678\", \"abc.def.ghi\"))\nT(\"متداخل كمان وكمان\", lambda: safe({\"a\": [{\"b\": [{\"password\": \"x\"}]}]}) == {\"a\": [{\"b\": [{\"password\": \"***\"}]}]})\nT(\"لستة نصوص عادية\", lambda: safe({\"tags\": [\"sea view\", \"new\"]}) == {\"tags\": [\"sea view\", \"new\"]})\nT(\"تليفون فاضي ما يوقّعش\", lambda: safe({\"phone\": None}) == {\"phone\": None})",
+   "checkLabels": {
+    "التوكن مخفي بأي حالة حروف": "The token is hidden in any letter case",
+    "آخر 3 أرقام بس": "Only the last 3 digits",
+    "الباقي زي ما هو": "The rest stays as it is",
+    "الأصل ما اتغيرش": "The original did not change",
+    "متداخل كمان وكمان": "Nested again and again",
+    "لستة نصوص عادية": "A plain list of texts",
+    "تليفون فاضي ما يوقّعش": "An empty phone does not crash it"
+   },
+   "solution": "event = {\n    \"msg\": \"new lead\",\n    \"user\": {\"name\": \"almadar\", \"Token\": \"abc.def.ghi\"},\n    \"leads\": [{\"phone\": \"55512678\", \"budget\": 400}, {\"phone\": \"99887766\"}],\n}\n\ndef safe(event):\n    if isinstance(event, list):\n        return [safe(item) for item in event]\n    if not isinstance(event, dict):\n        return event\n    result = {}\n    for key, value in event.items():\n        if key.lower() in {\"password\", \"token\", \"authorization\"}:\n            result[key] = \"***\"\n        elif key == \"phone\" and isinstance(value, str):\n            result[key] = \"*\" * (len(value) - 3) + value[-3:]\n        else:\n            result[key] = safe(value)\n    return result\n\nprint(safe(event))\n",
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-22-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "أصلّح مين الأول؟",
+    "en": "Which one do I fix first?"
+   },
+   "task": {
+    "ar": "عندك وقت تحسّن مسار واحد. مش الأبطأ، لكن اللي **بياكل أكتر وقت** من السيرفر. اكتب `worst(rows, n=3)`: `rows` لستة `(path, ms)`.\n- وحّد المسارات: أي جزء كله أرقام يبقى `{id}`، فـ `/listings/7` و`/listings/12` مسار واحد\n- رجّع لستة `(path, total_ms, share)` مترتبة بالأكبر، و`share` نسبة من الإجمالي كعدد صحيح مقرّب",
+    "en": "You have time to improve one path. Not the slowest, but the one that **eats the most time** from the server. Write `worst(rows, n=3)`: `rows` is a list of `(path, ms)`.\n- Unify the paths: any part that is all digits becomes `{id}`, so `/listings/7` and `/listings/12` are one path\n- Return a list of `(path, total_ms, share)` ordered by the largest, with `share` as a percentage of the total rounded to a whole number"
+   },
+   "starter": "rows = [(\"/search\", 2000)] * 3 + [(f\"/listings/{i}\", 90) for i in range(200)] + [(\"/offices/almadar\", 40)] * 50\n\ndef worst(rows, n=3):\n    return sorted(rows, key=lambda row: -row[1])[:n]\n\nprint(worst(rows))\n",
+   "checks": "_r = [(\"/search\", 2000)] * 3 + [(f\"/listings/{i}\", 90) for i in range(200)] + [(\"/offices/almadar\", 40)] * 50\nT(\"الأكتر استهلاكًا مش الأبطأ\", lambda: worst(_r) == [(\"/listings/{id}\", 18000, 69), (\"/search\", 6000, 23), (\"/offices/almadar\", 2000, 8)])\nT(\"n بتحدد العدد\", lambda: worst(_r, 1) == [(\"/listings/{id}\", 18000, 69)])\nT(\"أرقام في النص\", lambda: worst([(\"/offices/3/listings/9/photos\", 10), (\"/offices/4/listings/1/photos\", 30)]) == [(\"/offices/{id}/listings/{id}/photos\", 40, 100)])\nT(\"رقم جوه كلمة يفضل\", lambda: worst([(\"/v2/listings\", 10)])[0][0] == \"/v2/listings\")\nT(\"فاضية\", lambda: worst([]) == [])",
+   "checkLabels": {
+    "الأكتر استهلاكًا مش الأبطأ": "The biggest consumer, not the slowest",
+    "n بتحدد العدد": "n sets the count",
+    "أرقام في النص": "Digits in the middle",
+    "رقم جوه كلمة يفضل": "A digit inside a word stays",
+    "فاضية": "Empty"
+   },
+   "solution": "from collections import Counter\n\nrows = [(\"/search\", 2000)] * 3 + [(f\"/listings/{i}\", 90) for i in range(200)] + [(\"/offices/almadar\", 40)] * 50\n\ndef template(path):\n    return \"/\".join(\"{id}\" if part.isdigit() else part for part in path.split(\"/\"))\n\ndef worst(rows, n=3):\n    totals = Counter()\n    for path, ms in rows:\n        totals[template(path)] += ms\n    everything = sum(totals.values())\n    return [(path, ms, round(ms / everything * 100)) for path, ms in totals.most_common(n)]\n\nprint(worst(rows))\n",
+   "verifiedOn": "cpython"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "غرفة تحكم لـ AqarFinder",
+   "en": "A control room for AqarFinder"
+  },
+  "why": {
+   "ar": "تعرف بالعطل قبل صاحب المكتب، ومعاك الدليل.",
+   "en": "You know about the outage before the office owner does, and you hold the evidence."
+  },
+  "steps": [
+   {
+    "ar": "ركّب `observe.py` اللي تحت في aqar-api، واتأكد إن كل سطر سجل JSON ومعاه رقم طلب.",
+    "en": "Install the `observe.py` below in aqar-api, and make sure every log line is JSON with a request number."
+   },
+   {
+    "ar": "اعمل مشروع على Sentry (أو GlitchTip على سيرفرك)، وحط `SENTRY_DSN` في البيئة، وارمي خطأ عمدًا وشوفه وصل.",
+    "en": "Create a project on Sentry (or GlitchTip on your own server), put `SENTRY_DSN` in the environment, raise an error on purpose and see it arrive."
+   },
+   {
+    "ar": "من خدمة مراقبة خارجية خلي فيه فحص كل دقيقة على `/health/ready`، وتنبيه على موبايلك.",
+    "en": "From an outside monitoring service set a check every minute on `/health/ready`, and an alert on your phone."
+   },
+   {
+    "ar": "اقفل Redis خمس دقايق عمدًا، واكتب أول تقرير عطل: البداية، الأثر، السبب، الإصلاح، إزاي ما يتكررش.",
+    "en": "Turn Redis off for five minutes on purpose, and write your first outage report: the start, the effect, the cause, the fix, and how it will not happen again."
+   }
+  ],
+  "question": {
+   "ar": "لما قفلت Redis، عرفت من مين الأول: التنبيه ولا بالصدفة؟ وبعد كام دقيقة؟",
+   "en": "When you turned Redis off, who told you first: the alarm or chance? And after how many minutes?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "app/observe.py",
+     "en": "app/observe.py"
+    },
+    "code": "import json, logging, re, secrets, time\nfrom contextvars import ContextVar\nimport sentry_sdk\nfrom app.config import settings\n\nrequest_id: ContextVar[str] = ContextVar(\"request_id\", default=\"-\")\nlog = logging.getLogger(\"aqar\")\n\nclass JsonFormatter(logging.Formatter):\n    def format(self, record):\n        line = {\"time\": self.formatTime(record), \"level\": record.levelname, \"id\": request_id.get(), \"msg\": record.getMessage()}\n        line |= getattr(record, \"data\", {})\n        if record.exc_info:\n            line[\"error\"] = self.formatException(record.exc_info)\n        return json.dumps(line, ensure_ascii=False)\n\ndef setup(app):\n    handler = logging.StreamHandler()\n    handler.setFormatter(JsonFormatter())\n    log.addHandler(handler)\n    log.setLevel(logging.INFO)\n\n    if settings.sentry_dsn:\n        sentry_sdk.init(dsn=settings.sentry_dsn, release=settings.release,\n                        traces_sample_rate=0.1, send_default_pii=False)\n\n    @app.middleware(\"http\")\n    async def trace(request, call_next):\n        sent = request.headers.get(\"x-request-id\", \"\")\n        rid = sent if re.fullmatch(r\"[A-Za-z0-9-]{1,64}\", sent) else secrets.token_hex(8)\n        request_id.set(rid)\n        sentry_sdk.set_tag(\"request_id\", rid)\n        start = time.monotonic()\n        response = await call_next(request)\n        route = request.scope.get(\"route\")\n        log.info(\"request\", extra={\"data\": {\n            \"method\": request.method,\n            \"path\": route.path if route else request.url.path,\n            \"status\": response.status_code,\n            \"ms\": int((time.monotonic() - start) * 1000),\n        }})\n        response.headers[\"X-Request-ID\"] = rid\n        return response\n",
+    "language": "py"
+   },
+   {
+    "title": {
+     "ar": "التثبيت والقراية",
+     "en": "Install and read"
+    },
+    "code": "uv add sentry-sdk\n# read the last errors of one request on the server\ndocker compose -f compose.prod.yaml logs --no-log-prefix api | grep '\"id\": \"REQUEST_ID\"'\n",
+    "language": "sh"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "Python: logging",
+   "url": "https://docs.python.org/3/howto/logging-cookbook.html"
+  },
+  {
+   "title": "Sentry مع FastAPI",
+   "url": "https://docs.sentry.io/platforms/python/integrations/fastapi/"
+  }
+ ]
+}

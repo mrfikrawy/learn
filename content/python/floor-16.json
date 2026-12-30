@@ -1,0 +1,660 @@
+{
+ "n": 16,
+ "title": {
+  "ar": "فريق الليل",
+  "en": "The night crew"
+ },
+ "topics": {
+  "ar": "Celery والمهام المجدولة",
+  "en": "Celery and scheduled jobs"
+ },
+ "ships": {
+  "ar": "إشعارات وتنضيف أوتوماتيك",
+  "en": "Automatic notifications and cleanup"
+ },
+ "story": {
+  "ar": "عميل بعت طلب، والسيرفر قرر يبعت واتساب للمكتب وإيميل وتقرير، والعميل قاعد باصص على دايرة بتلف 4 ثواني. الشغل ده مش شغل الاستقبال. محتاجين فريق ليل: ياخد الأوراق من صينية، ويشتغل على راحته، ولو حاجة فشلت يعيدها.",
+  "en": "A customer sends a request, and the server decides to send a WhatsApp to the office, an email and a report, while the customer stares at a spinning circle for 4 seconds. This is not the reception desk's work. You need a night crew: it takes papers from a tray, works at its own pace, and tries again when something fails."
+ },
+ "lessons": [
+  {
+   "id": "py-16-1",
+   "kind": "code",
+   "minutes": 9,
+   "title": {
+    "ar": "الرد الأول، والشغل بعدين",
+    "en": "Answer first, work later"
+   },
+   "goal": {
+    "ar": "رد في جزء من الثانية والواتساب يتبعت بعده.",
+    "en": "A response in a fraction of a second, with the WhatsApp sent after it."
+   },
+   "explain": {
+    "ar": "العميل محتاج يعرف \"طلبك وصل\" بس. الباقي ممكن يحصل بعد الرد.\n\nأبسط أداة جوه FastAPI: `BackgroundTasks`. بتسجّل دالة تشتغل **بعد** ما الرد يخرج.\n\nحدودها مهمة: الشغل في **نفس** العملية. لو السيرفر اتقفل أو اتنشرت نسخة جديدة في اللحظة دي، الشغل يضيع من غير أثر. ومفيش إعادة محاولة.\n\n- إشعار مش مهم قوي: BackgroundTasks كفاية\n- فلوس أو طلبات عملاء أو شغل طويل: طابور حقيقي (Celery)",
+    "en": "The customer only needs to know \"your request arrived\". The rest can happen after the response.\n\nThe simplest tool inside FastAPI is `BackgroundTasks`. You register a function that runs **after** the response goes out.\n\nIts limits matter: the work is in **the same** process. If the server stops or a new version ships at that moment, the work is lost without a trace. And there is no retry.\n\n- a notification that is not very important: BackgroundTasks is enough\n- money, customer requests or long work: a real queue (Celery)"
+   },
+   "compare": {
+    "swift": "Task.detached { await log(event) }\n// app closed? it is gone",
+    "python": "@app.post(\"/leads\")\ndef create(tasks: BackgroundTasks):\n    tasks.add_task(notify, lead_id)"
+   },
+   "demo": {
+    "code": "import time\nfrom fastapi import BackgroundTasks, FastAPI\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\nlog = []\nstart = 0.0\n\ndef note(text):\n    log.append((round(time.perf_counter() - start, 1), text))\n\ndef send_whatsapp(lead_id):\n    time.sleep(2)\n    note(f\"WhatsApp sent for lead {lead_id}\")\n\n@app.post(\"/slow\", status_code=201)\ndef slow():\n    send_whatsapp(1)\n    note(\"response sent\")\n\n@app.post(\"/fast\", status_code=201)\ndef fast(tasks: BackgroundTasks):\n    tasks.add_task(send_whatsapp, 2)\n    note(\"response sent\")\n\nc = TestClient(app)\nfor url in [\"/slow\", \"/fast\"]:\n    log.clear()\n    start = time.perf_counter()\n    c.post(url)\n    print(url, log)",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "`POST /leads` بيستنى الواتساب والإيميل. خلي الاتنين بعد الرد، **بالترتيب**: واتساب ثم إيميل. ولو الواتساب فشل (بيرمي خطأ) الإيميل لازم يتبعت برضه، والفشل يتسجل في `errors`.",
+     "en": "`POST /leads` waits for the WhatsApp and the email. Move both after the response, **in order**: WhatsApp, then email. If the WhatsApp fails (it raises an error) the email must still be sent, and the failure goes into `errors`."
+    },
+    "starter": "import time\nfrom fastapi import BackgroundTasks, FastAPI\nfrom pydantic import BaseModel\n\napp = FastAPI()\ndone, errors = [], []\n\nclass LeadIn(BaseModel):\n    name: str\n\ndef send_whatsapp(name):\n    time.sleep(2)\n    if name == \"broken\":\n        raise ConnectionError(\"WhatsApp is down\")\n    done.append(f\"whatsapp {name}\")\n\ndef send_email(name):\n    time.sleep(1)\n    done.append(f\"email {name}\")\n\n@app.post(\"/leads\", status_code=201)\ndef create(data: LeadIn):\n    send_whatsapp(data.name)\n    send_email(data.name)\n    return {\"name\": data.name, \"sent\": len(done)}",
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app, raise_server_exceptions=False)\ndone.clear(); errors.clear()\nr = c.post(\"/leads\", json={\"name\": \"Sara\"})\nT(\"الرد 201\", lambda: r.status_code == 201)\nT(\"الرد خرج قبل الشغل\", lambda: r.json()[\"sent\"] == 0, \"tasks.add_task(...)\")\nT(\"الاتنين اتبعتوا بالترتيب\", lambda: done == [\"whatsapp Sara\", \"email Sara\"])\ndone.clear()\nr2 = c.post(\"/leads\", json={\"name\": \"broken\"})\nT(\"العطل ما وقّعش الرد\", lambda: r2.status_code == 201)\nT(\"الإيميل اتبعت رغم العطل\", lambda: done == [\"email broken\"], \"لف كل مهمة في دالة بتمسك الخطأ\")\nT(\"العطل اتسجل\", lambda: len(errors) == 1)",
+    "checkLabels": {
+     "الرد 201": "Answers 201",
+     "الرد خرج قبل الشغل": "The response left before the work",
+     "الاتنين اتبعتوا بالترتيب": "Both were sent, in order",
+     "العطل ما وقّعش الرد": "The fault did not break the response",
+     "الإيميل اتبعت رغم العطل": "The email was sent despite the fault",
+     "لف كل مهمة في دالة بتمسك الخطأ": "Wrap each task in a function that catches the error",
+     "العطل اتسجل": "The fault was recorded"
+    },
+    "solution": "import time\nfrom fastapi import BackgroundTasks, FastAPI\nfrom pydantic import BaseModel\n\napp = FastAPI()\ndone, errors = [], []\n\nclass LeadIn(BaseModel):\n    name: str\n\ndef send_whatsapp(name):\n    time.sleep(2)\n    if name == \"broken\":\n        raise ConnectionError(\"WhatsApp is down\")\n    done.append(f\"whatsapp {name}\")\n\ndef send_email(name):\n    time.sleep(1)\n    done.append(f\"email {name}\")\n\ndef safely(func, *args):\n    try:\n        func(*args)\n    except Exception as e:\n        errors.append(f\"{func.__name__}: {e}\")\n\n@app.post(\"/leads\", status_code=201)\ndef create(data: LeadIn, tasks: BackgroundTasks):\n    tasks.add_task(safely, send_whatsapp, data.name)\n    tasks.add_task(safely, send_email, data.name)\n    return {\"name\": data.name, \"sent\": len(done)}",
+    "hints": [
+     {
+      "ar": "`tasks: BackgroundTasks` كمدخل، و`tasks.add_task(func, args...)`",
+      "en": "`tasks: BackgroundTasks` as a parameter, and `tasks.add_task(func, args...)`"
+     },
+     {
+      "ar": "دالة `safely(func, *args)` تنادي وتمسك أي خطأ وتسجله.",
+      "en": "A function `safely(func, *args)` that calls it, catches any error and records it."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "جرسون ياخد الطلب ويقولك \"تمام\" ويمشي للمطبخ. مش بيقف قدامك لحد ما الأكل يستوي. بس في `BackgroundTasks` الجرسون هو نفسه الطباخ: لو مشي، الأكل على النار.",
+     "en": "A waiter takes your order, says \"right away\" and goes to the kitchen. He does not stand in front of you until the food is ready. But with `BackgroundTasks` the waiter is also the cook: if he leaves, the food is still on the fire."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "نشرت نسخة جديدة وفيه BackgroundTask شغالة. إيه مصيرها؟",
+     "en": "You shipped a new version while a BackgroundTask was running. What becomes of it?"
+    },
+    "options": [
+     {
+      "ar": "بتكمل على النسخة الجديدة",
+      "en": "It continues on the new version"
+     },
+     {
+      "ar": "غالبًا بتضيع",
+      "en": "It is most likely lost"
+     },
+     {
+      "ar": "بتتعاد لوحدها",
+      "en": "It repeats by itself"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "عشان كده الشغل المهم في طابور بره العملية.",
+     "en": "That is why important work goes in a queue outside the process."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "BackgroundTasks وحدودها.",
+     "en": "BackgroundTasks and its limits."
+    },
+    "inYourProject": {
+     "ar": "تسجيل مشاهدة إعلان: مثالي ليها. إشعار طلب عميل: محتاج أقوى.",
+     "en": "Recording a listing view: perfect for it. Notifying about a customer request: needs something stronger."
+    },
+    "next": {
+     "ar": "الطابور الحقيقي: Celery.",
+     "en": "The real queue: Celery."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-16-2",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "Celery: الصينية والعامل",
+    "en": "Celery: the tray and the worker"
+   },
+   "goal": {
+    "ar": "مهمة تتكتب في مكان وتتنفذ في مكان تاني.",
+    "en": "A task written in one place and carried out in another."
+   },
+   "explain": {
+    "ar": "3 قطع:\n\n- **المنتج**: الـ API بيقول `send.delay(7)` ويكمّل\n- **الطابور** (broker): Redis شايل الورق\n- **العامل** (worker): عملية تانية خالص بتسحب ورقة وتنفذ\n\nالـ API وقع؟ الورق في الصينية. العامل وقع؟ يرجع يكمّل. زحمة؟ شغّل 3 عمال.\n\nالقاعدة الذهبية: ابعت **أرقام** مش كائنات. `send.delay(lead.id)` مش `send.delay(lead)`. المدخلات بتتحول JSON، والبيانات ممكن تتغير قبل ما العامل يوصلها، فخليه يقرا أحدث نسخة بنفسه.\n\nومهم: ابعت المهمة **بعد** الـ commit. غير كده العامل ممكن يدوّر على صف لسه ما اتكتبش.",
+    "en": "3 pieces:\n\n- **The producer**: the API says `send.delay(7)` and carries on\n- **The queue** (broker): Redis holds the papers\n- **The worker**: a separate process that takes a paper and does the work\n\nThe API went down? The papers are in the tray. The worker went down? It comes back and continues. It is busy? Run 3 workers.\n\nThe golden rule: send **numbers**, not objects. `send.delay(lead.id)`, not `send.delay(lead)`. Inputs are turned into JSON, and the data may change before the worker gets there, so let it read the latest version itself.\n\nAnd important: send the task **after** the commit. Otherwise the worker may look for a row that has not been written yet."
+   },
+   "compare": {
+    "swift": "// closest: BGTaskScheduler\n// but on another machine",
+    "python": "@queue.task\ndef send(lead_id: int): ...\n\nsend.delay(7)"
+   },
+   "demo": {
+    "code": "from celery import Celery\nfrom lab import run_worker\n\nqueue = Celery(\"aqar\", broker=\"redis://localhost:6379/1\")\nLEADS = {7: {\"name\": \"Sara\", \"phone\": \"+96555512345\"}}\n\n@queue.task\ndef notify_office(lead_id: int):\n    lead = LEADS[lead_id]\n    return f\"Message for the office: {lead['name']} is interested\"\n\njob = notify_office.delay(7)\nprint(\"the API moved on. state:\", job.state)\n\nLEADS[7][\"name\"] = \"Sara Ahmed\"     # changed before the worker starts\n\nprint(\"--- worker is up ---\")\nrun_worker(queue)\nprint(\"state:\", job.state, \"|\", job.result)",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اعمل مهمتين على `queue`:\n- `make_thumb(photo_id)`: تقرا `PHOTOS[photo_id]` وتحط في `THUMBS` القيمة `\"thumb:\" + key`. ولو الصورة اتمسحت قبل ما العامل يوصل، ترجّع `\"skipped\"` من غير ما تقع\n- `process_listing(listing_id)`: تبعت `make_thumb` لكل صورة في الإعلان، وترجّع العدد",
+     "en": "Create two tasks on `queue`:\n- `make_thumb(photo_id)`: reads `PHOTOS[photo_id]` and puts `\"thumb:\" + key` in `THUMBS`. If the photo was deleted before the worker got there, it returns `\"skipped\"` without crashing\n- `process_listing(listing_id)`: sends `make_thumb` for every photo in the listing and returns how many"
+    },
+    "starter": "from celery import Celery\nfrom lab import run_worker\n\nqueue = Celery(\"aqar\", broker=\"redis://localhost:6379/1\")\nPHOTOS = {1: {\"listing\": 7, \"key\": \"a.jpg\"}, 2: {\"listing\": 7, \"key\": \"b.jpg\"}, 3: {\"listing\": 8, \"key\": \"c.jpg\"}}\nTHUMBS: dict[int, str] = {}\n\n@queue.task\ndef process_listing(listing_id: int):\n    return 0\n\nprocess_listing.delay(7)\nrun_worker(queue)\nprint(THUMBS)",
+    "checks": "THUMBS.clear()\nj = process_listing.delay(7)\nT(\"لسه في الطابور\", lambda: j.state == \"PENDING\" and THUMBS == {})\nrun_worker(queue)\nT(\"رجّعت العدد\", lambda: j.result == 2)\nT(\"صور الإعلان بس\", lambda: THUMBS == {1: \"thumb:a.jpg\", 2: \"thumb:b.jpg\"})\nT(\"المهمة الصغيرة لوحدها\", lambda: \"aqar.make_thumb\" in queue.tasks)\ndef gone():\n    k = make_thumb.delay(3); del PHOTOS[3]; run_worker(queue); return k.state, k.result\nT(\"صورة اتمسحت: skipped\", lambda: gone() == (\"SUCCESS\", \"skipped\"))\nT(\"بتبعت أرقام\", lambda: \".delay(photo_id)\" in src.replace(\" \", \"\") or \".delay(pid)\" in src or \"delay(i)\" in src or \"delay(id\" in src, \"make_thumb.delay(photo_id)\")",
+    "checkLabels": {
+     "لسه في الطابور": "Still in the queue",
+     "رجّعت العدد": "Returned the count",
+     "صور الإعلان بس": "Only the listing's photos",
+     "المهمة الصغيرة لوحدها": "The small task on its own",
+     "صورة اتمسحت: skipped": "A deleted photo: skipped",
+     "بتبعت أرقام": "It sends numbers"
+    },
+    "solution": "from celery import Celery\nfrom lab import run_worker\n\nqueue = Celery(\"aqar\", broker=\"redis://localhost:6379/1\")\nPHOTOS = {1: {\"listing\": 7, \"key\": \"a.jpg\"}, 2: {\"listing\": 7, \"key\": \"b.jpg\"}, 3: {\"listing\": 8, \"key\": \"c.jpg\"}}\nTHUMBS: dict[int, str] = {}\n\n@queue.task\ndef make_thumb(photo_id: int):\n    photo = PHOTOS.get(photo_id)\n    if photo is None:\n        return \"skipped\"\n    THUMBS[photo_id] = \"thumb:\" + photo[\"key\"]\n    return \"done\"\n\n@queue.task\ndef process_listing(listing_id: int):\n    ids = [i for i, p in PHOTOS.items() if p[\"listing\"] == listing_id]\n    for photo_id in ids:\n        make_thumb.delay(photo_id)\n    return len(ids)\n\nprocess_listing.delay(7)\nrun_worker(queue)\nprint(THUMBS)",
+    "hints": [
+     {
+      "ar": "مهمة جوه مهمة عادي: `make_thumb.delay(photo_id)` جوه اللوب.",
+      "en": "A task inside a task is fine: `make_thumb.delay(photo_id)` inside the loop."
+     },
+     {
+      "ar": "`photo = PHOTOS.get(photo_id)` ولو None ارجع `\"skipped\"`.",
+      "en": "`photo = PHOTOS.get(photo_id)`, and if it is None return `\"skipped\"`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "مطبخ مطعم: الجرسون يعلّق الورقة على الحبل، والطباخ يسحبها. الورقة مكتوب عليها \"ترابيزة 7\"، مش ملزوق عليها الزبون نفسه. الزبون غيّر رأيه؟ الطباخ يبص على الترابيزة وهو بيطبخ.",
+     "en": "A restaurant kitchen: the waiter clips the paper to the line and the cook takes it. The paper says \"table 7\". The customer is not glued to it. The customer changed their mind? The cook looks at the table while cooking."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "بعت `send.delay(lead.id)` قبل `db.commit()`. إيه المشكلة؟",
+     "en": "You sent `send.delay(lead.id)` before `db.commit()`. What is the problem?"
+    },
+    "options": [
+     {
+      "ar": "مفيش",
+      "en": "There is none"
+     },
+     {
+      "ar": "العامل ممكن يسبق وما يلاقيش الصف",
+      "en": "The worker may get there first and not find the row"
+     },
+     {
+      "ar": "الرقم بيتغير",
+      "en": "The number changes"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "commit الأول، وبعدين الطابور.",
+     "en": "Commit first, then the queue."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "task وdelay وworker وإرسال أرقام.",
+     "en": "task, delay, worker and sending numbers."
+    },
+    "inYourProject": {
+     "ar": "نسخ صور الإعلانات (الأسبوع 14) تتعمل هنا، والمكتب ما يستناش.",
+     "en": "Versions of listing photos (week 14) are made here, and the office does not wait."
+    },
+    "next": {
+     "ar": "واتساب وقع 10 دقايق. الرسايل راحت؟",
+     "en": "WhatsApp was down for 10 minutes. Are the messages gone?"
+    }
+   },
+   "packages": [
+    "celery"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-16-3",
+   "kind": "code",
+   "minutes": 12,
+   "title": {
+    "ar": "إعادة المحاولة من غير تكرار",
+    "en": "Retrying without repeating"
+   },
+   "goal": {
+    "ar": "الرسالة توصل رغم العطل، ومرة واحدة بس.",
+    "en": "The message arrives despite the fault, and only once."
+   },
+   "explain": {
+    "ar": "الشبكة بتقع. `autoretry_for` بيقول \"لو حصل الخطأ ده جرّب تاني\"، و`retry_backoff` بيزوّد الاستراحة كل مرة: 2، 4، 8 ثواني، عشان متخبطش على خدمة تعبانة.\n\nبس الإعادة بتجيب مشكلة: لو الرسالة **اتبعتت** والعامل وقع قبل ما يقول \"خلصت\"؟ هتتنفذ تاني، والعميل ياخد رسالتين. أي طابور بيضمن \"مرة على الأقل\"، مش \"مرة بالظبط\".\n\nالحل مهمة **idempotent**: تتنفذ عشر مرات والنتيجة واحدة. حيلة عملية: احجز الأول في Redis `SET sent:7 NX`. اتحجز؟ ابعت. موجود؟ خلاص. ولو الإرسال فشل، **شيل الحجز** عشان المحاولة الجاية تعدّي.",
+    "en": "Networks fail. `autoretry_for` says \"if this error happens, try again\", and `retry_backoff` makes the rest longer each time: 2, 4, 8 seconds, so you do not hammer a tired service.\n\nBut retrying brings a problem: what if the message **was sent** and the worker went down before saying \"done\"? It runs again and the customer gets two messages. Any queue guarantees \"at least once\", not \"exactly once\".\n\nThe answer is an **idempotent** task: run it ten times and the result is the same. A practical trick: first reserve in Redis with `SET sent:7 NX`. Reserved? Send. Already there? Done. And if sending fails, **remove the reservation** so the next try gets through."
+   },
+   "demo": {
+    "code": "from app.queue import SENT, outage, queue, whatsapp\nfrom lab import run_worker\n\n@queue.task(autoretry_for=(ConnectionError,), retry_backoff=2, max_retries=5)\ndef notify(lead_id: int):\n    whatsapp(\"+96555512345\", f\"New lead number {lead_id}\")\n    return \"delivered\"\n\noutage[\"left\"] = 3            # WhatsApp will fail 3 times\njob = notify.delay(7)\nrun_worker(queue)\nprint(\"result:\", job.state, SENT)",
+    "language": "python",
+    "files": {
+     "app/queue.py": "# the queue and a fake WhatsApp\nimport redis\nfrom celery import Celery\n\nqueue = Celery(\"aqar\", broker=\"redis://localhost:6379/1\")\nr = redis.Redis(decode_responses=True)\nSENT: list[str] = []\noutage = {\"left\": 0}\n\ndef whatsapp(phone: str, text: str) -> None:\n    if outage[\"left\"] > 0:\n        outage[\"left\"] -= 1\n        raise ConnectionError(\"WhatsApp is down\")\n    SENT.append(f\"{phone}: {text}\")\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب المهمة `notify(lead_id)`:\n- تعيد المحاولة مع `ConnectionError` لحد 4 مرات بـ backoff\n- لو اتنادت مرتين لنفس الطلب، الرسالة تتبعت **مرة واحدة** والتانية ترجّع `\"duplicate\"`\n- الحجز مفتاح `aqar:sent:{lead_id}` ليوم واحد",
+     "en": "Write the task `notify(lead_id)`:\n- it retries on `ConnectionError` up to 4 times with backoff\n- if it is called twice for the same request, the message is sent **once** and the second call returns `\"duplicate\"`\n- the reservation is the key `aqar:sent:{lead_id}` for one day"
+    },
+    "starter": "from app.queue import SENT, outage, queue, r, whatsapp\nfrom lab import run_worker\n\n@queue.task\ndef notify(lead_id: int):\n    whatsapp(\"+96555512345\", f\"Lead {lead_id}\")\n    return \"sent\"\n\nnotify.delay(7)\nnotify.delay(7)\nrun_worker(queue)\nprint(SENT)",
+    "files": {
+     "app/queue.py": "# the queue and a fake WhatsApp\nimport redis\nfrom celery import Celery\n\nqueue = Celery(\"aqar\", broker=\"redis://localhost:6379/1\")\nr = redis.Redis(decode_responses=True)\nSENT: list[str] = []\noutage = {\"left\": 0}\n\ndef whatsapp(phone: str, text: str) -> None:\n    if outage[\"left\"] > 0:\n        outage[\"left\"] -= 1\n        raise ConnectionError(\"WhatsApp is down\")\n    SENT.append(f\"{phone}: {text}\")\n"
+    },
+    "checks": "def fresh(n=0): SENT.clear(); r.flushdb(); outage[\"left\"] = n\ndef twice(): fresh(); a, b = notify.delay(1), notify.delay(1); run_worker(queue); return len(SENT), a.result, b.result\nT(\"مرتين = رسالة واحدة\", lambda: twice() == (1, \"sent\", \"duplicate\"))\ndef two(): fresh(); notify.delay(1); notify.delay(2); run_worker(queue); return len(SENT)\nT(\"طلبين مختلفين رسالتين\", lambda: two() == 2)\ndef down(n): fresh(n); j = notify.delay(3); run_worker(queue); return j.state, len(SENT)\nT(\"واتساب وقع مرتين ووصلت\", lambda: down(2) == (\"SUCCESS\", 1), \"autoretry_for=(ConnectionError,)\")\nT(\"4 إعادات بعد الأولى\", lambda: down(4) == (\"SUCCESS\", 1), \"max_retries=4، وشيل الحجز قبل ما ترمي الخطأ\")\nT(\"بعد كده فشل نهائي\", lambda: down(5) == (\"FAILURE\", 0))\ndef ttl(): fresh(); notify.delay(9); run_worker(queue); return 0 < r.ttl(\"aqar:sent:9\") <= 86400\nT(\"الحجز ليوم\", ttl)",
+    "checkLabels": {
+     "مرتين = رسالة واحدة": "Twice = one message",
+     "طلبين مختلفين رسالتين": "Two different requests give two messages",
+     "واتساب وقع مرتين ووصلت": "WhatsApp failed twice and it arrived",
+     "4 إعادات بعد الأولى": "4 retries after the first",
+     "max_retries=4، وشيل الحجز قبل ما ترمي الخطأ": "max_retries=4, and remove the reservation before you raise the error",
+     "بعد كده فشل نهائي": "After that it fails for good",
+     "الحجز ليوم": "The reservation lasts a day"
+    },
+    "solution": "from app.queue import SENT, outage, queue, r, whatsapp\nfrom lab import run_worker\n\n@queue.task(autoretry_for=(ConnectionError,), retry_backoff=2, max_retries=4)\ndef notify(lead_id: int):\n    key = f\"aqar:sent:{lead_id}\"\n    if not r.set(key, \"1\", nx=True, ex=86400):\n        return \"duplicate\"\n    try:\n        whatsapp(\"+96555512345\", f\"Lead {lead_id}\")\n    except ConnectionError:\n        r.delete(key)\n        raise\n    return \"sent\"\n\nnotify.delay(7)\nnotify.delay(7)\nrun_worker(queue)\nprint(SENT)",
+    "hints": [
+     {
+      "ar": "الحجز: `if not r.set(key, \"1\", nx=True, ex=86400): return \"duplicate\"`",
+      "en": "The reservation: `if not r.set(key, \"1\", nx=True, ex=86400): return \"duplicate\"`"
+     },
+     {
+      "ar": "في الـ except: `r.delete(key)` وبعدها `raise` من غير حاجة، عشان Celery يشوف الخطأ.",
+      "en": "In the except: `r.delete(key)`, then a bare `raise`, so Celery sees the error."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "بتبعت مرسال بجواب. رجعلك وقال \"الباب محدش فتح\"، تبعته تاني بعد شوية (backoff). بس لو ما رجعش خالص؟ مش عارف وصّل ولا لأ. عشان كده تكتب على الجواب رقم، واللي بيستلم لو شاف نفس الرقم مرتين يرمي التاني.",
+     "en": "You send a messenger with a letter. He comes back and says \"nobody opened\", and you send him again after a while (backoff). But what if he never comes back? You do not know whether it was delivered. That is why you write a number on the letter, and whoever receives the same number twice throws the second one away."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه بنزوّد الاستراحة كل مرة؟",
+     "en": "Why do we make the rest longer each time?"
+    },
+    "options": [
+     {
+      "ar": "عشان نوفّر كهربا",
+      "en": "To save electricity"
+     },
+     {
+      "ar": "خدمة واقعة مش محتاجة ألف طلب في الثانية يمنعوها تقوم",
+      "en": "A service that is down does not need a thousand requests a second keeping it down"
+     },
+     {
+      "ar": "Celery بيطلب كده",
+      "en": "Celery requires it"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "وCelery كمان بيضيف عشوائية صغيرة عشان الكل ما يرجعش في نفس اللحظة.",
+     "en": "And Celery adds a little randomness so they do not all come back at the same moment."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "retry وbackoff وidempotency بالحجز.",
+     "en": "retry, backoff, and idempotency with a reservation."
+    },
+    "inYourProject": {
+     "ar": "إشعار المكتب بطلب جديد: مايضيعش، ومايتكررش.",
+     "en": "Telling the office about a new request: it is not lost, and not repeated."
+    },
+    "next": {
+     "ar": "شغل كل ليلة لوحده: beat.",
+     "en": "Work that runs by itself every night: beat."
+    }
+   },
+   "packages": [
+    "celery",
+    "redis"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-16-4",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "مواعيد ثابتة: beat",
+    "en": "Fixed times: beat"
+   },
+   "goal": {
+    "ar": "النضافة والتقارير تشتغل لوحدها كل ليلة.",
+    "en": "Cleanup and reports run by themselves every night."
+   },
+   "explain": {
+    "ar": "`celery beat` منبّه: بيبص على جدول، ولما الميعاد ييجي بيرمي المهمة في الطابور. هو **مش** بينفذ، العامل هو اللي بينفذ.\n\n- `crontab(hour=3, minute=0)`: كل يوم 3 الفجر\n- `crontab(minute=\"*/10\")`: كل 10 دقايق\n- `crontab(day_of_week=0, hour=9, minute=0)`: كل حد 9 الصبح\n\nاظبط `timezone = \"Asia/Kuwait\"`، وإلا \"3 الفجر\" هتبقى 6 الصبح.\n\nتحذيرين: شغّل beat **نسخة واحدة** بس، وإلا كل مهمة هتتكرر. ومهمة ممكن تطوّل عن ميعادها محتاجة قفل عشان ما تركبش على نفسها.",
+    "en": "`celery beat` is an alarm clock: it looks at a schedule, and when the time comes it drops the task in the queue. It does **not** carry it out, the worker does.\n\n- `crontab(hour=3, minute=0)`: every day at 3 in the morning\n- `crontab(minute=\"*/10\")`: every 10 minutes\n- `crontab(day_of_week=0, hour=9, minute=0)`: every Sunday at 9 in the morning\n\nSet `timezone = \"Asia/Kuwait\"`, or \"3 in the morning\" becomes 6.\n\nTwo warnings: run **one copy** of beat only, or every task repeats. And a task that may take longer than its interval needs a lock so it does not pile up on itself."
+   },
+   "demo": {
+    "code": "from celery import Celery\nfrom celery.schedules import crontab\nfrom lab import run_beat, run_worker\n\nqueue = Celery(\"aqar\", broker=\"redis://localhost:6379/1\")\nqueue.conf.timezone = \"Asia/Kuwait\"\n\n@queue.task(name=\"expire_old\")\ndef expire_old():\n    return \"archived 3 listings\"\n\n@queue.task(name=\"flush_views\")\ndef flush_views():\n    return \"views saved\"\n\nqueue.conf.beat_schedule = {\n    \"nightly\": {\"task\": \"expire_old\", \"schedule\": crontab(hour=3, minute=0)},\n    \"views\": {\"task\": \"flush_views\", \"schedule\": crontab(minute=0, hour=\"*/6\")},\n}\n\ncount = run_beat(queue, hours=24)\nprint(\"per day:\", count, \"tasks\")\nrun_worker(queue)",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب المهمة `expire_old` (اسمها `expire_old`) اللي تحوّل الإعلانات النشطة اللي عمرها أكتر من 60 يوم لـ `expired` وترجّع عددها. واظبط الجدول:\n- `expire_old` كل يوم 3:30 الفجر\n- `weekly_report` كل حد الساعة 9:00 الصبح\n- المنطقة الزمنية الكويت",
+     "en": "Write the task `expire_old` (named `expire_old`) that turns active listings older than 60 days into `expired` and returns how many. Then set the schedule:\n- `expire_old` every day at 3:30 in the morning\n- `weekly_report` every Sunday at 9:00 in the morning\n- the time zone is Kuwait"
+    },
+    "starter": "from datetime import UTC, datetime, timedelta\nfrom celery import Celery\nfrom celery.schedules import crontab\nfrom lab import run_beat, run_worker\n\nqueue = Celery(\"aqar\", broker=\"redis://localhost:6379/1\")\nNOW = datetime.now(UTC)\nADS = {1: {\"status\": \"active\", \"at\": NOW - timedelta(days=61)},\n       2: {\"status\": \"active\", \"at\": NOW - timedelta(days=10)},\n       3: {\"status\": \"rented\", \"at\": NOW - timedelta(days=90)}}\n\n@queue.task(name=\"weekly_report\")\ndef weekly_report():\n    return \"report sent\"\n\nqueue.conf.beat_schedule = {}\nprint(run_beat(queue, hours=24))",
+    "checks": "S = queue.conf[\"beat_schedule\"]\ntimes = lambda task: [e[\"schedule\"] for e in S.values() if e[\"task\"] == task]\ndef fires(task, days=7):\n    out = []\n    for d in range(days):\n        for h in range(24):\n            for m in range(0, 60, 15):\n                t = datetime(2040, 1, 1 + d, h, m)\n                if any(s.match(t) for s in times(task)): out.append((t.strftime(\"%a\"), h, m))\n    return out\nT(\"المنطقة الزمنية\", lambda: queue.conf[\"timezone\"] == \"Asia/Kuwait\")\nT(\"كل يوم 3:30\", lambda: len(fires(\"expire_old\")) == 7 and {x[1:] for x in fires(\"expire_old\")} == {(3, 30)}, \"crontab(hour=3, minute=30)\")\nT(\"التقرير حد 9:00 مرة في الأسبوع\", lambda: fires(\"weekly_report\") == [(\"Sun\", 9, 0)], \"crontab(day_of_week=0, hour=9, minute=0)\")\nrun_worker(queue); ADS[1][\"status\"] = \"active\"\ndef job(): j = queue.send_task(\"expire_old\"); run_worker(queue); return j.result\nT(\"أرشفت واحد\", lambda: job() == 1)\nT(\"القديم النشط بس\", lambda: [a[\"status\"] for a in ADS.values()] == [\"expired\", \"active\", \"rented\"])\nT(\"تاني مرة صفر\", lambda: job() == 0)",
+    "checkLabels": {
+     "المنطقة الزمنية": "The time zone",
+     "كل يوم 3:30": "Every day at 3:30",
+     "التقرير حد 9:00 مرة في الأسبوع": "The report on Sunday at 9:00, once a week",
+     "أرشفت واحد": "Archived one",
+     "القديم النشط بس": "Only old active ones",
+     "تاني مرة صفر": "The second time gives zero"
+    },
+    "solution": "from datetime import UTC, datetime, timedelta\nfrom celery import Celery\nfrom celery.schedules import crontab\nfrom lab import run_beat, run_worker\n\nqueue = Celery(\"aqar\", broker=\"redis://localhost:6379/1\")\nqueue.conf.timezone = \"Asia/Kuwait\"\nNOW = datetime.now(UTC)\nADS = {1: {\"status\": \"active\", \"at\": NOW - timedelta(days=61)},\n       2: {\"status\": \"active\", \"at\": NOW - timedelta(days=10)},\n       3: {\"status\": \"rented\", \"at\": NOW - timedelta(days=90)}}\n\n@queue.task(name=\"weekly_report\")\ndef weekly_report():\n    return \"report sent\"\n\n@queue.task(name=\"expire_old\")\ndef expire_old():\n    limit = datetime.now(UTC) - timedelta(days=60)\n    old = [a for a in ADS.values() if a[\"status\"] == \"active\" and a[\"at\"] < limit]\n    for ad in old:\n        ad[\"status\"] = \"expired\"\n    return len(old)\n\nqueue.conf.beat_schedule = {\n    \"expire-old\": {\"task\": \"expire_old\", \"schedule\": crontab(hour=3, minute=30)},\n    \"weekly-report\": {\"task\": \"weekly_report\", \"schedule\": crontab(day_of_week=0, hour=9, minute=0)},\n}\nprint(run_beat(queue, hours=24))",
+    "hints": [
+     {
+      "ar": "كل سطر في الجدول: `{\"task\": \"name\", \"schedule\": crontab(...)}`",
+      "en": "Each line in the schedule: `{\"task\": \"name\", \"schedule\": crontab(...)}`"
+     },
+     {
+      "ar": "الحد في Celery رقمه 0: `crontab(day_of_week=0, hour=9, minute=0)`",
+      "en": "Sunday is 0 in Celery: `crontab(day_of_week=0, hour=9, minute=0)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "منبّه الموبايل بيصحّيك، مش بيروح الشغل بدالك. ولو حطيت نفس المنبّه على موبايلين، هتصحى مرتين.",
+     "en": "The alarm on your phone wakes you up, it does not go to work for you. And if you set the same alarm on two phones, you wake up twice."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "عندك 3 نسخ من السيرفر وكل واحدة مشغلة beat. التقرير الأسبوعي هيتبعت كام مرة؟",
+     "en": "You have 3 copies of the server and each one runs beat. How many times is the weekly report sent?"
+    },
+    "options": [
+     {
+      "ar": "1",
+      "en": "1"
+     },
+     {
+      "ar": "3",
+      "en": "3"
+     },
+     {
+      "ar": "0",
+      "en": "0"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "beat نسخة واحدة، والعمال زي ما تحب.",
+     "en": "One copy of beat, and as many workers as you like."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "beat وcrontab والمنطقة الزمنية.",
+     "en": "beat, crontab and the time zone."
+    },
+    "inYourProject": {
+     "ar": "أرشفة الإعلانات القديمة، وتنضيف صور R2 اليتيمة، وتقرير أسبوعي لكل مكتب.",
+     "en": "Archiving old listings, cleaning orphan photos from R2, and a weekly report for each office."
+    },
+    "next": {
+     "ar": "مشروع: الإشعارات كاملة.",
+     "en": "Project: the complete notifications."
+    }
+   },
+   "packages": [
+    "celery"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-16-5",
+   "kind": "code",
+   "minutes": 18,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: إشعارات ما بتضيعش",
+    "en": "Project: notifications that do not get lost"
+   },
+   "goal": {
+    "ar": "طلب العميل يرد في لحظة، والرسالة توصل أو تتسجل كفاشلة.",
+    "en": "A customer request is answered in a moment, and the message arrives or is recorded as failed."
+   },
+   "explain": {
+    "ar": "هتركّب السلسلة كلها: API، وطابور، وإعادة، ومنع تكرار، و**قايمة الفاشلين**.\n\nبعد ما كل المحاولات تخلص، المهمة لازم تتسجل في مكان الأدمن يشوفه ويعيدها بضغطة. من غير القايمة دي، الفشل النهائي بيحصل في صمت، والمكتب يقولك \"مجاليش\".\n\nعشان تعرف إنك في آخر محاولة: `bind=True` بيدّيك `self`، و`self.request.retries` بيعدّ الإعادات.",
+    "en": "You will put the whole chain together: the API, a queue, retries, no repeats, and a **failed list**.\n\nWhen every try has run out, the task has to be recorded somewhere the admin can see it and send it again with one tap. Without that list the final failure happens in silence, and the office tells you \"I never got it\".\n\nTo know you are on the last try: `bind=True` gives you `self`, and `self.request.retries` counts the retries."
+   },
+   "demo": {
+    "code": "from app.queue import outage, queue, whatsapp\nfrom lab import run_worker\n\n@queue.task(bind=True, max_retries=2)\ndef send(self, lead_id: int):\n    try:\n        whatsapp(\"+965\", f\"Lead {lead_id}\")\n    except ConnectionError as e:\n        if self.request.retries >= self.max_retries:\n            print(\"last attempt, marking as failed:\", lead_id)\n            return \"failed\"\n        raise self.retry(exc=e, countdown=2 ** self.request.retries)\n    return \"sent\"\n\noutage[\"left\"] = 10\njob = send.delay(7)\nrun_worker(queue)\nprint(job.result)",
+    "language": "python",
+    "files": {
+     "app/queue.py": "# the queue and a fake WhatsApp\nimport redis\nfrom celery import Celery\n\nqueue = Celery(\"aqar\", broker=\"redis://localhost:6379/1\")\nr = redis.Redis(decode_responses=True)\nSENT: list[str] = []\noutage = {\"left\": 0}\n\ndef whatsapp(phone: str, text: str) -> None:\n    if outage[\"left\"] > 0:\n        outage[\"left\"] -= 1\n        raise ConnectionError(\"WhatsApp is down\")\n    SENT.append(f\"{phone}: {text}\")\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "- `POST /leads` (`name`, `office_phone`): 201 بـ `{\"id\"}` فورًا، والمهمة `notify` تتبعت برقم الطلب بس\n- `notify`: تبعت `New lead from {name}` لتليفون المكتب، بحد أقصى 3 إعادات. نجحت: `status` الطلب يبقى `notified`. فشلت نهائي: `failed`. ولو الطلب `notified` أصلًا متبعتش تاني\n- `GET /admin/failed` أرقام الطلبات الفاشلة\n- `POST /admin/failed/{lead_id}/retry`: 202 ويرجّع الحالة `new` ويبعت المهمة. ولو الطلب مش فاشل 409",
+     "en": "- `POST /leads` (`name`, `office_phone`): 201 with `{\"id\"}` at once, and the task `notify` is sent with the request's number only\n- `notify`: sends `New lead from {name}` to the office's phone, with 3 retries at most. Success: the request's `status` becomes `notified`. Final failure: `failed`. If the request is already `notified`, do not send again\n- `GET /admin/failed` the numbers of failed requests\n- `POST /admin/failed/{lead_id}/retry`: 202, sets the status back to `new` and sends the task. If the request has not failed, 409"
+    },
+    "starter": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\nfrom app.queue import SENT, outage, queue, whatsapp\nfrom lab import run_worker\n\napp = FastAPI()\nLEADS: dict[int, dict] = {}\n\nclass LeadIn(BaseModel):\n    name: str\n    office_phone: str\n\n@app.post(\"/leads\", status_code=201)\ndef create(data: LeadIn):\n    lead = {\"id\": len(LEADS) + 1, \"status\": \"new\", **data.model_dump()}\n    LEADS[lead[\"id\"]] = lead\n    whatsapp(lead[\"office_phone\"], f\"New lead from {lead['name']}\")\n    return {\"id\": lead[\"id\"]}",
+    "files": {
+     "app/queue.py": "# the queue and a fake WhatsApp\nimport redis\nfrom celery import Celery\n\nqueue = Celery(\"aqar\", broker=\"redis://localhost:6379/1\")\nr = redis.Redis(decode_responses=True)\nSENT: list[str] = []\noutage = {\"left\": 0}\n\ndef whatsapp(phone: str, text: str) -> None:\n    if outage[\"left\"] > 0:\n        outage[\"left\"] -= 1\n        raise ConnectionError(\"WhatsApp is down\")\n    SENT.append(f\"{phone}: {text}\")\n"
+    },
+    "checks": "from fastapi.testclient import TestClient\nfrom lab import seconds\nc = TestClient(app, raise_server_exceptions=False)\nLEADS.clear(); SENT.clear(); outage[\"left\"] = 0\nnew = lambda n=\"Sara\": c.post(\"/leads\", json={\"name\": n, \"office_phone\": \"+96511\"})\nr = new()\nT(\"201 ومفيش رسالة لسه\", lambda: r.status_code == 201 and r.json() == {\"id\": 1} and SENT == [])\nrun_worker(queue)\nT(\"العامل بعتها\", lambda: SENT == [\"+96511: New lead from Sara\"] and LEADS[1][\"status\"] == \"notified\")\ndef again(): notify.delay(1); run_worker(queue); return len(SENT)\nT(\"مابتتكررش\", lambda: again() == 1)\ndef flaky(): outage[\"left\"] = 3; i = new(\"Ali\").json()[\"id\"]; run_worker(queue); return LEADS[i][\"status\"]\nT(\"وقعت 3 مرات ووصلت\", lambda: flaky() == \"notified\")\ndef dead(): outage[\"left\"] = 4; i = new(\"Mona\").json()[\"id\"]; run_worker(queue); outage[\"left\"] = 0; return i, LEADS[i][\"status\"]\nd = dead()\nT(\"فشل نهائي متسجل\", lambda: d[1] == \"failed\" and c.get(\"/admin/failed\").json() == [d[0]])\nT(\"إعادة لطلب سليم 409\", lambda: c.post(\"/admin/failed/1/retry\").status_code == 409)\ndef redo(): s = c.post(f\"/admin/failed/{d[0]}/retry\").status_code; run_worker(queue); return s, LEADS[d[0]][\"status\"], c.get(\"/admin/failed\").json()\nT(\"إعادة الفاشل بتنجح\", lambda: redo() == (202, \"notified\", []))",
+    "checkLabels": {
+     "201 ومفيش رسالة لسه": "201 and no message yet",
+     "العامل بعتها": "The worker sent it",
+     "مابتتكررش": "It does not repeat",
+     "وقعت 3 مرات ووصلت": "Failed 3 times and then arrived",
+     "فشل نهائي متسجل": "A final failure is recorded",
+     "إعادة لطلب سليم 409": "Retrying a healthy request gives 409",
+     "إعادة الفاشل بتنجح": "Retrying a failed one succeeds"
+    },
+    "solution": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\nfrom app.queue import SENT, outage, queue, whatsapp\nfrom lab import run_worker\n\napp = FastAPI()\nLEADS: dict[int, dict] = {}\n\nclass LeadIn(BaseModel):\n    name: str\n    office_phone: str\n\n@queue.task(bind=True, max_retries=3)\ndef notify(self, lead_id: int):\n    lead = LEADS[lead_id]\n    if lead[\"status\"] == \"notified\":\n        return \"duplicate\"\n    try:\n        whatsapp(lead[\"office_phone\"], f\"New lead from {lead['name']}\")\n    except ConnectionError as e:\n        if self.request.retries >= self.max_retries:\n            lead[\"status\"] = \"failed\"\n            return \"failed\"\n        raise self.retry(exc=e, countdown=2 ** self.request.retries)\n    lead[\"status\"] = \"notified\"\n    return \"sent\"\n\n@app.post(\"/leads\", status_code=201)\ndef create(data: LeadIn):\n    lead = {\"id\": len(LEADS) + 1, \"status\": \"new\", **data.model_dump()}\n    LEADS[lead[\"id\"]] = lead\n    notify.delay(lead[\"id\"])\n    return {\"id\": lead[\"id\"]}\n\n@app.get(\"/admin/failed\")\ndef failed() -> list[int]:\n    return [lead[\"id\"] for lead in LEADS.values() if lead[\"status\"] == \"failed\"]\n\n@app.post(\"/admin/failed/{lead_id}/retry\", status_code=202)\ndef retry(lead_id: int):\n    lead = LEADS.get(lead_id)\n    if lead is None or lead[\"status\"] != \"failed\":\n        raise HTTPException(409, \"Lead is not in the failed list\")\n    lead[\"status\"] = \"new\"\n    notify.delay(lead_id)\n    return {\"id\": lead_id}",
+    "hints": [
+     {
+      "ar": "شكل المهمة زي المثال بالظبط: `bind=True, max_retries=3`.",
+      "en": "The task looks exactly like the example: `bind=True, max_retries=3`."
+     },
+     {
+      "ar": "الحالة في الطلب نفسه هي اللي بتمنع التكرار: `if lead[\"status\"] == \"notified\"`",
+      "en": "The status on the request itself is what prevents a repeat: `if lead[\"status\"] == \"notified\"`"
+     },
+     {
+      "ar": "الإعادة اليدوية: رجّع الحالة `new` وبعدها `notify.delay(lead_id)`",
+      "en": "The manual retry: set the status back to `new`, then `notify.delay(lead_id)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "شركة توصيل: حاولنا 4 مرات والبيت مقفول؟ الطرد بيرجع **المكتب** وعليه ورقة، مش بيترمي في الشارع. الموظف يتصل بالعميل ويعيد الإرسال. قايمة الفاشلين هي رف الراجع.",
+     "en": "A delivery company: we tried 4 times and the house was closed? The parcel goes back to the **office** with a note on it. It is not thrown in the street. A clerk calls the customer and sends it again. The failed list is the returns shelf."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه بنبعت `lead_id` للمهمة مش البيانات كلها؟",
+     "en": "Why do we send `lead_id` to the task and not all the data?"
+    },
+    "options": [
+     {
+      "ar": "أقصر",
+      "en": "Shorter"
+     },
+     {
+      "ar": "عشان المهمة تقرا أحدث حالة وقت التنفذ",
+      "en": "So the task reads the latest state when it runs"
+     },
+     {
+      "ar": "JSON ما بيشيلش نصوص",
+      "en": "JSON cannot hold text"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "وده اللي خلّى فحص \"notified\" يشتغل.",
+     "en": "And that is what made the \"notified\" check work."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "سلسلة إشعارات كاملة بقايمة فاشلين.",
+     "en": "A complete notification chain with a failed list."
+    },
+    "inYourProject": {
+     "ar": "لوحة أدمن AqarFinder تعرض \"رسايل ما وصلتش\" وزرار إعادة.",
+     "en": "AqarFinder's admin shows \"messages that did not arrive\" with a retry button."
+    },
+    "next": {
+     "ar": "اختبار فريق الليل.",
+     "en": "The night crew test."
+    }
+   },
+   "packages": [
+    "celery",
+    "fastapi[standard]",
+    "pydantic",
+    "redis"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-16-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "مصنع الصور",
+    "en": "The image factory"
+   },
+   "task": {
+    "ar": "اكتب مهمتين:\n- `variant(key, box)`: تحط في `BUCKET` المفتاح `\"{key}@{box}\"`. لو موجود أصلًا ترجّع `\"exists\"` من غير ما تنادي `resize`. ولو `resize` رمت `TimeoutError` تتعاد لحد مرتين بـ backoff\n- `process(key)`: تبعت `variant` لـ 320 و800 و1920",
+    "en": "Write two tasks:\n- `variant(key, box)`: puts the key `\"{key}@{box}\"` in `BUCKET`. If it already exists, it returns `\"exists\"` without calling `resize`. If `resize` raised `TimeoutError`, it retries up to twice with backoff\n- `process(key)`: sends `variant` for 320, 800 and 1920"
+   },
+   "starter": "from celery import Celery\nfrom lab import run_worker\n\nqueue = Celery(\"aqar\", broker=\"redis://localhost:6379/1\")\nBUCKET = {\"a.jpg\": \"original\"}\nwork, trouble = [], {\"left\": 0}\n\ndef resize(key, box):\n    work.append((key, box))\n    if trouble[\"left\"]:\n        trouble[\"left\"] -= 1\n        raise TimeoutError(\"slow\")\n    return f\"{key} at size {box}\"\n\n@queue.task\ndef process(key):\n    pass\n\nprocess.delay(\"a.jpg\")\nrun_worker(queue)\nprint(sorted(BUCKET))",
+   "checks": "def go(n=0):\n    work.clear(); trouble[\"left\"] = n; process.delay(\"a.jpg\"); run_worker(queue); return sorted(k for k in BUCKET if \"@\" in k)\ndef clean(): [BUCKET.pop(k) for k in list(BUCKET) if \"@\" in k]\nclean()\nT(\"3 نسخ\", lambda: go() == [\"a.jpg@1920\", \"a.jpg@320\", \"a.jpg@800\"])\nT(\"القيمة من resize\", lambda: BUCKET[\"a.jpg@320\"] == \"a.jpg at size 320\")\ndef again(): go(); return len(work)\nT(\"إعادة التشغيل ما تشتغلش تاني\", lambda: again() == 0)\ndef flaky(): clean(); return len(go(2)), len(work)\nT(\"بطء مؤقت بيتعاد\", lambda: flaky() == (3, 5))\ndef dead():\n    clean(); work.clear(); trouble[\"left\"] = 99; j = variant.delay(\"b.jpg\", 320); run_worker(queue); trouble[\"left\"] = 0; return j.state, len(work)\nT(\"3 محاولات بحد أقصى\", lambda: dead() == (\"FAILURE\", 3))",
+   "checkLabels": {
+    "3 نسخ": "3 versions",
+    "القيمة من resize": "The value comes from resize",
+    "إعادة التشغيل ما تشتغلش تاني": "Running it again does no new work",
+    "بطء مؤقت بيتعاد": "A temporary slowdown is retried",
+    "3 محاولات بحد أقصى": "3 tries at most"
+   },
+   "solution": "from celery import Celery\nfrom lab import run_worker\n\nqueue = Celery(\"aqar\", broker=\"redis://localhost:6379/1\")\nBUCKET = {\"a.jpg\": \"original\"}\nwork, trouble = [], {\"left\": 0}\n\ndef resize(key, box):\n    work.append((key, box))\n    if trouble[\"left\"]:\n        trouble[\"left\"] -= 1\n        raise TimeoutError(\"slow\")\n    return f\"{key} at size {box}\"\n\n@queue.task(autoretry_for=(TimeoutError,), retry_backoff=True, max_retries=2)\ndef variant(key, box):\n    target = f\"{key}@{box}\"\n    if target in BUCKET:\n        return \"exists\"\n    BUCKET[target] = resize(key, box)\n    return \"done\"\n\n@queue.task\ndef process(key):\n    for box in (320, 800, 1920):\n        variant.delay(key, box)\n\nprocess.delay(\"a.jpg\")\nrun_worker(queue)\nprint(sorted(BUCKET))",
+   "packages": [
+    "celery"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-16-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "التقرير الصباحي",
+    "en": "The morning report"
+   },
+   "task": {
+    "ar": "كل يوم الساعة 8:00 الصبح ماعدا الجمعة، كل مكتب عنده طلبات `new` ياخد رسالة واحدة: `{office}: {n} new leads`.\n- مهمة `morning` (اسمها `morning`) تبعت مهمة `digest(office)` لكل مكتب عنده جديد\n- لو `morning` اشتغلت مرتين في نفس اليوم، المكتب ياخد رسالة واحدة. استخدم `r` ومفتاح فيه `today()`\n- الجدول في `beat_schedule` (الحد = 0، والجمعة = 5)",
+    "en": "Every day at 8:00 in the morning except Friday, each office with `new` requests gets one message: `{office}: {n} new leads`.\n- a task `morning` (named `morning`) sends a task `digest(office)` for each office that has new ones\n- if `morning` ran twice on the same day, the office gets one message. Use `r` and a key with `today()` in it\n- the schedule goes in `beat_schedule` (Sunday = 0, and Friday = 5)"
+   },
+   "starter": "import redis\nfrom celery import Celery\nfrom celery.schedules import crontab\nfrom datetime import UTC, datetime\nfrom lab import run_worker\n\nqueue = Celery(\"aqar\", broker=\"redis://localhost:6379/1\")\nqueue.conf.timezone = \"Asia/Kuwait\"\nr = redis.Redis(decode_responses=True)\nLEADS = [(\"almadar\", \"new\"), (\"almadar\", \"new\"), (\"sedra\", \"won\"), (\"alwaha\", \"new\")]\nOUT = []\n\ndef today() -> str:\n    return datetime.now(UTC).date().isoformat()\n\n@queue.task(name=\"morning\")\ndef morning():\n    pass\n\nqueue.conf.beat_schedule = {}\nqueue.send_task(\"morning\")\nrun_worker(queue)\nprint(OUT)",
+   "checks": "from lab import advance\ndef go(): OUT.clear(); queue.send_task(\"morning\"); run_worker(queue); return sorted(OUT)\nr.flushdb()\nT(\"رسالة لكل مكتب عنده جديد\", lambda: go() == [\"almadar: 2 new leads\", \"alwaha: 1 new leads\"])\nT(\"مرتين في اليوم = مرة\", lambda: go() == [])\ndef tom(): advance(days=1); return len(go())\nT(\"بكرة يتبعت تاني\", lambda: tom() == 2)\ndef fires():\n    s = [e[\"schedule\"] for e in queue.conf[\"beat_schedule\"].values() if e[\"task\"] == \"morning\"]\n    return [(datetime(2040, 1, 1 + d, h, m).strftime(\"%a\"), h, m) for d in range(7) for h in range(24) for m in (0, 15, 30, 45) if any(x.match(datetime(2040, 1, 1 + d, h, m)) for x in s)]\nT(\"8:00 كل يوم ماعدا الجمعة\", lambda: len(fires()) == 6 and all(f[1:] == (8, 0) for f in fires()) and \"Fri\" not in [f[0] for f in fires()], \"day_of_week=\\\"0-4,6\\\"\")",
+   "checkLabels": {
+    "رسالة لكل مكتب عنده جديد": "A message for each office with new ones",
+    "مرتين في اليوم = مرة": "Twice in a day = once",
+    "بكرة يتبعت تاني": "Tomorrow it is sent again",
+    "8:00 كل يوم ماعدا الجمعة": "8:00 every day except Friday"
+   },
+   "solution": "import redis\nfrom celery import Celery\nfrom celery.schedules import crontab\nfrom datetime import UTC, datetime\nfrom lab import run_worker\n\nqueue = Celery(\"aqar\", broker=\"redis://localhost:6379/1\")\nqueue.conf.timezone = \"Asia/Kuwait\"\nr = redis.Redis(decode_responses=True)\nLEADS = [(\"almadar\", \"new\"), (\"almadar\", \"new\"), (\"sedra\", \"won\"), (\"alwaha\", \"new\")]\nOUT = []\n\ndef today() -> str:\n    return datetime.now(UTC).date().isoformat()\n\n@queue.task(name=\"digest\")\ndef digest(office):\n    if not r.set(f\"aqar:digest:{today()}:{office}\", \"1\", nx=True, ex=2 * 86400):\n        return \"duplicate\"\n    count = sum(1 for name, status in LEADS if name == office and status == \"new\")\n    OUT.append(f\"{office}: {count} new leads\")\n    return \"sent\"\n\n@queue.task(name=\"morning\")\ndef morning():\n    for office in {name for name, status in LEADS if status == \"new\"}:\n        digest.delay(office)\n\nqueue.conf.beat_schedule = {\n    \"morning\": {\"task\": \"morning\", \"schedule\": crontab(hour=8, minute=0, day_of_week=\"0-4,6\")},\n}\nqueue.send_task(\"morning\")\nrun_worker(queue)\nprint(OUT)",
+   "packages": [
+    "celery",
+    "redis"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "أول عامل حقيقي على الماك",
+   "en": "Your first real worker on the Mac"
+  },
+  "why": {
+   "ar": "هتشوف العامل وهو بيقع وبيقوم والرسالة ما بتضيعش.",
+   "en": "You will watch the worker fall and get up again while no message is lost."
+  },
+  "steps": [
+   {
+    "ar": "ركّب `worker.py` اللي تحت، وشغّل العامل في نافذة طرفية والـ API في نافذة تانية.",
+    "en": "Set up the `worker.py` below, and run the worker in one terminal window and the API in another."
+   },
+   {
+    "ar": "ابعت طلب عميل من التطبيق، وشوف المهمة وهي بتتنفذ عند العامل.",
+    "en": "Send a customer request from the app and watch the worker carry out the task."
+   },
+   {
+    "ar": "**اقفل العامل**، ابعت 3 طلبات، وشغّله تاني. التلاتة لازم يتنفذوا.",
+    "en": "**Stop the worker**, send 3 requests, and start it again. All three must be carried out."
+   },
+   {
+    "ar": "اكتب لستة بكل حاجة في AqarFinder بتحصل \"جوه الطلب\" والمفروض تتنقل للطابور.",
+    "en": "Write a list of everything in AqarFinder that happens \"inside the request\" and should move to the queue."
+   }
+  ],
+  "question": {
+   "ar": "لما قفلت العامل ورجّعته، حصل إيه في الطلبات التلاتة؟",
+   "en": "When you stopped the worker and brought it back, what happened to the three requests?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "app/worker.py",
+     "en": "app/worker.py"
+    },
+    "code": "from celery import Celery\nfrom celery.schedules import crontab\n\nfrom app.settings import settings\n\nqueue = Celery(\"aqar\", broker=settings.redis_url, include=[\"app.tasks\"])\nqueue.conf.update(\n    timezone=\"Asia/Kuwait\",\n    task_acks_late=True,            # leave the queue only after success\n    task_time_limit=120,\n    broker_connection_retry_on_startup=True,\n    beat_schedule={\n        \"expire-old\": {\"task\": \"app.tasks.expire_old\", \"schedule\": crontab(hour=3, minute=30)},\n    },\n)\n",
+    "language": "py"
+   },
+   {
+    "title": {
+     "ar": "التشغيل",
+     "en": "Running it"
+    },
+    "code": "uv add \"celery[redis]\"\nuv run celery -A app.worker:queue worker --loglevel=info\n# another window, one copy only:\nuv run celery -A app.worker:queue beat --loglevel=info",
+    "language": "sh"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "Celery: User Guide",
+   "url": "https://docs.celeryq.dev/en/stable/userguide/index.html"
+  }
+ ]
+}

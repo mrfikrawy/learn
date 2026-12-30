@@ -1,0 +1,682 @@
+{
+ "n": 14,
+ "title": {
+  "ar": "معرض الصور",
+  "en": "The gallery"
+ },
+ "topics": {
+  "ar": "رفع الملفات وتأمينها",
+  "en": "Uploading files safely"
+ },
+ "ships": {
+  "ar": "صور إعلان على R2",
+  "en": "Listing photos on R2"
+ },
+ "story": {
+  "ar": "الشقة بتتباع بالصورة. بس كل ملف داخل البرج من بره ممكن يكون صندوق مفخخ: سكريبت لابس لبس صورة، أو صورة 30 ألف بكسل توقّع السيرفر، أو صورة عادية جدًا جواها عنوان بيت المالك.",
+  "en": "A flat is sold by its photos. But any file that comes into the tower from outside can be a trapped box: a script dressed as a picture, a picture of 30 thousand pixels that brings down the server, or a perfectly normal photo with the owner's home address inside it."
+ },
+ "lessons": [
+  {
+   "id": "py-14-1",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "استقبال ملف بأمان",
+    "en": "Receiving a file safely"
+   },
+   "goal": {
+    "ar": "سكريبت متخفي في صورة يترفض من أول بايت.",
+    "en": "A script disguised as a picture is refused from the first byte."
+   },
+   "explain": {
+    "ar": "كل اللي بييجي مع الملف **كلام** من العميل: الاسم `flat.jpg`، والنوع `image/jpeg`. الاتنين بيتكتبوا بإيد أي حد. الحقيقة في أول بايتات الملف: كل نوع له توقيع ثابت.\n\n- PNG بيبدأ بـ `89 50 4E 47`\n- JPEG بيبدأ بـ `FF D8 FF`\n- WebP: `RIFF` وبعد 8 بايت `WEBP`\n\n3 قواعد كمان:\n\n- حد أقصى للحجم، وانت بتقرا مش بعد ما تقرا\n- اسم جديد عشوائي من عندك. اسم زي `../../app/main.py` ممكن يكتب فوق ملفاتك\n- تخزين **بره** فولدر الكود",
+    "en": "Everything that comes with a file is **the client's word**: the name `flat.jpg` and the type `image/jpeg`. Anyone can write both by hand. The truth is in the first bytes of the file: each type has a fixed signature.\n\n- PNG starts with `89 50 4E 47`\n- JPEG starts with `FF D8 FF`\n- WebP: `RIFF`, and after 8 bytes `WEBP`\n\n3 more rules:\n\n- a size limit, applied while you read and not after\n- a new random name from you. A name like `../../app/main.py` could overwrite your files\n- storage **outside** the code folder"
+   },
+   "compare": {
+    "swift": "// iOS sends multipart/form-data\nbody.append(\"filename=\\\"flat.jpg\\\"\")\n// this name is just text",
+    "python": "async def upload(file: UploadFile):\n    head = await file.read(16)"
+   },
+   "demo": {
+    "code": "from app.samples import FAKE, JPEG, WEBP, png\n\ndef kind(data: bytes) -> str | None:\n    if data.startswith(b\"\\x89PNG\\r\\n\\x1a\\n\"):\n        return \"png\"\n    if data.startswith(b\"\\xff\\xd8\\xff\"):\n        return \"jpg\"\n    if data[:4] == b\"RIFF\" and data[8:12] == b\"WEBP\":\n        return \"webp\"\n    return None\n\nfor name, data in {\"flat.png\": png(), \"sea.jpg\": JPEG, \"plan.webp\": WEBP, \"nice.jpg\": FAKE}.items():\n    print(name, \"->\", kind(data), \"|\", data[:8])",
+    "language": "python",
+    "files": {
+     "app/samples.py": "# tiny test images: the real first bytes of each type\ndef png(width=1200, height=800, extra=2000):\n    number = lambda n: n.to_bytes(4, \"big\")\n    head = b\"\\x89PNG\\r\\n\\x1a\\n\" + number(13) + b\"IHDR\" + number(width) + number(height)\n    return head + b\"\\x08\\x02\\x00\\x00\\x00\" + b\"\\x00\" * extra\n\nJPEG = b\"\\xff\\xd8\\xff\\xe0\" + b\"\\x00\\x10JFIF\" + b\"\\x00\" * 2000\nWEBP = b\"RIFF\" + b\"\\x24\\x00\\x00\\x00\" + b\"WEBPVP8 \" + b\"\\x00\" * 2000\nFAKE = b\"<script>alert('hi')</script>\"\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `POST /photos`:\n- يستقبل `file`، ويقرا بحد أقصى `MAX` بايت: أكبر من كده 413\n- مش صورة من التلاتة: 415\n- سليم: 201 و`{\"name\": ..., \"size\": ...}`: اسم عشوائي بالامتداد الحقيقي، والحجم بالبايت. ويتخزن في `STORE` بالاسم الجديد",
+     "en": "Write `POST /photos`:\n- it takes `file` and reads at most `MAX` bytes: larger gives 413\n- not one of the three image types: 415\n- valid: 201 and `{\"name\": ..., \"size\": ...}`: a random name with the real extension, and the size in bytes. It is stored in `STORE` under the new name"
+    },
+    "starter": "import secrets\nfrom fastapi import FastAPI, HTTPException, UploadFile\n\napp = FastAPI()\nMAX = 5000\nSTORE: dict[str, bytes] = {}\n\ndef kind(data: bytes) -> str | None:\n    if data.startswith(b\"\\x89PNG\\r\\n\\x1a\\n\"):\n        return \"png\"\n    if data.startswith(b\"\\xff\\xd8\\xff\"):\n        return \"jpg\"\n    if data[:4] == b\"RIFF\" and data[8:12] == b\"WEBP\":\n        return \"webp\"\n    return None\n\n@app.post(\"/photos\")\nasync def upload(file: UploadFile):\n    data = await file.read()\n    STORE[file.filename] = data\n    return {\"name\": file.filename}",
+    "files": {
+     "app/samples.py": "# tiny test images: the real first bytes of each type\ndef png(width=1200, height=800, extra=2000):\n    number = lambda n: n.to_bytes(4, \"big\")\n    head = b\"\\x89PNG\\r\\n\\x1a\\n\" + number(13) + b\"IHDR\" + number(width) + number(height)\n    return head + b\"\\x08\\x02\\x00\\x00\\x00\" + b\"\\x00\" * extra\n\nJPEG = b\"\\xff\\xd8\\xff\\xe0\" + b\"\\x00\\x10JFIF\" + b\"\\x00\" * 2000\nWEBP = b\"RIFF\" + b\"\\x24\\x00\\x00\\x00\" + b\"WEBPVP8 \" + b\"\\x00\" * 2000\nFAKE = b\"<script>alert('hi')</script>\"\n"
+    },
+    "checks": "from fastapi.testclient import TestClient\nfrom app.samples import FAKE, JPEG, WEBP, png\nc = TestClient(app)\nSTORE.clear()\nup = lambda name, data, ct=\"image/jpeg\": c.post(\"/photos\", files={\"file\": (name, data, ct)})\nr = up(\"my flat.JPG\", JPEG)\nT(\"صورة سليمة 201\", lambda: r.status_code == 201 and r.json()[\"size\"] == len(JPEG))\nT(\"اسم جديد عشوائي\", lambda: r.json()[\"name\"].endswith(\".jpg\") and \"flat\" not in r.json()[\"name\"] and len(r.json()[\"name\"]) >= 20)\nT(\"متخزنة بالاسم الجديد\", lambda: STORE[r.json()[\"name\"]] == JPEG)\nT(\"الامتداد من المحتوى\", lambda: up(\"photo.jpg\", png()).json()[\"name\"].endswith(\".png\"))\nT(\"سكريبت متخفي 415\", lambda: up(\"nice.jpg\", FAKE).status_code == 415)\nT(\"أكبر من الحد 413\", lambda: up(\"big.png\", png(extra=9000)).status_code == 413)\nT(\"اسم خبيث مالوش أثر\", lambda: up(\"../../app/main.py\", JPEG).status_code == 201 and not any(\"main\" in k for k in STORE))\nT(\"المرفوض ما اتخزنش\", lambda: len(STORE) == 3)\nT(\"القراية بحد\", lambda: \"read()\" not in src.replace(\" \", \"\"), \"await file.read(MAX + 1)\")",
+    "checkLabels": {
+     "صورة سليمة 201": "A valid picture gives 201",
+     "اسم جديد عشوائي": "A new random name",
+     "متخزنة بالاسم الجديد": "Stored under the new name",
+     "الامتداد من المحتوى": "The extension comes from the content",
+     "سكريبت متخفي 415": "A disguised script gives 415",
+     "أكبر من الحد 413": "Over the limit gives 413",
+     "اسم خبيث مالوش أثر": "A malicious name has no effect",
+     "المرفوض ما اتخزنش": "What was refused was not stored",
+     "القراية بحد": "Reading has a limit"
+    },
+    "solution": "import secrets\nfrom fastapi import FastAPI, HTTPException, UploadFile\n\napp = FastAPI()\nMAX = 5000\nSTORE: dict[str, bytes] = {}\n\ndef kind(data: bytes) -> str | None:\n    if data.startswith(b\"\\x89PNG\\r\\n\\x1a\\n\"):\n        return \"png\"\n    if data.startswith(b\"\\xff\\xd8\\xff\"):\n        return \"jpg\"\n    if data[:4] == b\"RIFF\" and data[8:12] == b\"WEBP\":\n        return \"webp\"\n    return None\n\n@app.post(\"/photos\", status_code=201)\nasync def upload(file: UploadFile):\n    data = await file.read(MAX + 1)\n    if len(data) > MAX:\n        raise HTTPException(413, \"Image is too large\")\n    ext = kind(data)\n    if ext is None:\n        raise HTTPException(415, \"Upload a JPG, PNG or WebP\")\n    name = f\"{secrets.token_hex(16)}.{ext}\"\n    STORE[name] = data\n    return {\"name\": name, \"size\": len(data)}",
+    "hints": [
+     {
+      "ar": "اقرا بايت زيادة عن الحد: `data = await file.read(MAX + 1)`، ولو الطول أكبر من MAX ارفض.",
+      "en": "Read one byte past the limit: `data = await file.read(MAX + 1)`, and if the length is more than MAX, refuse."
+     },
+     {
+      "ar": "`name = f\"{secrets.token_hex(16)}.{ext}\"`",
+      "en": "`name = f\"{secrets.token_hex(16)}.{ext}\"`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "طرد وصل مكتوب عليه \"هدايا\". إنت بتصدّق الورقة ولا بتبص في الصندوق؟ الاسم والنوع ورقة ملزوقة. أول بايتات هي أول حاجة تشوفها لما تفتحه.",
+     "en": "A parcel arrives labelled \"gifts\". Do you trust the label or look in the box? The name and type are a label stuck on it. The first bytes are the first thing you see when you open it."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "العميل بعت `Content-Type: image/png`. ينفع تعتمد عليه؟",
+     "en": "The client sent `Content-Type: image/png`. Can you rely on it?"
+    },
+    "options": [
+     {
+      "ar": "آه، المتصفح بيحدده",
+      "en": "Yes, the browser sets it"
+     },
+     {
+      "ar": "لأ، أي حد يكتبه بإيده",
+      "en": "No, anyone can write it by hand"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "افحص المحتوى نفسه.",
+     "en": "Check the content itself."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "magic bytes وحد الحجم واسم عشوائي.",
+     "en": "Magic bytes, a size limit and a random name."
+    },
+    "inYourProject": {
+     "ar": "رفع صور إعلانات المكاتب: نفس الفحوص قبل ما الملف يوصل R2.",
+     "en": "Uploading office listing photos: the same checks before a file reaches R2."
+    },
+    "next": {
+     "ar": "مقاسات الصور والموقع المخفي جواها.",
+     "en": "Image sizes, and the location hidden inside them."
+    }
+   },
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-14-2",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "المقاسات والبيانات المخفية",
+    "en": "Sizes and hidden data"
+   },
+   "goal": {
+    "ar": "نسخة خفيفة للقايمة، ومن غير عنوان بيت المالك.",
+    "en": "A light copy for the list, without the owner's home address."
+   },
+   "explain": {
+    "ar": "صورة الآيفون 4 ميجا، والكارت في القايمة 300 بكسل. اعمل **نسخ**: صغيرة للقايمة، ومتوسطة للتفاصيل. WebP أو AVIF بتوفر أكتر من نص الحجم.\n\nوجواها **EXIF**: نوع الموبايل، والوقت، وغالبًا **GPS** بدقة أمتار. نشرت صورة شقة؟ نشرت عنوانها. الحل: أعد حفظ الصورة من غير بيانات.\n\nوفيه قنبلة: ملف 40 كيلو بيتفك لـ 30,000 × 30,000 بكسل وياكل الرام كلها. اقرا الأبعاد من **رأس** الملف قبل ما تفكّه.\n\nمكتبة **Pillow** بتعمل الشغل ده على السيرفر، وكودها في المهمة. هنا هتحسب بإيدك: المقاسات والرأس.",
+    "en": "An iPhone photo is 4 MB, and a card in the list is 300 pixels wide. Make **versions**: small for the list and medium for the details. WebP or AVIF saves more than half the size.\n\nInside it is **EXIF**: the phone model, the time, and often **GPS** accurate to a few metres. You posted a photo of a flat? You posted its address. The answer: save the picture again without the data.\n\nAnd there is a bomb: a 40 KB file that unpacks into 30,000 × 30,000 pixels and eats all the memory. Read the dimensions from the file's **header** before you unpack it.\n\nThe **Pillow** library does this work on the server, and its code is in the mission. Here you will work out the sizes and the header by hand."
+   },
+   "compare": {
+    "swift": "UIGraphicsImageRenderer(size: size)\n  .jpegData(withCompressionQuality: 0.8)\n// shrink on the phone too",
+    "python": "img = ImageOps.exif_transpose(img)\nimg.thumbnail((480, 480))\nimg.save(out, \"WEBP\", quality=80)"
+   },
+   "demo": {
+    "code": "from app.samples import png\n\ndef png_size(data: bytes) -> tuple[int, int]:\n    return int.from_bytes(data[16:20], \"big\"), int.from_bytes(data[20:24], \"big\")\n\ndef fit(width: int, height: int, box: int) -> tuple[int, int]:\n    scale = min(1, box / max(width, height))\n    return round(width * scale), round(height * scale)\n\nw, h = png_size(png(4032, 3024))\nprint(\"original:\", w, h, f\"{w * h / 1e6:.1f} megapixels\")\nsizes = {box: fit(w, h, box) for box in (320, 1280)}\nfor box, (a, b) in sizes.items():\n    print(box, \"->\", a, b, f\"{w * h / (a * b):.0f}x lighter\")\nprint(\"already small:\", fit(200, 100, 320))",
+    "language": "python",
+    "files": {
+     "app/samples.py": "# tiny test images: the real first bytes of each type\ndef png(width=1200, height=800, extra=2000):\n    number = lambda n: n.to_bytes(4, \"big\")\n    head = b\"\\x89PNG\\r\\n\\x1a\\n\" + number(13) + b\"IHDR\" + number(width) + number(height)\n    return head + b\"\\x08\\x02\\x00\\x00\\x00\" + b\"\\x00\" * extra\n\nJPEG = b\"\\xff\\xd8\\xff\\xe0\" + b\"\\x00\\x10JFIF\" + b\"\\x00\" * 2000\nWEBP = b\"RIFF\" + b\"\\x24\\x00\\x00\\x00\" + b\"WEBPVP8 \" + b\"\\x00\" * 2000\nFAKE = b\"<script>alert('hi')</script>\"\n"
+    },
+    "steppable": true,
+    "preview": {
+     "type": "bars",
+     "expression": "[(\"الأصل\", round(w * h / 1e6, 1), \"ميجابكسل\")] + [(f\"نسخة {b}\", round(x * y / 1e6, 2), \"ميجابكسل\") for b, (x, y) in sizes.items()]"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `plan(data)` للـ PNG: ترجّع قاموس النسخ `{\"thumb\": (w, h), \"card\": (w, h), \"full\": (w, h)}` بحدود 320 و800 و1920 مع الحفاظ على النسبة ومن غير تكبير.\n- أكتر من 50 ميجابكسل (50,000,000): `ValueError`\n- لو نسختين طلعوا نفس المقاس، سيب الأصغر اسمًا بس (thumb قبل card قبل full)",
+     "en": "Write `plan(data)` for PNG: it returns a dictionary of versions `{\"thumb\": (w, h), \"card\": (w, h), \"full\": (w, h)}` with limits of 320, 800 and 1920, keeping the proportions and never enlarging.\n- more than 50 megapixels (50,000,000): `ValueError`\n- if two versions come out the same size, keep only the first name (thumb before card before full)"
+    },
+    "starter": "from app.samples import png\n\nBOXES = {\"thumb\": 320, \"card\": 800, \"full\": 1920}\n\ndef png_size(data: bytes) -> tuple[int, int]:\n    return int.from_bytes(data[16:20], \"big\"), int.from_bytes(data[20:24], \"big\")\n\ndef plan(data: bytes) -> dict[str, tuple[int, int]]:\n    return {}\n\nprint(plan(png(4000, 3000)))",
+    "files": {
+     "app/samples.py": "# tiny test images: the real first bytes of each type\ndef png(width=1200, height=800, extra=2000):\n    number = lambda n: n.to_bytes(4, \"big\")\n    head = b\"\\x89PNG\\r\\n\\x1a\\n\" + number(13) + b\"IHDR\" + number(width) + number(height)\n    return head + b\"\\x08\\x02\\x00\\x00\\x00\" + b\"\\x00\" * extra\n\nJPEG = b\"\\xff\\xd8\\xff\\xe0\" + b\"\\x00\\x10JFIF\" + b\"\\x00\" * 2000\nWEBP = b\"RIFF\" + b\"\\x24\\x00\\x00\\x00\" + b\"WEBPVP8 \" + b\"\\x00\" * 2000\nFAKE = b\"<script>alert('hi')</script>\"\n"
+    },
+    "checks": "T(\"صورة كبيرة 3 نسخ\", lambda: plan(png(4000, 3000)) == {\"thumb\": (320, 240), \"card\": (800, 600), \"full\": (1920, 1440)})\nT(\"صورة طولية\", lambda: plan(png(3000, 4000))[\"thumb\"] == (240, 320))\nT(\"من غير تكبير\", lambda: plan(png(1000, 500))[\"full\"] == (1000, 500))\nT(\"صغيرة جدًا نسخة واحدة\", lambda: plan(png(200, 100)) == {\"thumb\": (200, 100)}, \"متضيفش مقاس موجود\")\nT(\"500 عرض نسختين\", lambda: list(plan(png(500, 400))) == [\"thumb\", \"card\"])\nT(\"قنبلة مرفوضة\", lambda: raises(ValueError, lambda: plan(png(30000, 30000))))\nT(\"على الحد مقبولة\", lambda: \"full\" in plan(png(10000, 5000)))",
+    "checkLabels": {
+     "صورة كبيرة 3 نسخ": "A large picture gives 3 versions",
+     "صورة طولية": "A tall picture",
+     "من غير تكبير": "No enlarging",
+     "صغيرة جدًا نسخة واحدة": "A tiny one gives a single version",
+     "متضيفش مقاس موجود": "Do not add a size that already exists",
+     "500 عرض نسختين": "500 wide gives two versions",
+     "قنبلة مرفوضة": "A bomb is refused",
+     "على الحد مقبولة": "Exactly at the limit is accepted"
+    },
+    "solution": "from app.samples import png\n\nBOXES = {\"thumb\": 320, \"card\": 800, \"full\": 1920}\n\ndef png_size(data: bytes) -> tuple[int, int]:\n    return int.from_bytes(data[16:20], \"big\"), int.from_bytes(data[20:24], \"big\")\n\ndef plan(data: bytes) -> dict[str, tuple[int, int]]:\n    width, height = png_size(data)\n    if width * height > 50_000_000:\n        raise ValueError(\"Image has too many pixels\")\n    result: dict[str, tuple[int, int]] = {}\n    for name, box in BOXES.items():\n        scale = min(1, box / max(width, height))\n        size = (round(width * scale), round(height * scale))\n        if size not in result.values():\n            result[name] = size\n    return result\n\nprint(plan(png(4000, 3000)))",
+    "hints": [
+     {
+      "ar": "النسبة: `scale = min(1, box / max(width, height))`، والـ 1 هي اللي بتمنع التكبير.",
+      "en": "The ratio: `scale = min(1, box / max(width, height))`, and the 1 is what prevents enlarging."
+     },
+     {
+      "ar": "`if size not in result.values(): result[name] = size`",
+      "en": "`if size not in result.values(): result[name] = size`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "شقة في الجورنال صورتها قد الطابع، وفي البروشور نص صفحة، وفي المعرض حيطة كاملة. نفس الصورة 3 طبعات. ومحدش بيطبع في الجورنال صورة الحيطة ويصغّرها بالعدسة، بس ده اللي بيحصل لما الموبايل ينزّل 4 ميجا لكارت صغير.",
+     "en": "A flat in the newspaper has a photo the size of a stamp, in the brochure it takes half a page, and in the showroom a whole wall. The same photo in 3 prints. Nobody prints the wall photo in the newspaper and shrinks it with a lens, yet that is what happens when a phone downloads 4 MB for a small card."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه بنقرا الأبعاد قبل ما نفك الصورة؟",
+     "en": "Why do we read the dimensions before unpacking the picture?"
+    },
+    "options": [
+     {
+      "ar": "عشان العرض",
+      "en": "For display"
+     },
+     {
+      "ar": "الملف الصغير ممكن يتفك لجيجات في الرام",
+      "en": "A small file can unpack into gigabytes of memory"
+     },
+     {
+      "ar": "أدق",
+      "en": "It is more precise"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "اسمها decompression bomb.",
+     "en": "It is called a decompression bomb."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "نسخ بمقاسات، وEXIF، وقنبلة الفك.",
+     "en": "Versions by size, EXIF, and the unpacking bomb."
+    },
+    "inYourProject": {
+     "ar": "افحص صورة منشورة على صفحة مكتب عندك: فيها GPS؟",
+     "en": "Check a picture published on one of your office pages: does it have GPS in it?"
+    },
+    "next": {
+     "ar": "نرفع على R2 من غير ما الملف يعدّي على السيرفر.",
+     "en": "Uploading to R2 without the file passing through the server."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-14-3",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "روابط موقّعة",
+    "en": "Signed links"
+   },
+   "goal": {
+    "ar": "الموبايل يرفع على R2 مباشرة برابط بيموت بعد 5 دقايق.",
+    "en": "The phone uploads straight to R2 with a link that dies after 5 minutes."
+   },
+   "explain": {
+    "ar": "لو كل صورة 4 ميجا عدّت على السيرفر، 10 عملاء يخنقوه. الأحسن:\n\n1. الموبايل يطلب: \"عايز أرفع صورة لإعلان 7\"\n2. السيرفر يفحص الصلاحية ويرجّع **رابط موقّع** لمكان محدد ولمدة قصيرة\n3. الموبايل يعمل `PUT` على R2 مباشرة\n4. الموبايل يبلّغ السيرفر، والسيرفر يتأكد ويسجّل\n\nالتوقيع **HMAC**: خلطة من البيانات + سر. غيّرت حرف في الرابط؟ التوقيع يبطل. نفس فكرة JWT، ونفس اللي R2 وS3 بيعملوه.\n\nملحوظة: `compare_digest` بتقارن في وقت ثابت، فمحدش يخمّن التوقيع حرف حرف.",
+    "en": "If every 4 MB photo went through the server, 10 customers would choke it. A better way:\n\n1. The phone asks: \"I want to upload a photo for listing 7\"\n2. The server checks permission and returns a **signed link** to one specific place, for a short time\n3. The phone does a `PUT` to R2 directly\n4. The phone tells the server, and the server checks and records it\n\nThe signature is an **HMAC**: a mix of the data and a secret. Changed a letter in the link? The signature is void. It is the same idea as JWT, and the same thing R2 and S3 do.\n\nNote: `compare_digest` compares in constant time, so nobody can guess the signature letter by letter."
+   },
+   "compare": {
+    "swift": "var r = URLRequest(url: uploadURL)\nr.httpMethod = \"PUT\"\ntry await URLSession.shared\n  .upload(for: r, from: data)",
+    "python": "s3.generate_presigned_url(\n  \"put_object\", ExpiresIn=300,\n  Params={\"Bucket\": B, \"Key\": key})"
+   },
+   "demo": {
+    "code": "import hashlib\nimport hmac\nimport time\n\nSECRET = b\"lab-storage-secret\"\n\ndef sign(key: str, expires: int) -> str:\n    message = f\"PUT\\n{key}\\n{expires}\".encode()\n    return hmac.new(SECRET, message, hashlib.sha256).hexdigest()\n\nkey = \"listings/7/a1b2.jpg\"\nexpires = int(time.time()) + 300\nsignature = sign(key, expires)\nprint(f\"https://r2.example/{key}?expires={expires}&sig={signature[:20]}...\")\n\nprint(\"same request:\", hmac.compare_digest(signature, sign(key, expires)))\nprint(\"changed the path:\", hmac.compare_digest(signature, sign(\"listings/8/a1b2.jpg\", expires)))\nprint(\"extended the time:\", hmac.compare_digest(signature, sign(key, expires + 9999)))",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب `presign(key, seconds=300)` ترجّع رابط كامل فيه `expires` و`sig`، و`allowed(url)` ترجّع `True` بس لو التوقيع سليم والوقت ما فاتش. أي رابط ناقص أو مخرّب يرجّع `False` من غير ما يقع.",
+     "en": "Write `presign(key, seconds=300)` that returns a full link with `expires` and `sig`, and `allowed(url)` that returns `True` only if the signature is right and the time has not passed. Any incomplete or broken link returns `False` without crashing."
+    },
+    "starter": "import hashlib\nimport hmac\nimport time\nfrom urllib.parse import parse_qs, urlencode, urlsplit\n\nSECRET = b\"lab-storage-secret\"\nBASE = \"https://r2.example/\"\n\ndef sign(key: str, expires: int) -> str:\n    message = f\"PUT\\n{key}\\n{expires}\".encode()\n    return hmac.new(SECRET, message, hashlib.sha256).hexdigest()\n\ndef presign(key: str, seconds: int = 300) -> str:\n    return BASE + key\n\ndef allowed(url: str) -> bool:\n    return True\n\nprint(allowed(presign(\"listings/7/a.jpg\")))",
+    "checks": "from lab import advance\nu = presign(\"listings/7/a.jpg\")\nT(\"الرابط السليم\", lambda: allowed(u) is True)\nT(\"فيه expires وsig\", lambda: set(parse_qs(urlsplit(u).query)) == {\"expires\", \"sig\"})\nT(\"تغيير المكان مرفوض\", lambda: allowed(u.replace(\"/7/\", \"/8/\")) is False)\nT(\"مدّ الوقت مرفوض\", lambda: allowed(u.replace(\"expires=\", \"expires=9\")) is False)\nT(\"من غير توقيع\", lambda: allowed(BASE + \"listings/7/a.jpg\") is False)\nT(\"expires مش رقم\", lambda: allowed(BASE + \"x.jpg?expires=abc&sig=1\") is False)\ndef late(): x = presign(\"a.jpg\", 60); advance(seconds=30); a = allowed(x); advance(seconds=31); return a, allowed(x)\nT(\"بيموت في ميعاده\", lambda: late() == (True, False))\nT(\"المقارنة بوقت ثابت\", lambda: \"compare_digest\" in src.split(\"def allowed\")[1])",
+    "checkLabels": {
+     "الرابط السليم": "The valid link",
+     "فيه expires وsig": "It has expires and sig",
+     "تغيير المكان مرفوض": "Changing the place is refused",
+     "مدّ الوقت مرفوض": "Extending the time is refused",
+     "من غير توقيع": "No signature",
+     "expires مش رقم": "expires is not a number",
+     "بيموت في ميعاده": "It dies on time",
+     "المقارنة بوقت ثابت": "The comparison is in constant time"
+    },
+    "solution": "import hashlib\nimport hmac\nimport time\nfrom urllib.parse import parse_qs, urlencode, urlsplit\n\nSECRET = b\"lab-storage-secret\"\nBASE = \"https://r2.example/\"\n\ndef sign(key: str, expires: int) -> str:\n    message = f\"PUT\\n{key}\\n{expires}\".encode()\n    return hmac.new(SECRET, message, hashlib.sha256).hexdigest()\n\ndef presign(key: str, seconds: int = 300) -> str:\n    expires = int(time.time()) + seconds\n    return BASE + key + \"?\" + urlencode({\"expires\": expires, \"sig\": sign(key, expires)})\n\ndef allowed(url: str) -> bool:\n    parts = urlsplit(url)\n    query = parse_qs(parts.query)\n    try:\n        expires = int(query[\"expires\"][0])\n        signature = query[\"sig\"][0]\n    except (KeyError, ValueError):\n        return False\n    if time.time() > expires:\n        return False\n    return hmac.compare_digest(signature, sign(parts.path.lstrip(\"/\"), expires))\n\nprint(allowed(presign(\"listings/7/a.jpg\")))",
+    "hints": [
+     {
+      "ar": "الاستعلام: `urlencode({\"expires\": expires, \"sig\": sign(key, expires)})`",
+      "en": "The query: `urlencode({\"expires\": expires, \"sig\": sign(key, expires)})`"
+     },
+     {
+      "ar": "المفتاح من الرابط: `urlsplit(url).path.lstrip(\"/\")`، واعد حساب التوقيع وقارن.",
+      "en": "The key from the link: `urlsplit(url).path.lstrip(\"/\")`, then calculate the signature again and compare."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "كارت دخول مؤقت من الاستقبال: مكتوب عليه \"أوضة 7، لحد الساعة 5\" ومختوم. مسحت 7 وكتبت 8؟ الختم مش مطابق. الساعة 5 ودقيقة؟ مايفتحش. والاستقبال ما مشيش معاك ولا شال شنطتك.",
+     "en": "A temporary entry card from reception: it says \"room 7, until 5 o'clock\" and it is stamped. You rubbed out 7 and wrote 8? The stamp does not match. One minute past 5? It does not open. And reception neither walked with you nor carried your bag."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "مين بيرفع الملف في الطريقة دي؟",
+     "en": "Who uploads the file in this method?"
+    },
+    "options": [
+     {
+      "ar": "السيرفر",
+      "en": "The server"
+     },
+     {
+      "ar": "الموبايل مباشرة على R2",
+      "en": "The phone, straight to R2"
+     },
+     {
+      "ar": "Cloudflare بتسحبه",
+      "en": "Cloudflare pulls it"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "السيرفر وقّع بس.",
+     "en": "The server only signed."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "HMAC وpresigned URL ودورة الرفع.",
+     "en": "HMAC, presigned URLs and the upload cycle."
+    },
+    "inYourProject": {
+     "ar": "رفع 15 صورة لإعلان من غير ما الـ API يحس.",
+     "en": "Uploading 15 photos for a listing without the API noticing."
+    },
+    "next": {
+     "ar": "ترتيب الصور وتنضيف اليتيم.",
+     "en": "Ordering the photos and cleaning up orphans."
+    }
+   },
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-14-4",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "ترتيب وتنضيف",
+    "en": "Order and cleanup"
+   },
+   "goal": {
+    "ar": "المكتب يسحب صورة لأول القايمة، واليتيم يتمسح لوحده.",
+    "en": "The office drags a photo to the front, and orphans delete themselves."
+   },
+   "explain": {
+    "ar": "الصورة في R2، والداتابيز بتحفظ **المفتاح** والترتيب (`position`)، مش الملف نفسه.\n\nإعادة الترتيب: الموبايل يبعت اللستة كاملة بالترتيب الجديد `[5, 3, 4]`. وإنت تتأكد إنها **نفس** الأرقام بالظبط، لا ناقص ولا زيادة، وبعدين تكتب المواضع. أبسط بكتير من \"حرّك 5 مكان 3\".\n\n**اليتيم**: ملف اترفع والعميل قفل التطبيق قبل ما يبلّغ. بيفضل في R2 يكلّفك. مهمة ليلية تمسح اللي مالوش صف وعمره أكتر من يوم. ليه يوم؟ عشان متمسحش صورة لسه بتترفع.",
+    "en": "The photo is in R2, and the database keeps the **key** and the order (`position`), not the file itself.\n\nReordering: the phone sends the whole list in its new order `[5, 3, 4]`. You check that it is **exactly** the same numbers, no more and no less, and then write the positions. Much simpler than \"move 5 to where 3 is\".\n\nAn **orphan** is a file that was uploaded, but the customer closed the app before reporting it. It stays in R2 and costs you. A nightly job deletes what has no row and is more than a day old. Why a day? So you do not delete a photo that is still uploading."
+   },
+   "demo": {
+    "code": "from datetime import UTC, datetime, timedelta\n\nNOW = datetime(2040, 1, 10, tzinfo=UTC)\nBUCKET = {\n    \"listings/7/a.jpg\": NOW - timedelta(days=3),\n    \"listings/7/b.jpg\": NOW - timedelta(days=3),\n    \"listings/9/c.jpg\": NOW - timedelta(minutes=10),\n}\nROWS = {\"listings/7/a.jpg\"}\n\nfor key, uploaded in BUCKET.items():\n    age = NOW - uploaded\n    if key in ROWS:\n        verdict = \"in use\"\n    elif age < timedelta(days=1):\n        verdict = \"still new, leave it\"\n    else:\n        verdict = \"orphan, delete\"\n    print(key, \"->\", verdict)",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل `Gallery` لصور إعلان واحد (بحد أقصى 15):\n- `add(key)` ترجّع رقم الصورة وتحطها في الآخر، و`ValueError` لو وصلت للحد\n- `reorder(ids)` لازم نفس الأرقام بالظبط، غير كده `ValueError` ومن غير تغيير\n- `remove(id)` تشيلها وتقفل الفراغ\n- `keys` property بالمفاتيح مرتبة، و`cover` أول مفتاح أو None",
+     "en": "Complete `Gallery` for one listing's photos (15 at most):\n- `add(key)` returns the photo's number and puts it at the end, and raises `ValueError` at the limit\n- `reorder(ids)` must have exactly the same numbers, otherwise `ValueError` with no change\n- `remove(id)` takes it out and closes the gap\n- `keys` is a property with the keys in order, and `cover` is the first key or None"
+    },
+    "starter": "class Gallery:\n    MAX = 15\n\n    def __init__(self):\n        self._photos: dict[int, str] = {}   # id -> key\n        self._order: list[int] = []\n        self._next = 1\n\n    def add(self, key: str) -> int:\n        return 0\n\ng = Gallery()\nfor name in [\"a.jpg\", \"b.jpg\", \"c.jpg\"]:\n    g.add(name)\ng.reorder([3, 1, 2])\nprint(g.keys, g.cover)",
+    "checks": "def make(n=3):\n    x = Gallery(); [x.add(f\"{i}.jpg\") for i in range(1, n + 1)]; return x\nT(\"الترتيب الأصلي\", lambda: make().keys == [\"1.jpg\", \"2.jpg\", \"3.jpg\"])\ndef ro(): x = make(); x.reorder([3, 1, 2]); return x.keys, x.cover\nT(\"إعادة ترتيب والغلاف\", lambda: ro() == ([\"3.jpg\", \"1.jpg\", \"2.jpg\"], \"3.jpg\"))\nfor bad, why in [([1, 2], \"ناقصة\"), ([1, 2, 3, 4], \"زيادة\"), ([1, 1, 2], \"مكررة\")]:\n    T(f\"لستة {why} مرفوضة\", lambda: raises(ValueError, lambda: make().reorder(bad)))\ndef keep():\n    x = make()\n    try: x.reorder([1, 2])\n    except ValueError: pass\n    return x.keys\nT(\"الرفض ما غيّرش حاجة\", lambda: keep() == [\"1.jpg\", \"2.jpg\", \"3.jpg\"])\ndef rm(): x = make(); x.remove(1); n = x.add(\"new.jpg\"); return x.keys, n\nT(\"المسح ورقم جديد مش مكرر\", lambda: rm() == ([\"2.jpg\", \"3.jpg\", \"new.jpg\"], 4))\nT(\"الحد 15\", lambda: raises(ValueError, lambda: make(16)))\nT(\"معرض فاضي\", lambda: Gallery().cover is None and Gallery().keys == [])",
+    "checkLabels": {
+     "الترتيب الأصلي": "The original order",
+     "إعادة ترتيب والغلاف": "Reordering and the cover",
+     "ناقصة": "ناقصة",
+     "زيادة": "زيادة",
+     "مكررة": "مكررة",
+     "لستة {why} مرفوضة": "A {why} list is refused",
+     "الرفض ما غيّرش حاجة": "The refusal changed nothing",
+     "المسح ورقم جديد مش مكرر": "Removing, and a new number that is not repeated",
+     "الحد 15": "The limit of 15",
+     "معرض فاضي": "An empty gallery"
+    },
+    "solution": "class Gallery:\n    MAX = 15\n\n    def __init__(self):\n        self._photos: dict[int, str] = {}   # id -> key\n        self._order: list[int] = []\n        self._next = 1\n\n    def add(self, key: str) -> int:\n        if len(self._order) >= self.MAX:\n            raise ValueError(\"Photo limit reached\")\n        photo_id = self._next\n        self._next += 1\n        self._photos[photo_id] = key\n        self._order.append(photo_id)\n        return photo_id\n\n    def reorder(self, ids: list[int]) -> None:\n        if sorted(ids) != sorted(self._order):\n            raise ValueError(\"Send exactly the same photos\")\n        self._order = list(ids)\n\n    def remove(self, photo_id: int) -> None:\n        self._order.remove(photo_id)\n        del self._photos[photo_id]\n\n    @property\n    def keys(self) -> list[str]:\n        return [self._photos[i] for i in self._order]\n\n    @property\n    def cover(self) -> str | None:\n        return self.keys[0] if self._order else None\n\ng = Gallery()\nfor name in [\"a.jpg\", \"b.jpg\", \"c.jpg\"]:\n    g.add(name)\ng.reorder([3, 1, 2])\nprint(g.keys, g.cover)",
+    "hints": [
+     {
+      "ar": "نفس الأرقام بالظبط: `sorted(ids) != sorted(self._order)`",
+      "en": "Exactly the same numbers: `sorted(ids) != sorted(self._order)`"
+     },
+     {
+      "ar": "الرقم من عدّاد `_next` مش من `len`، عشان المسح ما يكررش أرقام.",
+      "en": "The number comes from a counter `_next` and not from `len`, so removing does not repeat numbers."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "صور على مغناطيس التلاجة: مش بتقول \"حرّك التالتة خطوة\"، بتبص على الشكل النهائي وترتّبهم كده. والصورة اللي وقعت ورا التلاجة من شهر ومحدش سأل عنها، ارميها.",
+     "en": "Photos on the fridge door: you do not say \"move the third one a step\", you look at the final picture and arrange them that way. And the photo that fell behind the fridge a month ago, that nobody asked about? Throw it away."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه مانمسحش الصورة اليتيمة فورًا؟",
+     "en": "Why not delete an orphan photo right away?"
+    },
+    "options": [
+     {
+      "ar": "ممكن تكون لسه بتترفع والبلاغ في السكة",
+      "en": "It may still be uploading, with the report on its way"
+     },
+     {
+      "ar": "R2 بترفض",
+      "en": "R2 refuses"
+     },
+     {
+      "ar": "عشان المساحة",
+      "en": "To save space"
+     }
+    ],
+    "answer": 0,
+    "why": {
+     "ar": "يوم راحة بيحل السباق ده.",
+     "en": "A day of rest solves this race."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "position وreorder وتنضيف اليتيم.",
+     "en": "position, reorder and cleaning up orphans."
+    },
+    "inYourProject": {
+     "ar": "سحب وإفلات ترتيب الصور في لوحة المكتب بيبعت لستة واحدة.",
+     "en": "Drag and drop ordering of photos on the office dashboard sends a single list."
+    },
+    "next": {
+     "ar": "مشروع: صور الإعلان كاملة.",
+     "en": "Project: listing photos, complete."
+    }
+   },
+   "verifiedOn": "cpython"
+  },
+  {
+   "id": "py-14-5",
+   "kind": "code",
+   "minutes": 19,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: صور الإعلان",
+    "en": "Project: listing photos"
+   },
+   "goal": {
+    "ar": "الدورة كاملة: اطلب، ارفع، أكّد، رتّب.",
+    "en": "The full cycle: ask, upload, confirm, arrange."
+   },
+   "explain": {
+    "ar": "السيرفر عمره ما بيشوف الملف كامل. دوره:\n\n- **قبل**: يحدد المكان (`listings/{id}/{random}`) ويوقّع. العميل ما يختارش المكان\n- **بعد**: يقرا أول 16 بايت بس من R2 عشان يتأكد إنها صورة فعلًا، ويسجّلها\n\nلو العميل أكّد مفتاح مش بتاع الإعلان ده، ارفض. دي BOLA بشكل تاني.",
+    "en": "The server never sees the whole file. Its role is:\n\n- **before**: it chooses the place (`listings/{id}/{random}`) and signs. The client does not choose the place\n- **after**: it reads only the first 16 bytes from R2 to be sure it really is a picture, and records it\n\nIf the client confirms a key that does not belong to this listing, refuse. That is BOLA in another form."
+   },
+   "demo": {
+    "code": "from app.samples import JPEG\nfrom app.storage import OBJECTS, head, presign, put\n\nticket = presign(\"listings/7/x1.jpg\")\nput(ticket, JPEG)\nprint(list(OBJECTS), head(\"listings/7/x1.jpg\")[:4])\n\ntry:\n    put({**ticket, \"key\": \"listings/8/hack.jpg\"}, JPEG)\nexcept PermissionError as e:\n    print(\"R2 refused:\", e)",
+    "language": "python",
+    "files": {
+     "app/samples.py": "# tiny test images: the real first bytes of each type\ndef png(width=1200, height=800, extra=2000):\n    number = lambda n: n.to_bytes(4, \"big\")\n    head = b\"\\x89PNG\\r\\n\\x1a\\n\" + number(13) + b\"IHDR\" + number(width) + number(height)\n    return head + b\"\\x08\\x02\\x00\\x00\\x00\" + b\"\\x00\" * extra\n\nJPEG = b\"\\xff\\xd8\\xff\\xe0\" + b\"\\x00\\x10JFIF\" + b\"\\x00\" * 2000\nWEBP = b\"RIFF\" + b\"\\x24\\x00\\x00\\x00\" + b\"WEBPVP8 \" + b\"\\x00\" * 2000\nFAKE = b\"<script>alert('hi')</script>\"\n",
+     "app/storage.py": "# a stand-in for R2, in memory\nimport hashlib, hmac, time\n\nSECRET = b\"lab-storage-secret\"\nOBJECTS: dict[str, bytes] = {}\n\ndef sign(key, expires):\n    return hmac.new(SECRET, f\"PUT\\n{key}\\n{expires}\".encode(), hashlib.sha256).hexdigest()\n\ndef presign(key, seconds=300):\n    expires = int(time.time()) + seconds\n    return {\"key\": key, \"expires\": expires, \"sig\": sign(key, expires)}\n\ndef put(ticket, data):                     # this is what the phone does\n    if time.time() > ticket[\"expires\"] or not hmac.compare_digest(ticket[\"sig\"], sign(ticket[\"key\"], ticket[\"expires\"])):\n        raise PermissionError(\"invalid signature\")\n    OBJECTS[ticket[\"key\"]] = data\n\ndef head(key, size=16):                    # read the first bytes without downloading the file\n    return OBJECTS[key][:size] if key in OBJECTS else None\n"
+    },
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "المكتب 1 معاه إعلان 7 (`OWNERS`)، والمستخدم بييجي في هيدر `X-Office`:\n- `POST /listings/{id}/photos/upload` يرجّع 201 بتذكرة `presign` لمفتاح عشوائي جوه `listings/{id}/`\n- `POST /listings/{id}/photos` بجسم `{\"key\": ...}`: 422 لو المفتاح مش جوه فولدر الإعلان، 409 لو لسه ما اترفعش، 415 لو مش صورة (وامسحه)، وإلا 201\n- `PUT /listings/{id}/photos/order` بجسم `{\"keys\": [...]}`: نفس المفاتيح بالظبط أو 422\n- `GET /listings/{id}/photos` عام، بالترتيب\n- أي كتابة على إعلان مكتب تاني: 404",
+     "en": "Office 1 has listing 7 (`OWNERS`), and the user arrives in the header `X-Office`:\n- `POST /listings/{id}/photos/upload` returns 201 with a `presign` ticket for a random key inside `listings/{id}/`\n- `POST /listings/{id}/photos` with the body `{\"key\": ...}`: 422 if the key is not inside the listing's folder, 409 if it has not been uploaded yet, 415 if it is not a picture (and delete it), otherwise 201\n- `PUT /listings/{id}/photos/order` with the body `{\"keys\": [...]}`: exactly the same keys, or 422\n- `GET /listings/{id}/photos` is public, in order\n- any write on another office's listing: 404"
+    },
+    "starter": "import secrets\nfrom typing import Annotated\nfrom fastapi import Depends, FastAPI, Header, HTTPException\nfrom pydantic import BaseModel\nfrom app.storage import OBJECTS, head, presign\n\napp = FastAPI()\nOWNERS = {7: 1, 8: 2}\nPHOTOS: dict[int, list[str]] = {7: [], 8: []}\n\ndef is_image(data: bytes) -> bool:\n    return data.startswith((b\"\\x89PNG\\r\\n\\x1a\\n\", b\"\\xff\\xd8\\xff\")) or (data[:4] == b\"RIFF\" and data[8:12] == b\"WEBP\")\n\ndef owned(listing_id: int, x_office: Annotated[int, Header()]) -> int:\n    if OWNERS.get(listing_id) != x_office:\n        raise HTTPException(404, \"Listing not found\")\n    return listing_id\n\nOwnId = Annotated[int, Depends(owned)]",
+    "files": {
+     "app/samples.py": "# tiny test images: the real first bytes of each type\ndef png(width=1200, height=800, extra=2000):\n    number = lambda n: n.to_bytes(4, \"big\")\n    head = b\"\\x89PNG\\r\\n\\x1a\\n\" + number(13) + b\"IHDR\" + number(width) + number(height)\n    return head + b\"\\x08\\x02\\x00\\x00\\x00\" + b\"\\x00\" * extra\n\nJPEG = b\"\\xff\\xd8\\xff\\xe0\" + b\"\\x00\\x10JFIF\" + b\"\\x00\" * 2000\nWEBP = b\"RIFF\" + b\"\\x24\\x00\\x00\\x00\" + b\"WEBPVP8 \" + b\"\\x00\" * 2000\nFAKE = b\"<script>alert('hi')</script>\"\n",
+     "app/storage.py": "# a stand-in for R2, in memory\nimport hashlib, hmac, time\n\nSECRET = b\"lab-storage-secret\"\nOBJECTS: dict[str, bytes] = {}\n\ndef sign(key, expires):\n    return hmac.new(SECRET, f\"PUT\\n{key}\\n{expires}\".encode(), hashlib.sha256).hexdigest()\n\ndef presign(key, seconds=300):\n    expires = int(time.time()) + seconds\n    return {\"key\": key, \"expires\": expires, \"sig\": sign(key, expires)}\n\ndef put(ticket, data):                     # this is what the phone does\n    if time.time() > ticket[\"expires\"] or not hmac.compare_digest(ticket[\"sig\"], sign(ticket[\"key\"], ticket[\"expires\"])):\n        raise PermissionError(\"invalid signature\")\n    OBJECTS[ticket[\"key\"]] = data\n\ndef head(key, size=16):                    # read the first bytes without downloading the file\n    return OBJECTS[key][:size] if key in OBJECTS else None\n"
+    },
+    "checks": "from fastapi.testclient import TestClient\nfrom app.samples import FAKE, JPEG\nfrom app.storage import put\nc = TestClient(app, raise_server_exceptions=False)\nH = {\"X-Office\": \"1\"}\ndef send(data=JPEG):\n    t = c.post(\"/listings/7/photos/upload\", headers=H).json(); put(t, data); return t[\"key\"], c.post(\"/listings/7/photos\", json={\"key\": t[\"key\"]}, headers=H)\nt0 = c.post(\"/listings/7/photos/upload\", headers=H)\nT(\"تذكرة 201 جوه فولدر الإعلان\", lambda: t0.status_code == 201 and t0.json()[\"key\"].startswith(\"listings/7/\") and len(t0.json()[\"key\"]) > 25)\nT(\"تأكيد قبل الرفع 409\", lambda: c.post(\"/listings/7/photos\", json={\"key\": t0.json()[\"key\"]}, headers=H).status_code == 409)\nk1, r1 = send(); k2, r2 = send()\nT(\"رفع وتأكيد 201\", lambda: r1.status_code == 201 and r2.status_code == 201)\nT(\"القايمة العامة بالترتيب\", lambda: c.get(\"/listings/7/photos\").json() == [k1, k2])\nkf, rf = send(FAKE)\nT(\"مش صورة 415 واتمسحت\", lambda: rf.status_code == 415 and kf not in OBJECTS and len(PHOTOS[7]) == 2)\nT(\"مفتاح فولدر تاني 422\", lambda: c.post(\"/listings/7/photos\", json={\"key\": \"listings/8/x.jpg\"}, headers=H).status_code == 422)\nT(\"إعادة ترتيب\", lambda: c.put(\"/listings/7/photos/order\", json={\"keys\": [k2, k1]}, headers=H).status_code in (200, 204) and c.get(\"/listings/7/photos\").json() == [k2, k1])\nT(\"ترتيب ناقص 422\", lambda: c.put(\"/listings/7/photos/order\", json={\"keys\": [k2]}, headers=H).status_code == 422)\nT(\"مكتب تاني 404\", lambda: c.post(\"/listings/7/photos/upload\", headers={\"X-Office\": \"2\"}).status_code == 404)",
+    "checkLabels": {
+     "تذكرة 201 جوه فولدر الإعلان": "The ticket gives 201 inside the listing's folder",
+     "تأكيد قبل الرفع 409": "Confirming before uploading gives 409",
+     "رفع وتأكيد 201": "Upload and confirm gives 201",
+     "القايمة العامة بالترتيب": "The public list is in order",
+     "مش صورة 415 واتمسحت": "Not a picture gives 415 and it was deleted",
+     "مفتاح فولدر تاني 422": "A key from another folder gives 422",
+     "إعادة ترتيب": "Reordering",
+     "ترتيب ناقص 422": "An incomplete order gives 422",
+     "مكتب تاني 404": "Another office gives 404"
+    },
+    "solution": "import secrets\nfrom typing import Annotated\nfrom fastapi import Depends, FastAPI, Header, HTTPException\nfrom pydantic import BaseModel\nfrom app.storage import OBJECTS, head, presign\n\napp = FastAPI()\nOWNERS = {7: 1, 8: 2}\nPHOTOS: dict[int, list[str]] = {7: [], 8: []}\n\ndef is_image(data: bytes) -> bool:\n    return data.startswith((b\"\\x89PNG\\r\\n\\x1a\\n\", b\"\\xff\\xd8\\xff\")) or (data[:4] == b\"RIFF\" and data[8:12] == b\"WEBP\")\n\ndef owned(listing_id: int, x_office: Annotated[int, Header()]) -> int:\n    if OWNERS.get(listing_id) != x_office:\n        raise HTTPException(404, \"Listing not found\")\n    return listing_id\n\nOwnId = Annotated[int, Depends(owned)]\n\nclass KeyIn(BaseModel):\n    key: str\n\nclass OrderIn(BaseModel):\n    keys: list[str]\n\n@app.post(\"/listings/{listing_id}/photos/upload\", status_code=201)\ndef start_upload(listing_id: OwnId):\n    return presign(f\"listings/{listing_id}/{secrets.token_hex(16)}\")\n\n@app.post(\"/listings/{listing_id}/photos\", status_code=201)\ndef confirm(listing_id: OwnId, data: KeyIn):\n    if not data.key.startswith(f\"listings/{listing_id}/\"):\n        raise HTTPException(422, \"Key does not belong to this listing\")\n    first = head(data.key)\n    if first is None:\n        raise HTTPException(409, \"The photo is not uploaded yet\")\n    if not is_image(first):\n        del OBJECTS[data.key]\n        raise HTTPException(415, \"File is not an image\")\n    if data.key not in PHOTOS[listing_id]:\n        PHOTOS[listing_id].append(data.key)\n    return {\"key\": data.key}\n\n@app.put(\"/listings/{listing_id}/photos/order\", status_code=204)\ndef reorder(listing_id: OwnId, data: OrderIn):\n    if sorted(data.keys) != sorted(PHOTOS[listing_id]):\n        raise HTTPException(422, \"Send all the photos\")\n    PHOTOS[listing_id] = data.keys\n\n@app.get(\"/listings/{listing_id}/photos\")\ndef photos(listing_id: int) -> list[str]:\n    return PHOTOS.get(listing_id, [])",
+    "hints": [
+     {
+      "ar": "المفتاح: `f\"listings/{listing_id}/{secrets.token_hex(16)}\"`",
+      "en": "The key: `f\"listings/{listing_id}/{secrets.token_hex(16)}\"`"
+     },
+     {
+      "ar": "ترتيب فحوص التأكيد: الفولدر 422، موجود؟ 409، صورة؟ 415.",
+      "en": "The order of checks when confirming: folder 422, exists? 409, a picture? 415."
+     },
+     {
+      "ar": "`listing_id: OwnId` بتعمل فحص الملكية لوحدها في كل كتابة.",
+      "en": "`listing_id: OwnId` does the ownership check by itself in every write."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "شركة شحن: المكتب يطبع البوليصة (التوقيع) ويحدد الرف. إنت تودّي الطرد للمخزن بنفسك. وبعدين المكتب يبعت حد يفتح طرف الصندوق ويتأكد إنه مش فاضي ولا مفخخ قبل ما يسجّله.",
+     "en": "A shipping company: the office prints the waybill (the signature) and picks the shelf. You take the parcel to the warehouse yourself. Then the office sends someone to open a corner of the box and check that it is neither empty nor trapped before recording it."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه السيرفر هو اللي بيختار المفتاح؟",
+     "en": "Why does the server choose the key?"
+    },
+    "options": [
+     {
+      "ar": "عشان يبقى قصير",
+      "en": "To keep it short"
+     },
+     {
+      "ar": "عشان العميل ما يكتبش فوق صورة مكتب تاني",
+      "en": "So the client cannot overwrite another office's photo"
+     },
+     {
+      "ar": "R2 بتطلبه",
+      "en": "R2 requires it"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "المكان جزء من الصلاحية.",
+     "en": "The place is part of the permission."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "دورة رفع كاملة آمنة وخفيفة.",
+     "en": "A complete upload cycle that is safe and light."
+    },
+    "inYourProject": {
+     "ar": "نفس الدورة على R2 الحقيقي في AqarFinder، والكود في المهمة.",
+     "en": "The same cycle on the real R2 in AqarFinder, with the code in the mission."
+    },
+    "next": {
+     "ar": "اختبار معرض الصور.",
+     "en": "The gallery test."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic"
+   ],
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-14-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "شعار المكتب",
+    "en": "Office logo"
+   },
+   "task": {
+    "ar": "`PUT /office/logo` يستقبل `file`:\n- PNG بس (بالتوقيع)، وغيره 415\n- 3000 بايت بحد أقصى، وأكبر 413\n- **مربع** ومن 128 لـ 1024 بكسل، غير كده 422 (الأبعاد في البايتات 16 لـ 24)\n- سليم: 200 و`{\"url\": \"/logos/<hash>.png\"}` والـ hash أول 16 حرف من sha256، ويتخزن في `LOGOS` بنفس الاسم. نفس الصورة = نفس الرابط",
+    "en": "`PUT /office/logo` takes `file`:\n- PNG only (by signature), anything else 415\n- 3000 bytes at most, larger gives 413\n- **square**, from 128 to 1024 pixels, otherwise 422 (the dimensions are in bytes 16 to 24)\n- valid: 200 and `{\"url\": \"/logos/<hash>.png\"}`, where hash is the first 16 letters of the sha256. It is stored in `LOGOS` under the same name. The same picture = the same link"
+   },
+   "starter": "import hashlib\nfrom fastapi import FastAPI, HTTPException, UploadFile\n\napp = FastAPI()\nLOGOS: dict[str, bytes] = {}\n\n@app.put(\"/office/logo\")\nasync def set_logo(file: UploadFile):\n    return {}",
+   "files": {
+    "app/samples.py": "# tiny test images: the real first bytes of each type\ndef png(width=1200, height=800, extra=2000):\n    number = lambda n: n.to_bytes(4, \"big\")\n    head = b\"\\x89PNG\\r\\n\\x1a\\n\" + number(13) + b\"IHDR\" + number(width) + number(height)\n    return head + b\"\\x08\\x02\\x00\\x00\\x00\" + b\"\\x00\" * extra\n\nJPEG = b\"\\xff\\xd8\\xff\\xe0\" + b\"\\x00\\x10JFIF\" + b\"\\x00\" * 2000\nWEBP = b\"RIFF\" + b\"\\x24\\x00\\x00\\x00\" + b\"WEBPVP8 \" + b\"\\x00\" * 2000\nFAKE = b\"<script>alert('hi')</script>\"\n"
+   },
+   "checks": "from fastapi.testclient import TestClient\nfrom app.samples import FAKE, JPEG, png\nc = TestClient(app, raise_server_exceptions=False)\nLOGOS.clear()\nup = lambda d: c.put(\"/office/logo\", files={\"file\": (\"logo.png\", d, \"image/png\")})\ngood = png(512, 512, 500)\nT(\"سليم 200\", lambda: up(good).status_code == 200)\nT(\"الرابط من البصمة\", lambda: up(good).json()[\"url\"] == \"/logos/\" + hashlib.sha256(good).hexdigest()[:16] + \".png\")\nT(\"نفس الصورة مرة واحدة\", lambda: len(LOGOS) == 1)\nT(\"JPEG مرفوض\", lambda: up(JPEG).status_code == 415)\nT(\"سكريبت مرفوض\", lambda: up(FAKE).status_code == 415)\nT(\"كبير 413\", lambda: up(png(512, 512, 5000)).status_code == 413)\nT(\"مش مربع 422\", lambda: up(png(512, 300, 100)).status_code == 422)\nT(\"صغير وكبير 422\", lambda: up(png(64, 64, 100)).status_code == 422 and up(png(2048, 2048, 100)).status_code == 422)\nT(\"على الحدود\", lambda: up(png(128, 128, 100)).status_code == 200 and up(png(1024, 1024, 100)).status_code == 200)",
+   "checkLabels": {
+    "سليم 200": "Valid gives 200",
+    "الرابط من البصمة": "The link comes from the fingerprint",
+    "نفس الصورة مرة واحدة": "The same picture is stored once",
+    "JPEG مرفوض": "JPEG is refused",
+    "سكريبت مرفوض": "A script is refused",
+    "كبير 413": "Too large gives 413",
+    "مش مربع 422": "Not square gives 422",
+    "صغير وكبير 422": "Too small and too big give 422",
+    "على الحدود": "At the limits"
+   },
+   "solution": "import hashlib\nfrom fastapi import FastAPI, HTTPException, UploadFile\n\napp = FastAPI()\nLOGOS: dict[str, bytes] = {}\nMAX = 3000\n\n@app.put(\"/office/logo\")\nasync def set_logo(file: UploadFile):\n    data = await file.read(MAX + 1)\n    if len(data) > MAX:\n        raise HTTPException(413, \"Logo is too large\")\n    if not data.startswith(b\"\\x89PNG\\r\\n\\x1a\\n\"):\n        raise HTTPException(415, \"Logo must be a PNG\")\n    width = int.from_bytes(data[16:20], \"big\")\n    height = int.from_bytes(data[20:24], \"big\")\n    if width != height or not 128 <= width <= 1024:\n        raise HTTPException(422, \"Logo must be square, 128 to 1024\")\n    name = hashlib.sha256(data).hexdigest()[:16] + \".png\"\n    LOGOS[name] = data\n    return {\"url\": f\"/logos/{name}\"}",
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-14-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "عامل النضافة",
+    "en": "The cleaner"
+   },
+   "task": {
+    "ar": "اكتب `clean(bucket, used, now)`:\n- `bucket` قاموس المفتاح ووقت الرفع، و`used` مجموعة المفاتيح اللي ليها صف\n- امسح من `bucket` اليتيم اللي عمره 24 ساعة أو أكتر، **وبحد أقصى 3 في المرة** (الأقدم الأول)\n- النسخ المشتقة زي `a.jpg@thumb` و`a.jpg@card` تعتبر مستخدمة لو `a.jpg` مستخدمة\n- رجّع لستة اللي اتمسح بالترتيب",
+    "en": "Write `clean(bucket, used, now)`:\n- `bucket` is a dictionary of key and upload time, and `used` is the set of keys that have a row\n- delete from `bucket` orphans that are 24 hours old or more, **3 at most each time** (oldest first)\n- derived versions such as `a.jpg@thumb` and `a.jpg@card` count as used if `a.jpg` is used\n- return the list of what was deleted, in order"
+   },
+   "starter": "from datetime import UTC, datetime, timedelta\n\ndef clean(bucket: dict, used: set, now: datetime) -> list[str]:\n    return []\n\nnow = datetime(2040, 1, 10, tzinfo=UTC)\nbucket = {\"a.jpg\": now - timedelta(days=9), \"b.jpg\": now - timedelta(days=2)}\nprint(clean(bucket, {\"a.jpg\"}, now))",
+   "checks": "N = datetime(2040, 1, 10, tzinfo=UTC); H = lambda h: N - timedelta(hours=h)\ndef run(b, u): b = dict(b); r = clean(b, u, N); return r, sorted(b)\nT(\"اليتيم القديم يتمسح\", lambda: run({\"a\": H(99), \"b\": H(48)}, {\"a\"}) == ([\"b\"], [\"a\"]))\nT(\"الجديد يفضل\", lambda: run({\"a\": H(23)}, set()) == ([], [\"a\"]))\nT(\"24 ساعة بالظبط يتمسح\", lambda: run({\"a\": H(24)}, set())[0] == [\"a\"])\nT(\"المشتقات محمية\", lambda: run({\"a.jpg\": H(99), \"a.jpg@thumb\": H(99), \"z.jpg@card\": H(99)}, {\"a.jpg\"})[0] == [\"z.jpg@card\"])\nT(\"3 بس والأقدم الأول\", lambda: run({\"n1\": H(30), \"n2\": H(90), \"n3\": H(60), \"n4\": H(80)}, set()) == ([\"n2\", \"n4\", \"n3\"], [\"n1\"]))\nT(\"مخزن فاضي\", lambda: run({}, set()) == ([], []))",
+   "checkLabels": {
+    "اليتيم القديم يتمسح": "An old orphan is deleted",
+    "الجديد يفضل": "A new one stays",
+    "24 ساعة بالظبط يتمسح": "Exactly 24 hours is deleted",
+    "المشتقات محمية": "Derived versions are protected",
+    "3 بس والأقدم الأول": "Only 3, oldest first",
+    "مخزن فاضي": "An empty bucket"
+   },
+   "solution": "from datetime import UTC, datetime, timedelta\n\ndef clean(bucket: dict, used: set, now: datetime) -> list[str]:\n    limit = now - timedelta(days=1)\n    orphans = [\n        key for key, uploaded in bucket.items()\n        if key.split(\"@\")[0] not in used and uploaded <= limit\n    ]\n    orphans.sort(key=lambda key: bucket[key])\n    removed = orphans[:3]\n    for key in removed:\n        del bucket[key]\n    return removed\n\nnow = datetime(2040, 1, 10, tzinfo=UTC)\nbucket = {\"a.jpg\": now - timedelta(days=9), \"b.jpg\": now - timedelta(days=2)}\nprint(clean(bucket, {\"a.jpg\"}, now))",
+   "verifiedOn": "cpython"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "صور AqarFinder على R2 بأمان",
+   "en": "AqarFinder photos on R2, safely"
+  },
+  "why": {
+   "ar": "على bucket تجريبي منفصل.",
+   "en": "On a separate test bucket."
+  },
+  "steps": [
+   {
+    "ar": "من Cloudflare اعمل bucket اسمه `aqar-learn` ومفتاح API صلاحيته على الـ bucket ده **بس**.",
+    "en": "In Cloudflare create a bucket called `aqar-learn` and an API key whose permission covers **only** that bucket."
+   },
+   {
+    "ar": "ركّب `storage.py` اللي تحت، وضيف CORS للـ bucket يسمح بـ PUT من موقعك.",
+    "en": "Set up the `storage.py` below and add a CORS rule to the bucket that allows PUT from your site."
+   },
+   {
+    "ar": "نزّل صورة منشورة على صفحة مكتب، وافحصها: `exiftool` أو افتحها في Preview واضغط Inspector. فيها GPS؟",
+    "en": "Download a picture published on an office page and inspect it: use `exiftool`, or open it in Preview and press Inspector. Does it have GPS?"
+   },
+   {
+    "ar": "شغّل `make_variants` على 3 صور حقيقية وقارن الحجم قبل وبعد.",
+    "en": "Run `make_variants` on 3 real pictures and compare the sizes before and after."
+   }
+  ],
+  "question": {
+   "ar": "لقيت GPS في صورة منشورة؟ والحجم نزل كام في المية؟",
+   "en": "Did you find GPS in a published picture? And by what percentage did the size drop?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "app/storage.py",
+     "en": "app/storage.py"
+    },
+    "code": "import boto3\nfrom botocore.config import Config\n\nfrom app.settings import settings\n\ns3 = boto3.client(\n    \"s3\",\n    endpoint_url=f\"https://{settings.r2_account_id}.r2.cloudflarestorage.com\",\n    aws_access_key_id=settings.r2_access_key_id,\n    aws_secret_access_key=settings.r2_secret_access_key.get_secret_value(),\n    region_name=\"auto\",\n    config=Config(signature_version=\"s3v4\"),\n)\n\ndef upload_url(key: str, content_type: str) -> str:\n    return s3.generate_presigned_url(\n        \"put_object\",\n        Params={\"Bucket\": settings.r2_bucket, \"Key\": key, \"ContentType\": content_type},\n        ExpiresIn=300,\n    )\n",
+    "language": "py"
+   },
+   {
+    "title": {
+     "ar": "النسخ بـ Pillow",
+     "en": "Versions with Pillow"
+    },
+    "code": "from io import BytesIO\n\nfrom PIL import Image, ImageOps\n\nImage.MAX_IMAGE_PIXELS = 50_000_000\n\ndef make_variants(data: bytes) -> dict[int, bytes]:\n    image = Image.open(BytesIO(data))\n    image = ImageOps.exif_transpose(image).convert(\"RGB\")\n    result = {}\n    for box in (320, 800, 1920):\n        copy = image.copy()\n        copy.thumbnail((box, box))\n        out = BytesIO()\n        copy.save(out, \"WEBP\", quality=80)   # no exif = no GPS\n        result[box] = out.getvalue()\n    return result\n",
+    "language": "py"
+   },
+   {
+    "title": {
+     "ar": "التثبيت",
+     "en": "Installing"
+    },
+    "code": "uv add boto3 pillow python-multipart",
+    "language": "sh"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "Cloudflare R2: Presigned URLs",
+   "url": "https://developers.cloudflare.com/r2/api/s3/presigned-urls/"
+  },
+  {
+   "title": "OWASP: File Upload",
+   "url": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html"
+  }
+ ]
+}

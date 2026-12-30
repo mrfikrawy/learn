@@ -1,0 +1,694 @@
+{
+ "n": 15,
+ "title": {
+  "ar": "المصعد السريع",
+  "en": "The express lift"
+ },
+ "topics": {
+  "ar": "Caching وRedis وETag",
+  "en": "Caching, Redis and ETag"
+ },
+ "ships": {
+  "ar": "صفحة مكتب أسرع عشر مرات",
+  "en": "An office page ten times faster"
+ },
+ "story": {
+  "ar": "البرج اتزحم. نفس صفحة المكتب بتتطلب ألف مرة في الساعة، والسيرفر كل مرة ينزل الخزنة، يفتحها، ويطلع نفس الورقة. محتاجين مصعد سريع: صورة من الورقة على مكتب الاستقبال، وقاعدة واضحة إمتى تتبدّل.",
+  "en": "The tower is crowded. The same office page is requested a thousand times an hour, and each time the server goes down to the vault, opens it, and brings up the same sheet. You need an express lift: a copy of the sheet at the reception desk, and a clear rule for when to replace it."
+ },
+ "lessons": [
+  {
+   "id": "py-15-1",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "ذاكرة لها تاريخ صلاحية",
+    "en": "Memory with an expiry date"
+   },
+   "goal": {
+    "ar": "تاني طلب يرجع في صفر بدل 300 ملي ثانية.",
+    "en": "The second request comes back in zero instead of 300 milliseconds."
+   },
+   "explain": {
+    "ar": "الـ **cache** نتيجة محفوظة عشان متحسبهاش تاني. قبل ما تستخدمه اسأل:\n\n- بتتقري أكتر ما بتتكتب؟ صفحة المكتب آه، رصيد حساب لأ\n- لو طلعت قديمة دقيقة، حد هيتضرر؟\n\nالـ **TTL** (مدة الصلاحية) هي شبكة الأمان: حتى لو نسيت تمسح، هتتجدد لوحدها.\n\nوالمفتاح لازم فيه **كل** حاجة بتغيّر النتيجة: المكتب، والصفحة، واللغة. نسيت واحدة؟ عميل هيشوف صفحة غيره. دي أخطر غلطة في الموضوع كله.\n\nالذاكرة اللي جوه بايثون كويسة لعملية واحدة. أول ما يبقى عندك نسختين من السيرفر، محتاج مكان مشترك: Redis، الدرس الجاي.",
+    "en": "A **cache** is a saved result, so you do not calculate it again. Before you use one, ask:\n\n- is it read far more than it is written? An office page yes, an account balance no\n- if it is a minute old, does anyone get hurt?\n\nThe **TTL** (how long it lives) is the safety net: even if you forget to clear it, it renews itself.\n\nAnd the key must include **everything** that changes the result: the office, the page and the language. Forgot one? A customer sees someone else's page. That is the most dangerous mistake in the whole topic.\n\nMemory inside Python is fine for one process. Once you have two copies of the server you need a shared place: Redis, the next lesson."
+   },
+   "compare": {
+    "swift": "let cache = NSCache<NSString, Page>()\ncache.object(forKey: key)",
+    "python": "cache[key] = (expires_at, value)"
+   },
+   "demo": {
+    "code": "import time\nfrom lab import seconds\n\ndef load_office(slug):\n    time.sleep(0.3)                 # a slow query\n    return {\"slug\": slug, \"ads\": 40}\n\ncache = {}\n\ndef cached_office(slug, ttl=60):\n    hit = cache.get(slug)\n    if hit and hit[0] > time.monotonic():\n        return hit[1]\n    value = load_office(slug)\n    cache[slug] = (time.monotonic() + ttl, value)\n    return value\n\nfirst = seconds(cached_office, \"almadar\")\nsecond = seconds(cached_office, \"almadar\")\nprint(f\"first call: {first * 1000:.0f}ms\")\nprint(f\"second call: {second * 1000:.0f}ms\")\n\ntime.sleep(61)\nthird = seconds(cached_office, \"almadar\")\nprint(f\"after a minute: {third * 1000:.0f}ms\")",
+    "language": "python",
+    "steppable": true,
+    "preview": {
+     "type": "bars",
+     "expression": "[(\"أول مرة\", round(first * 1000), \"ms\"), (\"تاني مرة\", round(second * 1000), \"ms\"), (\"بعد الصلاحية\", round(third * 1000), \"ms\")]"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب ديكوريتور `cached(ttl)` لأي دالة:\n- المفتاح من **كل** المدخلات (العادية والمسمّاة)\n- بعد `ttl` ثانية يحسب من جديد\n- `func.clear()` تفضّي الذاكرة\n- لو الدالة رمت خطأ، متتخزنش",
+     "en": "Write a decorator `cached(ttl)` for any function:\n- the key is made from **all** the inputs (positional and named)\n- after `ttl` seconds it calculates again\n- `func.clear()` empties the memory\n- if the function raised an error, do not store it"
+    },
+    "starter": "import time\nfrom functools import wraps\n\ndef cached(ttl):\n    def decorator(func):\n        return func\n    return decorator\n\ncalls = []\n\n@cached(ttl=60)\ndef search(area, page=1):\n    calls.append((area, page))\n    time.sleep(0.2)\n    return f\"{area} page {page}\"\n\nsearch(\"Hawally\")\nsearch(\"Hawally\")\nprint(search(\"Hawally\", page=2), len(calls))",
+    "checks": "from lab import advance\nn = []\n@cached(ttl=60)\ndef f(a, b=0):\n    n.append(1)\n    if a == \"bad\": raise ValueError(\"x\")\n    return None if a == \"none\" else (a, b)\nf(1); f(1)\nT(\"تاني نداء من الذاكرة\", lambda: len(n) == 1)\nT(\"مدخل مختلف حساب جديد\", lambda: f(1, b=2) == (1, 2) and len(n) == 2)\nT(\"النتيجة صح من الذاكرة\", lambda: f(1, b=2) == (1, 2) and len(n) == 2)\ndef exp(): k = len(n); advance(seconds=61); f(1); return len(n) - k\nT(\"بعد الصلاحية يحسب تاني\", lambda: exp() == 1)\ndef none(): k = len(n); f(\"none\"); f(\"none\"); return len(n) - k\nT(\"نتيجة None بتتخزن كمان\", lambda: none() == 1, \"افحص وجود المفتاح مش قيمة النتيجة\")\ndef bad():\n    k = len(n)\n    for _ in range(2):\n        try: f(\"bad\")\n        except ValueError: pass\n    return len(n) - k\nT(\"الخطأ ما بيتخزنش\", lambda: bad() == 2)\ndef clr(): k = len(n); f(1); f.clear(); f(1); return len(n) - k\nT(\"clear شغالة\", lambda: clr() == 1)",
+    "checkLabels": {
+     "تاني نداء من الذاكرة": "The second call comes from memory",
+     "مدخل مختلف حساب جديد": "A different input is a new calculation",
+     "النتيجة صح من الذاكرة": "The result from memory is right",
+     "بعد الصلاحية يحسب تاني": "After it expires it computes again",
+     "نتيجة None بتتخزن كمان": "A None result is stored too",
+     "افحص وجود المفتاح مش قيمة النتيجة": "Check that the key exists, not the value of the result",
+     "الخطأ ما بيتخزنش": "An error is not stored",
+     "clear شغالة": "clear works"
+    },
+    "solution": "import time\nfrom functools import wraps\n\ndef cached(ttl):\n    def decorator(func):\n        store = {}\n\n        @wraps(func)\n        def wrapper(*args, **kwargs):\n            key = (args, tuple(sorted(kwargs.items())))\n            if key in store:\n                expires, value = store[key]\n                if expires > time.monotonic():\n                    return value\n            value = func(*args, **kwargs)\n            store[key] = (time.monotonic() + ttl, value)\n            return value\n\n        wrapper.clear = store.clear\n        return wrapper\n    return decorator\n\ncalls = []\n\n@cached(ttl=60)\ndef search(area, page=1):\n    calls.append((area, page))\n    time.sleep(0.2)\n    return f\"{area} page {page}\"\n\nsearch(\"Hawally\")\nsearch(\"Hawally\")\nprint(search(\"Hawally\", page=2), len(calls))",
+    "hints": [
+     {
+      "ar": "نفس شكل ديكوريتور الأسبوع 4: دالة جوه دالة جوه دالة.",
+      "en": "The same shape as the decorator from week 4: a function inside a function inside a function."
+     },
+     {
+      "ar": "المفتاح: `(args, tuple(sorted(kwargs.items())))`",
+      "en": "The key: `(args, tuple(sorted(kwargs.items())))`"
+     },
+     {
+      "ar": "`wrapper.clear = store.clear`",
+      "en": "`wrapper.clear = store.clear`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "كوباية شاي على المكتب: بدل ما تقوم المطبخ مع كل رشفة. بس بعد ساعة بتبرد، فتعمل غيرها (TTL). ولو كتبت على كل الكوبايات \"شاي\" من غير أسماء، هتشرب من كوباية زميلك (المفتاح الناقص).",
+     "en": "A cup of tea on your desk, instead of walking to the kitchen for every sip. But after an hour it goes cold, so you make another (TTL). And if every cup is labelled \"tea\" with no names, you will drink from a colleague's cup (the incomplete key)."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "خزّنت `/me` بمفتاح `\"me\"` لكل الناس. إيه اللي هيحصل؟",
+     "en": "You cached `/me` under the key `\"me\"` for everyone. What happens?"
+    },
+    "options": [
+     {
+      "ar": "أسرع",
+      "en": "Faster"
+     },
+     {
+      "ar": "مستخدم يشوف بيانات مستخدم تاني",
+      "en": "One user sees another user's data"
+     },
+     {
+      "ar": "يقع",
+      "en": "It crashes"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "رقم المستخدم لازم في المفتاح، أو متخزنش الحاجات الشخصية أصلًا.",
+     "en": "The user's number has to be in the key, or do not cache personal things at all."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "TTL والمفتاح الكامل وديكوريتور cached.",
+     "en": "TTL, the complete key, and the cached decorator."
+    },
+    "inYourProject": {
+     "ar": "إعدادات المكتب ولستة المناطق في AqarFinder بتتغير نادرًا، مرشحين ممتازين.",
+     "en": "An office's settings and the list of areas in AqarFinder rarely change: excellent candidates."
+    },
+    "next": {
+     "ar": "ذاكرة مشتركة بين كل النسخ: Redis.",
+     "en": "Memory shared by every copy: Redis."
+    }
+   },
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-15-2",
+   "kind": "code",
+   "minutes": 11,
+   "title": {
+    "ar": "Redis: أول تعارف",
+    "en": "Redis: first meeting"
+   },
+   "goal": {
+    "ar": "عدّاد زوار فريدين وترتيب أكتر الإعلانات مشاهدة.",
+    "en": "A counter for unique visitors and a ranking of the most viewed listings."
+   },
+   "explain": {
+    "ar": "**Redis** قاموس كبير في الرام، بره بايثون، وكل نسخ السيرفر شايفاه. وكل نوع قيمة ليه أوامره:\n\n- نص ورقم: `SET` و`GET` و`INCR`، و`ex=60` صلاحية\n- مجموعة: `SADD` بترجّع 1 لو جديد و0 لو موجود، ممتازة للزوار الفريدين\n- مجموعة مرتبة: `ZINCRBY` و`ZREVRANGE`، لوحة الأوائل جاهزة\n\nسمّي المفاتيح بنظام: `aqar:views:2040-01-05:7`. وأي مفتاح مؤقت لازم `EXPIRE`، وإلا الرام هتتملي ببطء ومتعرفش ليه.\n\nRedis سريع لأنه في الرام، فمتعاملوش كخزنة. اللي لو ضاع هتزعل عليه مكانه PostgreSQL.",
+    "en": "**Redis** is a big dictionary in memory, outside Python, that every copy of the server can see. Each type of value has its own commands:\n\n- text and numbers: `SET`, `GET` and `INCR`, with `ex=60` for expiry\n- a set: `SADD` returns 1 if it is new and 0 if it was there, excellent for unique visitors\n- a sorted set: `ZINCRBY` and `ZREVRANGE`, a ready-made leaderboard\n\nName keys with a system: `aqar:views:2040-01-05:7`. And any temporary key needs an `EXPIRE`, or the memory slowly fills up and you never know why.\n\nRedis is fast because it lives in memory, so do not treat it like a vault. Whatever you would be sad to lose belongs in PostgreSQL."
+   },
+   "compare": {
+    "swift": "// UserDefaults on a server:\n// shared, with expiry and counters",
+    "python": "r = redis.Redis.from_url(URL,\n    decode_responses=True)\nr.set(\"k\", \"v\", ex=60)"
+   },
+   "demo": {
+    "code": "import redis\n\nr = redis.Redis.from_url(\"redis://localhost:6379/0\", decode_responses=True)\n\nr.set(\"aqar:hello\", \"hello\", ex=60)\nprint(r.get(\"aqar:hello\"), \"| expires in:\", r.ttl(\"aqar:hello\"), \"seconds\")\n\nfor _ in range(3):\n    r.incr(\"aqar:hits\")\nprint(\"counter:\", r.get(\"aqar:hits\"))\n\nprint(\"is sara new?\", r.sadd(\"aqar:seen:7\", \"sara\"))\nprint(\"sara again?\", r.sadd(\"aqar:seen:7\", \"sara\"))\n\nfor listing, views in [(\"7\", 12), (\"9\", 30), (\"4\", 5)]:\n    r.zincrby(\"aqar:top\", views, listing)\nprint(\"top:\", r.zrevrange(\"aqar:top\", 0, 1, withscores=True))",
+    "language": "python",
+    "steppable": true
+   },
+   "exercise": {
+    "task": {
+     "ar": "اكتب:\n- `track(day, listing_id, visitor)`: المشاهدة تتحسب **مرة واحدة** لكل زائر في اليوم. وكل المفاتيح تنتهي بعد يومين\n- `top(day, n=3)`: لستة `(listing_id, views)` والاتنين int، الأعلى الأول",
+     "en": "Write:\n- `track(day, listing_id, visitor)`: a view counts **once** per visitor per day. All keys expire after two days\n- `top(day, n=3)`: a list of `(listing_id, views)`, both int, highest first"
+    },
+    "starter": "import redis\n\nr = redis.Redis.from_url(\"redis://localhost:6379/0\", decode_responses=True)\n\ndef track(day: str, listing_id: int, visitor: str) -> None:\n    r.incr(f\"aqar:views:{day}:{listing_id}\")\n\ndef top(day: str, n: int = 3) -> list[tuple[int, int]]:\n    return []\n\nfor listing, visitor in [(7, \"a\"), (7, \"b\"), (7, \"a\"), (9, \"a\")]:\n    track(\"2040-01-05\", listing, visitor)\nprint(top(\"2040-01-05\"))",
+    "checks": "from lab import advance\nr.flushdb()\nfor l, v in [(7, \"a\"), (7, \"b\"), (7, \"a\"), (9, \"a\"), (4, \"a\"), (4, \"b\"), (4, \"c\"), (7, \"b\")]: track(\"D1\", l, v)\nT(\"الزائر المكرر مرة واحدة\", lambda: top(\"D1\") == [(4, 3), (7, 2), (9, 1)], \"if r.sadd(key, visitor): ...\")\nT(\"n بتحدد العدد\", lambda: top(\"D1\", 1) == [(4, 3)])\nT(\"الأنواع أرقام\", lambda: all(type(x) is int for row in top(\"D1\") for x in row))\ndef other(): track(\"D2\", 7, \"a\"); return top(\"D2\")\nT(\"كل يوم لوحده\", lambda: other() == [(7, 1)])\nT(\"يوم فاضي\", lambda: top(\"D9\") == [])\nT(\"كل المفاتيح ليها صلاحية\", lambda: all(0 < r.ttl(k) <= 2 * 86400 for k in r.keys(\"*\")), \"r.expire للمفتاحين\")\ndef gone(): advance(days=2, seconds=5); return r.keys(\"*\")\nT(\"بعد يومين الرام نضيفة\", lambda: gone() == [])",
+    "checkLabels": {
+     "الزائر المكرر مرة واحدة": "A repeat visitor counts once",
+     "n بتحدد العدد": "n sets the count",
+     "الأنواع أرقام": "The types are numbers",
+     "كل يوم لوحده": "Each day on its own",
+     "يوم فاضي": "An empty day",
+     "كل المفاتيح ليها صلاحية": "Every key has an expiry",
+     "r.expire للمفتاحين": "r.expire for both keys",
+     "بعد يومين الرام نضيفة": "After two days the memory is clean"
+    },
+    "solution": "import redis\n\nr = redis.Redis.from_url(\"redis://localhost:6379/0\", decode_responses=True)\nTWO_DAYS = 2 * 24 * 3600\n\ndef track(day: str, listing_id: int, visitor: str) -> None:\n    seen = f\"aqar:seen:{day}:{listing_id}\"\n    if r.sadd(seen, visitor):\n        r.expire(seen, TWO_DAYS)\n        board = f\"aqar:top:{day}\"\n        r.zincrby(board, 1, listing_id)\n        r.expire(board, TWO_DAYS)\n\ndef top(day: str, n: int = 3) -> list[tuple[int, int]]:\n    rows = r.zrevrange(f\"aqar:top:{day}\", 0, n - 1, withscores=True)\n    return [(int(listing), int(views)) for listing, views in rows]\n\nfor listing, visitor in [(7, \"a\"), (7, \"b\"), (7, \"a\"), (9, \"a\")]:\n    track(\"2040-01-05\", listing, visitor)\nprint(top(\"2040-01-05\"))",
+    "hints": [
+     {
+      "ar": "`if r.sadd(seen, visitor):` بيتنفذ للزائر الجديد بس.",
+      "en": "`if r.sadd(seen, visitor):` runs only for a new visitor."
+     },
+     {
+      "ar": "اللوحة: `r.zincrby(board, 1, listing_id)`، والقراية `r.zrevrange(board, 0, n - 1, withscores=True)`",
+      "en": "The board: `r.zincrby(board, 1, listing_id)`, and reading it: `r.zrevrange(board, 0, n - 1, withscores=True)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "سبورة بيضا في الصالة: أي حد معدّي يقدر يزوّد شرطة قدام اسم، والكل شايفها. سريعة جدًا، بس لو النور قطع ممكن تتمسح. عشان كده العقود في الخزنة، والأهداف على السبورة.",
+     "en": "A whiteboard in the hall: anyone passing can add a mark next to a name, and everyone sees it. Very fast, but if the power goes it may be wiped. That is why contracts are in the vault and goals are on the whiteboard."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه `INCR` أحسن من `GET` وبعدها `SET`؟",
+     "en": "Why is `INCR` better than `GET` followed by `SET`?"
+    },
+    "options": [
+     {
+      "ar": "أقصر",
+      "en": "Shorter"
+     },
+     {
+      "ar": "خطوة واحدة، فاتنين مع بعض ما يضيعوش على بعض",
+      "en": "It is one step, so two at once do not lose each other's count"
+     },
+     {
+      "ar": "مفيش فرق",
+      "en": "There is no difference"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "قراية + كتابة فيها سباق. INCR ذرّية.",
+     "en": "A read plus a write has a race. INCR is atomic."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "SET وINCR وSADD وZINCRBY وEXPIRE.",
+     "en": "SET, INCR, SADD, ZINCRBY and EXPIRE."
+    },
+    "inYourProject": {
+     "ar": "\"الأكثر مشاهدة هذا الأسبوع\" في صفحة مكتب، من غير ما تكتب في Neon مع كل زيارة.",
+     "en": "\"Most viewed this week\" on an office page, without writing to Neon on every visit."
+    },
+    "next": {
+     "ar": "نحط صفحة المكتب نفسها في Redis.",
+     "en": "Next: putting the office page itself in Redis."
+    }
+   },
+   "packages": [
+    "redis"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-15-3",
+   "kind": "code",
+   "minutes": 12,
+   "title": {
+    "ar": "cache-aside والمسح الصح",
+    "en": "cache-aside and clearing properly"
+   },
+   "goal": {
+    "ar": "صفحة سريعة وبتتحدّث أول ما المكتب يعدّل.",
+    "en": "A fast page that updates the moment the office edits it."
+   },
+   "explain": {
+    "ar": "النمط الأشهر **cache-aside**: دوّر في Redis، لقيت؟ رجّع. مالقيتش؟ هات من الداتابيز، وحط نسخة، ورجّع. وعند التعديل: **امسح** المفتاح ومتحاولش تحدّثه.\n\n3 مشاكل بتظهر في الإنتاج:\n\n- **الهجمة**: المفتاح انتهى و50 زائر دخلوا في نفس اللحظة، فـ 50 استعلام. الحل قفل: أول واحد بس يحسب (`SET key NX EX 10`)\n- **اللي مش موجود**: حد بيطلب مكتب وهمي مليون مرة. خزّن \"مش موجود\" لمدة قصيرة\n- **Redis وقع**: الـ cache تحسين مش أساس. امسك `redis.RedisError` وكمّل من الداتابيز",
+    "en": "The most common pattern is **cache-aside**: look in Redis. Found it? Return it. Not there? Get it from the database, keep a copy, and return it. On an edit: **delete** the key, and do not try to update it.\n\n3 problems show up in production:\n\n- **The stampede**: the key expired and 50 visitors came in at the same moment, so 50 queries. The answer is a lock: only the first one calculates (`SET key NX EX 10`)\n- **What does not exist**: someone requests an unknown office a million times. Cache \"not found\" for a short time\n- **Redis is down**: the cache is an improvement, not a foundation. Catch `redis.RedisError` and carry on from the database"
+   },
+   "demo": {
+    "code": "import asyncio\nimport redis\n\nr = redis.Redis(decode_responses=True)\ncalls = {\"n\": 0}\n\nasync def load_page():\n    calls[\"n\"] += 1\n    await asyncio.sleep(0.3)\n    return \"Almadar page\"\n\nasync def naive():\n    page = r.get(\"p1\")\n    if page is None:\n        page = await load_page()\n        r.set(\"p1\", page, ex=60)\n    return page\n\nasync def with_lock():\n    while True:\n        page = r.get(\"p2\")\n        if page is not None:\n            return page\n        if r.set(\"p2:lock\", \"1\", nx=True, ex=10):\n            page = await load_page()\n            r.set(\"p2\", page, ex=60)\n            r.delete(\"p2:lock\")\n            return page\n        await asyncio.sleep(0.05)\n\nasync def crowd(visit):\n    calls[\"n\"] = 0\n    await asyncio.gather(*[visit() for _ in range(50)])\n    return calls[\"n\"]\n\na = asyncio.run(crowd(naive))\nb = asyncio.run(crowd(with_lock))\nprint(\"50 visitors, no lock:\", a, \"queries\")\nprint(\"50 visitors, with a lock:\", b, \"queries\")",
+    "language": "python",
+    "steppable": true,
+    "preview": {
+     "type": "bars",
+     "expression": "[(\"من غير قفل\", a, \"استعلام\"), (\"بقفل\", b, \"استعلام\")]"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "كمّل `get_office` و`update_office`:\n- الموجود يتخزن JSON لمدة 300 ثانية، والوهمي يتخزن `null` لمدة 30\n- التعديل يكتب في `DB` **وبعدين** يمسح المفتاح\n- لو Redis واقع (`redis.RedisError`)، القراية والتعديل يكملوا عادي",
+     "en": "Complete `get_office` and `update_office`:\n- one that exists is stored as JSON for 300 seconds, and an unknown one is stored as `null` for 30\n- an edit writes to `DB` **and then** deletes the key\n- if Redis is down (`redis.RedisError`), reading and editing carry on normally"
+    },
+    "starter": "import json\nimport redis\n\nr = redis.Redis(decode_responses=True)\nDB = {\"almadar\": {\"name\": \"Almadar\", \"ads\": 4}}\nloads = []\n\ndef load(slug):\n    loads.append(slug)\n    return DB.get(slug)\n\ndef get_office(slug: str) -> dict | None:\n    return load(slug)\n\ndef update_office(slug: str, **changes) -> None:\n    DB[slug] = {**DB[slug], **changes}\n\nget_office(\"almadar\")\nprint(get_office(\"almadar\"), \"| database reads:\", len(loads))",
+    "checks": "from lab import advance\nr.flushdb(); loads.clear()\nget_office(\"almadar\"); get_office(\"almadar\")\nT(\"قراية واحدة من الداتابيز\", lambda: len(loads) == 1)\nT(\"نفس البيانات\", lambda: get_office(\"almadar\") == {\"name\": \"Almadar\", \"ads\": 4})\ndef upd(): update_office(\"almadar\", ads=5); return get_office(\"almadar\")[\"ads\"]\nT(\"التعديل بيظهر فورًا\", lambda: upd() == 5, \"r.delete(key) بعد الكتابة\")\ndef ghost(): k = len(loads); a = get_office(\"ghost\"); b = get_office(\"ghost\"); return a, b, len(loads) - k\nT(\"الوهمي بيتخزن\", lambda: ghost() == (None, None, 1), \"json.dumps(None) هي \\\"null\\\"\")\ndef ghost2(): k = len(loads); advance(seconds=31); get_office(\"ghost\"); return len(loads) - k\nT(\"بس لـ 30 ثانية\", lambda: ghost2() == 1)\nclass Dead:\n    def __getattr__(self, n):\n        def boom(*a, **k): raise redis.ConnectionError(\"down\")\n        return boom\ndef dead():\n    global r\n    old, r = r, Dead()\n    try: a = get_office(\"almadar\")[\"ads\"]; update_office(\"almadar\", ads=9); return a, get_office(\"almadar\")[\"ads\"]\n    finally: r = old\nT(\"Redis واقع والموقع شغال\", lambda: dead() == (5, 9), \"try/except redis.RedisError حوالين كل أمر\")",
+    "checkLabels": {
+     "قراية واحدة من الداتابيز": "A single read from the database",
+     "نفس البيانات": "The same data",
+     "التعديل بيظهر فورًا": "The edit shows at once",
+     "r.delete(key) بعد الكتابة": "r.delete(key) after the write",
+     "الوهمي بيتخزن": "An unknown one is cached",
+     "json.dumps(None) هي \"null\"": "json.dumps(None) is \"null\"",
+     "بس لـ 30 ثانية": "But only for 30 seconds",
+     "Redis واقع والموقع شغال": "Redis is down and the site works",
+     "try/except redis.RedisError حوالين كل أمر": "try/except redis.RedisError around every command"
+    },
+    "solution": "import json\nimport redis\n\nr = redis.Redis(decode_responses=True)\nDB = {\"almadar\": {\"name\": \"Almadar\", \"ads\": 4}}\nloads = []\n\ndef load(slug):\n    loads.append(slug)\n    return DB.get(slug)\n\ndef key_of(slug: str) -> str:\n    return f\"aqar:office:v1:{slug}\"\n\ndef get_office(slug: str) -> dict | None:\n    try:\n        saved = r.get(key_of(slug))\n        if saved is not None:\n            return json.loads(saved)\n    except redis.RedisError:\n        pass\n    office = load(slug)\n    try:\n        r.set(key_of(slug), json.dumps(office), ex=300 if office else 30)\n    except redis.RedisError:\n        pass\n    return office\n\ndef update_office(slug: str, **changes) -> None:\n    DB[slug] = {**DB[slug], **changes}\n    try:\n        r.delete(key_of(slug))\n    except redis.RedisError:\n        pass\n\nget_office(\"almadar\")\nprint(get_office(\"almadar\"), \"| database reads:\", len(loads))",
+    "hints": [
+     {
+      "ar": "`json.dumps(None)` بترجّع `\"null\"`، وده غير `None` بتاع \"مفيش مفتاح\".",
+      "en": "`json.dumps(None)` returns `\"null\"`, which is not the same as the `None` that means \"no such key\"."
+     },
+     {
+      "ar": "دالة `key_of(slug)` للمفتاح عشان القراية والمسح يستخدموا نفس الاسم.",
+      "en": "A function `key_of(slug)` for the key, so reading and deleting use the same name."
+     },
+     {
+      "ar": "3 أماكن محتاجين `except redis.RedisError: pass`",
+      "en": "3 places need `except redis.RedisError: pass`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "ورقة أسعار على باب المحل: لما السعر يتغير، أسلم حاجة **تشيل الورقة**. أول زبون يسأل، تكتب واحدة جديدة. لو حاولت تعدّل الرقم بالقلم وإنت مستعجل، هتبقى ورقة وغلط.",
+     "en": "A price sheet on the shop door: when the price changes, the safest thing is to **take the sheet down**. When the first customer asks, you write a new one. If you try to correct the number with a pen in a hurry, you end up with a sheet, and a wrong one."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "ليه بنمسح المفتاح بدل ما نكتب القيمة الجديدة فيه؟",
+     "en": "Why do we delete the key instead of writing the new value into it?"
+    },
+    "options": [
+     {
+      "ar": "كسل",
+      "en": "Laziness"
+     },
+     {
+      "ar": "تعديلين مع بعض ممكن يكتبوا بترتيب غلط ويفضل القديم",
+      "en": "Two edits at once may write in the wrong order and leave the old one"
+     },
+     {
+      "ar": "Redis ما بيعدّلش",
+      "en": "Redis cannot edit"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "المسح مافيهوش ترتيب غلط.",
+     "en": "Deleting has no wrong order."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "cache-aside وقفل الهجمة وتخزين \"مش موجود\" والعمل من غير Redis.",
+     "en": "cache-aside, the stampede lock, caching \"not found\", and working without Redis."
+    },
+    "inYourProject": {
+     "ar": "صفحة مكتب عاملة إعلان ممول مش هتوقّع Neon.",
+     "en": "An office page running a paid ad will not bring Neon down."
+    },
+    "next": {
+     "ar": "أسرع طلب هو اللي ما بيتبعتش: HTTP caching.",
+     "en": "The fastest request is the one never sent: HTTP caching."
+    }
+   },
+   "packages": [
+    "redis"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-15-4",
+   "kind": "code",
+   "minutes": 10,
+   "title": {
+    "ar": "ETag و304",
+    "en": "ETag and 304"
+   },
+   "goal": {
+    "ar": "الموبايل ما ينزّلش نفس البيانات مرتين.",
+    "en": "The phone does not download the same data twice."
+   },
+   "explain": {
+    "ar": "الـ cache مش على السيرفر بس. الموبايل والمتصفح وCloudflare كلهم بيخزنوا لو قلتلهم:\n\n- `Cache-Control: public, max-age=60`: أي حد يخزنها دقيقة\n- `Cache-Control: private, no-store`: بيانات شخصية، محدش يخزنها\n\nوالـ **ETag** بصمة للرد. الموبايل بيبعتها المرة الجاية في `If-None-Match`. لو البصمة هي هي، ترد **304** من غير جسم: \"اللي عندك لسه صح\".\n\n`URLSession` بيعمل ده **لوحده** لو السيرفر بيبعت الهيدرات. إنت بتكسب ببلاش.",
+    "en": "Caching is not only on the server. The phone, the browser and Cloudflare all store things if you tell them to:\n\n- `Cache-Control: public, max-age=60`: anyone may store it for a minute\n- `Cache-Control: private, no-store`: personal data, nobody stores it\n\nAnd an **ETag** is a fingerprint of the response. The phone sends it next time in `If-None-Match`. If the fingerprint is the same you answer **304** with no body: \"what you have is still right\".\n\n`URLSession` does this **by itself** if the server sends the headers. You win for free."
+   },
+   "compare": {
+    "swift": "// URLCache sends If-None-Match\n// and serves its copy on a 304",
+    "python": "if request.headers.get(\"if-none-match\") == etag:\n    return Response(status_code=304)"
+   },
+   "demo": {
+    "code": "import hashlib\nimport json\nfrom fastapi import FastAPI, Request, Response\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\nPAGE = {\"name\": \"Almadar\", \"ads\": [{\"id\": i, \"title\": f\"Listing {i}\"} for i in range(1, 41)]}\n\n@app.get(\"/offices/almadar\")\ndef office(request: Request):\n    body = json.dumps(PAGE, ensure_ascii=False).encode()\n    etag = '\"' + hashlib.sha256(body).hexdigest()[:16] + '\"'\n    headers = {\"ETag\": etag, \"Cache-Control\": \"public, max-age=60\"}\n    if request.headers.get(\"if-none-match\") == etag:\n        return Response(status_code=304, headers=headers)\n    return Response(body, media_type=\"application/json\", headers=headers)\n\nc = TestClient(app)\none = c.get(\"/offices/almadar\")\nprint(one.status_code, len(one.content), \"bytes\", one.headers[\"etag\"])\ntwo = c.get(\"/offices/almadar\", headers={\"If-None-Match\": one.headers[\"etag\"]})\nprint(two.status_code, len(two.content), \"bytes\")\nsizes = [len(one.content), len(two.content)]",
+    "language": "python",
+    "steppable": true,
+    "preview": {
+     "type": "bars",
+     "expression": "[(\"أول مرة\", sizes[0], \"بايت\"), (\"تاني مرة\", sizes[1], \"بايت\")]"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "`GET /listings/{id}` يحسب الـ ETag من `id` و`version` **من غير** ما يجهّز الجسم:\n- نفس البصمة: 304 ومن غير ما ينادي `render`\n- غير كده 200 بالهيدرات (`public, max-age=30`)\n- مش موجود 404\n\nو`GET /me/favorites` يبعت `Cache-Control: private, no-store`.",
+     "en": "`GET /listings/{id}` works out the ETag from `id` and `version` **without** preparing the body:\n- the same fingerprint: 304, without calling `render`\n- otherwise 200 with the headers (`public, max-age=30`)\n- missing: 404\n\nAnd `GET /me/favorites` sends `Cache-Control: private, no-store`."
+    },
+    "starter": "from fastapi import FastAPI, HTTPException, Request, Response\nfrom fastapi.responses import JSONResponse\n\napp = FastAPI()\nADS = {7: {\"id\": 7, \"title\": \"Flat\", \"version\": 3}}\nrenders = []\n\ndef render(ad):\n    renders.append(ad[\"id\"])      # heavy work\n    return {\"id\": ad[\"id\"], \"title\": ad[\"title\"]}\n\n@app.get(\"/listings/{listing_id}\")\ndef read(listing_id: int, request: Request):\n    return render(ADS[listing_id])\n\n@app.get(\"/me/favorites\")\ndef favorites(response: Response):\n    return [7]",
+    "checks": "from fastapi.testclient import TestClient\nc = TestClient(app, raise_server_exceptions=False)\nrenders.clear()\na = c.get(\"/listings/7\")\nT(\"200 وفيه ETag\", lambda: a.status_code == 200 and a.json()[\"title\"] == \"Flat\" and a.headers[\"etag\"].startswith('\"'))\nT(\"Cache-Control عام\", lambda: a.headers[\"cache-control\"] == \"public, max-age=30\")\nb = c.get(\"/listings/7\", headers={\"If-None-Match\": a.headers.get(\"etag\") or \"\"})\nT(\"304 من غير جسم\", lambda: b.status_code == 304 and b.content == b\"\")\nT(\"render اتنادت مرة واحدة\", lambda: len(renders) == 1, \"احسب البصمة وارجع 304 قبل render\")\ndef bump(): ADS[7][\"version\"] = 4; ADS[7][\"title\"] = \"New flat\"; return c.get(\"/listings/7\", headers={\"If-None-Match\": a.headers[\"etag\"]})\nz = bump()\nT(\"بعد التعديل 200 ببصمة جديدة\", lambda: z.status_code == 200 and z.json()[\"title\"] == \"New flat\" and z.headers[\"etag\"] != a.headers[\"etag\"])\nT(\"مش موجود 404\", lambda: c.get(\"/listings/1\").status_code == 404)\nT(\"المفضلة خاصة\", lambda: c.get(\"/me/favorites\").headers[\"cache-control\"] == \"private, no-store\")",
+    "checkLabels": {
+     "200 وفيه ETag": "200 with an ETag",
+     "Cache-Control عام": "Cache-Control is public",
+     "304 من غير جسم": "304 with no body",
+     "render اتنادت مرة واحدة": "render was called once",
+     "احسب البصمة وارجع 304 قبل render": "Work out the fingerprint and return 304 before render",
+     "بعد التعديل 200 ببصمة جديدة": "After an edit, 200 with a new fingerprint",
+     "مش موجود 404": "Missing gives 404",
+     "المفضلة خاصة": "Favourites are private"
+    },
+    "solution": "from fastapi import FastAPI, HTTPException, Request, Response\nfrom fastapi.responses import JSONResponse\n\napp = FastAPI()\nADS = {7: {\"id\": 7, \"title\": \"Flat\", \"version\": 3}}\nrenders = []\n\ndef render(ad):\n    renders.append(ad[\"id\"])      # heavy work\n    return {\"id\": ad[\"id\"], \"title\": ad[\"title\"]}\n\n@app.get(\"/listings/{listing_id}\")\ndef read(listing_id: int, request: Request):\n    ad = ADS.get(listing_id)\n    if ad is None:\n        raise HTTPException(404, \"Listing not found\")\n    etag = f'\"listing-{ad[\"id\"]}-v{ad[\"version\"]}\"'\n    headers = {\"ETag\": etag, \"Cache-Control\": \"public, max-age=30\"}\n    if request.headers.get(\"if-none-match\") == etag:\n        return Response(status_code=304, headers=headers)\n    return JSONResponse(render(ad), headers=headers)\n\n@app.get(\"/me/favorites\")\ndef favorites(response: Response):\n    response.headers[\"Cache-Control\"] = \"private, no-store\"\n    return [7]",
+    "hints": [
+     {
+      "ar": "البصمة: `f'\"listing-{ad[\"id\"]}-v{ad[\"version\"]}\"'`، والتنصيص جوه النص جزء منها.",
+      "en": "The fingerprint: `f'\"listing-{ad[\"id\"]}-v{ad[\"version\"]}\"'`, and the quotes inside the text are part of it."
+     },
+     {
+      "ar": "`return JSONResponse(render(ad), headers=headers)`",
+      "en": "`return JSONResponse(render(ad), headers=headers)`"
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "بتسأل زميلك \"التقرير بتاعي نسخة 3، فيه أحدث؟\". يقولك \"لأ، شغال\" في كلمة، بدل ما يطبعلك 40 صفحة تاني تطلع هي هي.",
+     "en": "You ask a colleague \"my report is version 3, is there a newer one?\". He says \"no, it is fine\" in a word, instead of printing 40 pages again that turn out the same."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "`/me` فيه بيانات المستخدم وحطيت `public, max-age=600`. مين المتضرر؟",
+     "en": "`/me` holds the user's data and you set `public, max-age=600`. Who gets hurt?"
+    },
+    "options": [
+     {
+      "ar": "محدش",
+      "en": "Nobody"
+     },
+     {
+      "ar": "أي مستخدم بعده على نفس الـ CDN ممكن يستلم بياناته",
+      "en": "Any user after them on the same CDN may receive their data"
+     },
+     {
+      "ar": "السيرفر",
+      "en": "The server"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "public يعني \"وزّعها\".",
+     "en": "public means \"hand it out\"."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "Cache-Control وETag و304.",
+     "en": "Cache-Control, ETag and 304."
+    },
+    "inYourProject": {
+     "ar": "باقة إنترنت العميل وبطارية موبايله هيشكروك، وCloudflare هترد بدالك.",
+     "en": "The customer's data plan and phone battery will thank you, and Cloudflare will answer for you."
+    },
+    "next": {
+     "ar": "نجمعهم في صفحة مكتب.",
+     "en": "Next we combine them in an office page."
+    }
+   },
+   "packages": [
+    "fastapi[standard]"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-15-5",
+   "kind": "code",
+   "minutes": 18,
+   "floorProject": true,
+   "title": {
+    "ar": "مشروع: صفحة المكتب السريعة",
+    "en": "Project: the fast office page"
+   },
+   "goal": {
+    "ar": "من 250 ملي ثانية لأقل من 5، والتعديل بيظهر فورًا.",
+    "en": "From 250 milliseconds to under 5, with edits showing at once."
+   },
+   "explain": {
+    "ar": "3 طبقات فوق بعض، من الأقرب للعميل:\n\n1. **الموبايل**: ETag، ولو البصمة هي هي 304\n2. **Redis**: الجسم الجاهز كـ JSON\n3. **الداتابيز**: مرة كل 5 دقايق، أو بعد التعديل\n\nخزّن الجسم **وبصمته** مع بعض، فطلب 304 مايحتاجش حتى يفك الـ JSON.",
+    "en": "3 layers on top of each other, starting closest to the customer:\n\n1. **The phone**: an ETag, and a 304 if the fingerprint is the same\n2. **Redis**: the ready body as JSON\n3. **The database**: once every 5 minutes, or after an edit\n\nStore the body **and its fingerprint** together, so a 304 request does not even need to unpack the JSON."
+   },
+   "demo": {
+    "code": "from app.data import load_page\nfrom lab import seconds\n\ntimes = [round(seconds(load_page, \"almadar\") * 1000) for _ in range(3)]\nprint(\"every visit without cache:\", times, \"ms\")",
+    "language": "python",
+    "files": {
+     "app/data.py": "# a slow database for practice\nimport time\n\nOFFICES = {\"almadar\": {\"name\": \"Almadar\", \"version\": 1, \"ads\": [\"2-bedroom flat\", \"Full floor\"]}}\nloads = []\n\ndef load_page(slug):\n    loads.append(slug)\n    time.sleep(0.25)\n    office = OFFICES.get(slug)\n    return dict(office) if office else None\n\ndef rename(slug, name):\n    OFFICES[slug][\"name\"] = name\n    OFFICES[slug][\"version\"] += 1\n"
+    },
+    "steppable": true,
+    "preview": {
+     "type": "bars",
+     "expression": "[(f\"زيارة {i + 1}\", t, \"ms\") for i, t in enumerate(times)]"
+    }
+   },
+   "exercise": {
+    "task": {
+     "ar": "- `GET /offices/{slug}/page`: cache-aside في Redis (300 ثانية)، وETag، و304، و`public, max-age=60`. مكتب وهمي 404 ويتخزن 30 ثانية\n- `PATCH /offices/{slug}` بجسم `{\"name\": ...}`: 204، والصفحة تتحدّث فورًا\n- لو Redis واقع الصفحة تفضل شغالة",
+     "en": "- `GET /offices/{slug}/page`: cache-aside in Redis (300 seconds), an ETag, 304, and `public, max-age=60`. An unknown office gives 404 and is cached for 30 seconds\n- `PATCH /offices/{slug}` with the body `{\"name\": ...}`: 204, and the page updates at once\n- if Redis is down the page keeps working"
+    },
+    "starter": "import hashlib\nimport json\nimport redis\nfrom fastapi import FastAPI, HTTPException, Request, Response\nfrom pydantic import BaseModel\nfrom app.data import OFFICES, load_page, rename\n\napp = FastAPI()\nr = redis.Redis(decode_responses=True)\n\nclass OfficePatch(BaseModel):\n    name: str\n\n@app.get(\"/offices/{slug}/page\")\ndef page(slug: str, request: Request):\n    return load_page(slug)",
+    "files": {
+     "app/data.py": "# a slow database for practice\nimport time\n\nOFFICES = {\"almadar\": {\"name\": \"Almadar\", \"version\": 1, \"ads\": [\"2-bedroom flat\", \"Full floor\"]}}\nloads = []\n\ndef load_page(slug):\n    loads.append(slug)\n    time.sleep(0.25)\n    office = OFFICES.get(slug)\n    return dict(office) if office else None\n\ndef rename(slug, name):\n    OFFICES[slug][\"name\"] = name\n    OFFICES[slug][\"version\"] += 1\n"
+    },
+    "checks": "from fastapi.testclient import TestClient\nfrom app.data import loads\nfrom lab import advance, seconds\nc = TestClient(app, raise_server_exceptions=False)\nr.flushdb(); loads.clear()\nU = \"/offices/almadar/page\"\na = c.get(U)\nT(\"أول زيارة 200\", lambda: a.status_code == 200 and a.json()[\"name\"] == \"Almadar\")\nT(\"التانية أسرع من 10ms\", lambda: seconds(c.get, U) < 0.01)\nT(\"الداتابيز مرة واحدة\", lambda: len(loads) == 1)\nT(\"ETag وCache-Control\", lambda: a.headers[\"etag\"].startswith('\"') and a.headers[\"cache-control\"] == \"public, max-age=60\")\nT(\"304 من غير جسم\", lambda: c.get(U, headers={\"If-None-Match\": a.headers[\"etag\"]}).status_code == 304)\np = c.patch(\"/offices/almadar\", json={\"name\": \"Almadar Real Estate\"})\nb = c.get(U, headers={\"If-None-Match\": a.headers.get(\"etag\") or \"\"})\nT(\"التعديل 204 وبيظهر فورًا\", lambda: p.status_code == 204 and b.status_code == 200 and b.json()[\"name\"] == \"Almadar Real Estate\")\ndef ghost(): k = len(loads); s = [c.get(\"/offices/ghost/page\").status_code for _ in range(3)]; return s, len(loads) - k\nT(\"وهمي 404 ومتخزن\", lambda: ghost() == ([404] * 3, 1))\nclass Dead:\n    def __getattr__(self, n):\n        def boom(*a, **k): raise redis.ConnectionError(\"down\")\n        return boom\ndef dead():\n    global r\n    old, r = r, Dead()\n    try: return c.get(U).status_code, c.patch(\"/offices/almadar\", json={\"name\": \"S\"}).status_code\n    finally: r = old\nT(\"Redis واقع والموقع شغال\", lambda: dead() == (200, 204))",
+    "checkLabels": {
+     "أول زيارة 200": "The first visit gives 200",
+     "التانية أسرع من 10ms": "The second is faster than 10ms",
+     "الداتابيز مرة واحدة": "The database is used once",
+     "ETag وCache-Control": "ETag and Cache-Control",
+     "304 من غير جسم": "304 with no body",
+     "التعديل 204 وبيظهر فورًا": "The edit gives 204 and shows at once",
+     "وهمي 404 ومتخزن": "An unknown one gives 404 and is cached",
+     "Redis واقع والموقع شغال": "Redis is down and the site works"
+    },
+    "preview": {
+     "type": "phoneRequest",
+     "method": "GET",
+     "path": "/offices/almadar/page"
+    },
+    "solution": "import hashlib\nimport json\nimport redis\nfrom fastapi import FastAPI, HTTPException, Request, Response\nfrom pydantic import BaseModel\nfrom app.data import OFFICES, load_page, rename\n\napp = FastAPI()\nr = redis.Redis(decode_responses=True)\n\nclass OfficePatch(BaseModel):\n    name: str\n\ndef key_of(slug: str) -> str:\n    return f\"aqar:page:v1:{slug}\"\n\ndef build(slug: str) -> dict:\n    data = load_page(slug)\n    if data is None:\n        return {\"missing\": True}\n    body = json.dumps(data, ensure_ascii=False)\n    return {\"body\": body, \"etag\": '\"' + hashlib.sha256(body.encode()).hexdigest()[:16] + '\"'}\n\ndef cached_page(slug: str) -> dict:\n    try:\n        saved = r.get(key_of(slug))\n        if saved is not None:\n            return json.loads(saved)\n    except redis.RedisError:\n        return build(slug)\n    entry = build(slug)\n    r.set(key_of(slug), json.dumps(entry), ex=30 if entry.get(\"missing\") else 300)\n    return entry\n\n@app.get(\"/offices/{slug}/page\")\ndef page(slug: str, request: Request):\n    entry = cached_page(slug)\n    if entry.get(\"missing\"):\n        raise HTTPException(404, \"Office not found\")\n    headers = {\"ETag\": entry[\"etag\"], \"Cache-Control\": \"public, max-age=60\"}\n    if request.headers.get(\"if-none-match\") == entry[\"etag\"]:\n        return Response(status_code=304, headers=headers)\n    return Response(entry[\"body\"], media_type=\"application/json\", headers=headers)\n\n@app.patch(\"/offices/{slug}\", status_code=204)\ndef update(slug: str, data: OfficePatch):\n    if slug not in OFFICES:\n        raise HTTPException(404, \"Office not found\")\n    rename(slug, data.name)\n    try:\n        r.delete(key_of(slug))\n    except redis.RedisError:\n        pass",
+    "hints": [
+     {
+      "ar": "خزّن قاموس فيه `body` و`etag` مع بعض، والوهمي `{\"missing\": True}`.",
+      "en": "Store a dictionary with `body` and `etag` together, and `{\"missing\": True}` for an unknown one."
+     },
+     {
+      "ar": "قسّم الشغل: `build` من الداتابيز، و`cached_page` فوقها Redis، والمسار فوقهم HTTP.",
+      "en": "Split the work: `build` from the database, `cached_page` on top of it for Redis, and the route on top of both for HTTP."
+     },
+     {
+      "ar": "التعديل: `rename` الأول وبعدين `r.delete`.",
+      "en": "Editing: `rename` first, and then `r.delete`."
+     }
+    ]
+   },
+   "angle": {
+    "text": {
+     "ar": "3 خطوط دفاع: جيبك (الموبايل)، ومحفظة البيت (Redis)، والبنك (الداتابيز). بتبص بالترتيب، ومابتروحش البنك غير لما الاتنين فاضيين.",
+     "en": "3 lines of defence: your pocket (the phone), the drawer at home (Redis) and the bank (the database). You look in order, and only go to the bank when the other two are empty."
+    }
+   },
+   "quiz": {
+    "question": {
+     "ar": "حطيت `max-age=60` والمكتب غيّر اسمه. زائر فتح من 20 ثانية هيشوف إيه؟",
+     "en": "You set `max-age=60` and the office changed its name. What does a visitor who opened the page 20 seconds ago see?"
+    },
+    "options": [
+     {
+      "ar": "الجديد",
+      "en": "The new one"
+     },
+     {
+      "ar": "القديم لحد 40 ثانية كمان",
+      "en": "The old one for up to 40 more seconds"
+     },
+     {
+      "ar": "خطأ",
+      "en": "An error"
+     }
+    ],
+    "answer": 1,
+    "why": {
+     "ar": "متصفحه مش بيسأل أصلًا. عشان كده max-age صغيرة للحاجات اللي بتتغير.",
+     "en": "Their browser does not even ask. That is why max-age stays small for things that change."
+    }
+   },
+   "wrap": {
+    "learned": {
+     "ar": "3 طبقات cache ومسح صح.",
+     "en": "3 cache layers and proper clearing."
+    },
+    "inYourProject": {
+     "ar": "قيس صفحة مكتب حقيقية قبل وبعد، والرقم ده يتحط في عرضك للمكاتب.",
+     "en": "Measure a real office page before and after. That number goes in your pitch to offices."
+    },
+    "next": {
+     "ar": "اختبار المصعد.",
+     "en": "The lift test."
+    }
+   },
+   "packages": [
+    "fastapi[standard]",
+    "pydantic",
+    "redis"
+   ],
+   "usesLab": true,
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "test": [
+  {
+   "id": "py-15-test-1",
+   "kind": "code",
+   "title": {
+    "ar": "الأكثر بحثًا",
+    "en": "Most searched"
+   },
+   "task": {
+    "ar": "اكتب في Redis:\n- `log_search(text, hour)`: يوحّد النص (شيل المسافات الزيادة وحروف صغيرة) ويزوّد عدّاده في الساعة دي. أقل من حرفين يتساب. والمفتاح ينتهي بعد 3 ساعات\n- `trending(hour, n=3)`: أسماء أعلى الكلمات، واللي اتبحث عنها أقل من مرتين متظهرش",
+    "en": "Write in Redis:\n- `log_search(text, hour)`: it normalizes the text (removes extra spaces, lowercase) and raises its counter for that hour. Under two letters is skipped. The key expires after 3 hours\n- `trending(hour, n=3)`: the names of the top words, and anything searched fewer than twice does not show"
+   },
+   "starter": "import redis\n\nr = redis.Redis(decode_responses=True)\n\ndef log_search(text: str, hour: str) -> None:\n    pass\n\ndef trending(hour: str, n: int = 3) -> list[str]:\n    return []\n\nfor t in [\"Hawally\", \" Hawally \", \"Bayan\", \"Salmiya\", \"Salmiya\", \"Salmiya\"]:\n    log_search(t, \"h1\")\nprint(trending(\"h1\"))",
+   "checks": "r.flushdb()\nfor t in [\"Hawally\", \" Hawally \", \"Bayan\", \"big  flat\", \"big flat\", \"BIG FLAT\", \"a\", \"\", \"Salmiya\", \"SALMIYA\", \"salmiya\", \"salmiya\"]: log_search(t, \"h1\")\nT(\"الترتيب والتوحيد\", lambda: trending(\"h1\") == [\"salmiya\", \"big flat\", \"hawally\"])\nT(\"مرة واحدة متظهرش\", lambda: \"bayan\" not in trending(\"h1\", 10))\nT(\"القصير اتساب\", lambda: \"a\" not in r.zrange(r.keys(\"*\")[0], 0, -1))\nT(\"n\", lambda: trending(\"h1\", 1) == [\"salmiya\"])\nT(\"كل ساعة لوحدها\", lambda: trending(\"h2\") == [])\nT(\"الصلاحية\", lambda: all(0 < r.ttl(k) <= 10800 for k in r.keys(\"*\")))",
+   "checkLabels": {
+    "الترتيب والتوحيد": "Order and normalizing",
+    "مرة واحدة متظهرش": "Once only does not show",
+    "القصير اتساب": "Short ones are skipped",
+    "كل ساعة لوحدها": "Each hour on its own",
+    "الصلاحية": "The expiry"
+   },
+   "solution": "import redis\n\nr = redis.Redis(decode_responses=True)\n\ndef log_search(text: str, hour: str) -> None:\n    text = \" \".join(text.lower().split())\n    if len(text) < 2:\n        return\n    key = f\"aqar:search:{hour}\"\n    r.zincrby(key, 1, text)\n    r.expire(key, 3 * 3600)\n\ndef trending(hour: str, n: int = 3) -> list[str]:\n    rows = r.zrevrange(f\"aqar:search:{hour}\", 0, n - 1, withscores=True)\n    return [text for text, count in rows if count >= 2]\n\nfor t in [\"Hawally\", \" Hawally \", \"Bayan\", \"Salmiya\", \"Salmiya\", \"Salmiya\"]:\n    log_search(t, \"h1\")\nprint(trending(\"h1\"))",
+   "packages": [
+    "redis"
+   ],
+   "verifiedOn": "web-engine"
+  },
+  {
+   "id": "py-15-test-2",
+   "kind": "code",
+   "title": {
+    "ar": "cache فيه 4 أعطال",
+    "en": "A cache with 4 bugs"
+   },
+   "task": {
+    "ar": "المكاتب بتشتكي: \"الصفحة التانية نفس الأولى\"، و\"مكتب شاف عملاء مكتب تاني\"، و\"مسحت إعلان ولسه ظاهر\"، والرام بتزيد كل يوم. الدالة `leads_page` فيها الأربع أعطال. صلّحها وصلّح `add_lead`.",
+    "en": "The offices complain: \"the second page is the same as the first\", \"an office saw another office's customers\", \"I deleted a listing and it still shows\", and memory grows every day. The function `leads_page` has all four bugs. Fix it, and fix `add_lead`."
+   },
+   "starter": "import json\nimport redis\n\nr = redis.Redis(decode_responses=True)\nLEADS = {1: [f\"Client {i}\" for i in range(1, 8)], 2: [\"Sedra client\"]}\nloads = []\n\ndef leads_page(office_id: int, page: int = 1, size: int = 3) -> list[str]:\n    saved = r.get(\"leads\")\n    if saved:\n        return json.loads(saved)\n    loads.append(office_id)\n    rows = LEADS[office_id][(page - 1) * size : page * size]\n    r.set(\"leads\", json.dumps(rows))\n    return rows\n\ndef add_lead(office_id: int, name: str) -> None:\n    LEADS[office_id].insert(0, name)\n\nprint(leads_page(1), leads_page(1, 2), leads_page(2))",
+   "checks": "r.flushdb(); loads.clear()\nT(\"الصفحات مختلفة\", lambda: (leads_page(1), leads_page(1, 2)) == ([\"Client 1\", \"Client 2\", \"Client 3\"], [\"Client 4\", \"Client 5\", \"Client 6\"]))\nT(\"كل مكتب بعملائه\", lambda: leads_page(2) == [\"Sedra client\"])\ndef hits(): k = len(loads); leads_page(1); leads_page(1, 2); leads_page(2); return len(loads) - k\nT(\"لسه بيستخدم الـ cache\", lambda: hits() == 0)\nT(\"الحجم في المفتاح\", lambda: len(leads_page(1, 1, 5)) == 5)\ndef fresh(): add_lead(1, \"New\"); return leads_page(1)[0], leads_page(1, 2)[0]\nT(\"الجديد يظهر في كل الصفحات\", lambda: fresh() == (\"New\", \"Client 3\"), \"امسح كل مفاتيح المكتب، أو زوّد رقم نسخة في المفتاح\")\ndef other(): k = len(loads); leads_page(2); return len(loads) - k\nT(\"المكتب التاني ما اتأثرش\", lambda: other() == 0)\nT(\"كل صفحة ليها صلاحية\", lambda: all(r.ttl(k) != -1 for k in r.keys(\"*leads*\") if \":ver\" not in k))",
+   "checkLabels": {
+    "الصفحات مختلفة": "The pages are different",
+    "كل مكتب بعملائه": "Each office sees its own customers",
+    "لسه بيستخدم الـ cache": "It still uses the cache",
+    "الحجم في المفتاح": "The size is in the key",
+    "الجديد يظهر في كل الصفحات": "A new one shows on every page",
+    "امسح كل مفاتيح المكتب، أو زوّد رقم نسخة في المفتاح": "Delete all the office's keys, or put a version number in the key",
+    "المكتب التاني ما اتأثرش": "The other office was not affected",
+    "كل صفحة ليها صلاحية": "Every page has an expiry"
+   },
+   "solution": "import json\nimport redis\n\nr = redis.Redis(decode_responses=True)\nLEADS = {1: [f\"Client {i}\" for i in range(1, 8)], 2: [\"Sedra client\"]}\nloads = []\n\ndef leads_page(office_id: int, page: int = 1, size: int = 3) -> list[str]:\n    key = f\"aqar:leads:{office_id}:{page}:{size}\"\n    saved = r.get(key)\n    if saved is not None:\n        return json.loads(saved)\n    loads.append(office_id)\n    rows = LEADS[office_id][(page - 1) * size : page * size]\n    r.set(key, json.dumps(rows), ex=300)\n    return rows\n\ndef add_lead(office_id: int, name: str) -> None:\n    LEADS[office_id].insert(0, name)\n    for key in r.scan_iter(match=f\"aqar:leads:{office_id}:*\"):\n        r.delete(key)\n\nprint(leads_page(1), leads_page(1, 2), leads_page(2))",
+   "packages": [
+    "redis"
+   ],
+   "verifiedOn": "web-engine"
+  }
+ ],
+ "mission": {
+  "title": {
+   "ar": "رقم قبل ورقم بعد",
+   "en": "A number before and a number after"
+  },
+  "why": {
+   "ar": "السرعة رقم، مش إحساس.",
+   "en": "Speed is a number, not a feeling."
+  },
+  "steps": [
+   {
+    "ar": "قيس صفحة مكتب حقيقية في AqarFinder: من أدوات المطور خد وقت أول طلب HTML وأبطأ طلب بيانات، 3 مرات، وخد الوسيط.",
+    "en": "Measure a real office page in AqarFinder: from the developer tools take the time of the first HTML request and of the slowest data request, 3 times, and use the median."
+   },
+   {
+    "ar": "شوف هيدر `Cache-Control` و`cf-cache-status` على الصفحة. لو `DYNAMIC` يبقى Cloudflare مش بتخزنها.",
+    "en": "Look at the `Cache-Control` and `cf-cache-status` headers on the page. `DYNAMIC` means Cloudflare is not storing it."
+   },
+   {
+    "ar": "في aqar-api: شغّل Redis محلي، وضيف cache-aside لصفحة المكتب مع مسح عند التعديل.",
+    "en": "In aqar-api: run Redis locally and add cache-aside to the office page, with clearing on every edit."
+   },
+   {
+    "ar": "ضيف ETag وجرّبه من سويفت: اطبع `(response as? HTTPURLResponse)?.statusCode` مرتين.",
+    "en": "Add the ETag and try it from Swift: print `(response as? HTTPURLResponse)?.statusCode` twice."
+   }
+  ],
+  "question": {
+   "ar": "الرقم قبل كام وبعد كام؟",
+   "en": "What was the number before, and after?"
+  },
+  "snippets": [
+   {
+    "title": {
+     "ar": "Redis على الماك",
+     "en": "Redis on the Mac"
+    },
+    "code": "docker run -d --name aqar-redis -p 6379:6379 redis:8-alpine\nuv add redis",
+    "language": "sh"
+   },
+   {
+    "title": {
+     "ar": "قياس من الطرفية",
+     "en": "Measuring from the terminal"
+    },
+    "code": "for i in 1 2 3; do\n  curl -s -o /dev/null -w \"%{http_code} %{time_total}s\\n\" http://127.0.0.1:8000/offices/almadar/page\ndone",
+    "language": "sh"
+   }
+  ]
+ },
+ "references": [
+  {
+   "title": "Redis: commands",
+   "url": "https://redis.io/docs/latest/commands/"
+  },
+  {
+   "title": "MDN: HTTP caching",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching"
+  }
+ ]
+}
