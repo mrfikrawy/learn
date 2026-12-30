@@ -37,9 +37,14 @@ jobs:
           path: out/
 
   mac:
-    name: Mac app, PreviewHost and the canvas
-    runs-on: macos-latest
-    timeout-minutes: 75
+    name: Mac app, PreviewHost and the canvas (${{ matrix.runner }})
+    # Apple silicon runners are often short of capacity; the Intel runner is a second chance.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain and simulators
@@ -117,5 +122,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mac
+          name: mac-${{ matrix.runner }}
           path: out/
