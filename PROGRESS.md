@@ -22,8 +22,11 @@ checked on his Mac.
 - Python runtime: Redis in memory behind the real client, one console for stdout and stderr,
   `datetime.now()` on the lesson clock, a note when output is cut, a universal hashed lock.
 - IDEKit: the source theme (fallback colours, reads `.xccolortheme`).
-- CI on GitHub: Linux Python proof; macOS packages, Python through the app's runner, both
-  Xcode targets, the sample lesson proof, ten timed edits, a canvas tap, crash and loop faults.
+- CI on GitHub: Linux Python proof (green, 94 of 94); macOS packages, Python through the app's
+  runner, both Xcode targets, the sample lesson proof, ten timed edits, a canvas tap, crash and
+  loop faults. One macOS run got a machine: CourseKit and IDEKit tests passed and Runtimes
+  compiled, then the process runner hung (fixed since). PreviewHost, the app and Probe have not
+  been compiled yet; see `docs/m0.md`.
 
 ## Next
 
