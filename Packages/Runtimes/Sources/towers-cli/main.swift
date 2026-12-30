@@ -175,7 +175,7 @@ func lessonFile(_ arguments: Arguments) throws -> SwiftLessonProof.Lesson {
 
 func startCanvas(_ arguments: Arguments) async throws -> (LessonBuilder, Canvas) {
     let toolchain = try await SwiftToolchain.find()
-    let simulator = try await Simulator.pick(named: arguments.options["device"])
+    let simulator = try await Simulator.pick(named: arguments.options["device"], notNewerThan: toolchain.sdkVersion)
     let osVersion = simulator.device.osVersion
     let deployment = osVersion.isEmpty || toolchain.sdkVersion.compare(osVersion, options: .numeric) == .orderedAscending
         ? toolchain.sdkVersion : osVersion

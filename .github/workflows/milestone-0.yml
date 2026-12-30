@@ -47,6 +47,11 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - name: Newest Xcode on the runner
+        run: |
+          ls -d /Applications/Xcode*.app
+          newest=$(ls -d /Applications/Xcode_*.app | grep -iv beta | sort -V | tail -1)
+          [ -n "$newest" ] && sudo xcode-select -s "$newest"
       - name: Toolchain and simulators
         run: |
           mkdir -p out

@@ -57,8 +57,13 @@ public struct Simulator: Sendable {
     }
 
     /// A booted iPhone if there is one, else the newest iPhone on the newest iOS.
-    public static func pick(named name: String? = nil) async throws -> Simulator {
-        let phones = try await devices().filter { $0.runtime.contains("iOS") && $0.name.contains("iPhone") }
+    /// - newest: the SDK's iOS version; simulators on a newer iOS than the SDK are left out.
+    public static func pick(named name: String? = nil, notNewerThan newest: String? = nil) async throws -> Simulator {
+        var phones = try await devices().filter { $0.runtime.contains("iOS") && $0.name.contains("iPhone") }
+        if let newest {
+            let fitting = phones.filter { $0.osVersion.compare(newest, options: .numeric) != .orderedDescending }
+            if !fitting.isEmpty { phones = fitting }
+        }
         if let name, let match = phones.first(where: { $0.name == name || $0.udid == name }) {
             return Simulator(device: match)
         }
