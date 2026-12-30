@@ -242,15 +242,24 @@ public enum ProcessRunner {
         }
     }
 
+    /// Reads a pipe to its end on a thread of its own. A blocking read cannot miss the end of the
+    /// pipe, and nothing has to keep a file handle alive while the program runs.
     private static func read(_ fd: Int32, into collector: Collector, as stream: ProcessStream) {
-        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-        handle.readabilityHandler = { handle in
-            let data = handle.availableData
-            if data.isEmpty {
-                handle.readabilityHandler = nil
+        DispatchQueue.global(qos: .userInitiated).async {
+            let size = 64 * 1024
+            let buffer = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16)
+            defer {
+                buffer.deallocate()
+                close(fd)
                 collector.closed()
-            } else {
-                collector.append(data, to: stream)
+            }
+            while true {
+                let count = Darwin.read(fd, buffer, size)
+                if count > 0 {
+                    collector.append(Data(bytes: buffer, count: count), to: stream)
+                } else if count == 0 || errno != EINTR {
+                    return
+                }
             }
         }
     }

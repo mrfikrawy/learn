@@ -68,16 +68,19 @@ jobs:
         if: success() || failure()
       - name: Make the private Python the way the app does
         if: success() || failure()
+        timeout-minutes: 15
         run: |
           Packages/Runtimes/.build/debug/towers-cli python-setup \
             --lock tools/python-env/requirements.lock --root "$RUNNER_TEMP/python"
       - name: Runtimes tests (with the private Python)
         if: success() || failure()
+        timeout-minutes: 10
         env:
           TOWERS_PYTHON: ${{ runner.temp }}/python/venv/bin/python
         run: swift test --package-path Packages/Runtimes
       - name: Python lessons through the app's runner
         if: success() || failure()
+        timeout-minutes: 15
         run: |
           mkdir -p out
           Packages/Runtimes/.build/debug/towers-cli python-verify \
@@ -85,6 +88,7 @@ jobs:
             --out out/python-proof-mac.md
       - name: Python faults (endless loop, flood, crash, ⌘.)
         if: success() || failure()
+        timeout-minutes: 5
         run: |
           Packages/Runtimes/.build/debug/towers-cli python-faults \
             --python "$RUNNER_TEMP/python/venv/bin/python" --tools tools
@@ -103,18 +107,21 @@ jobs:
             -derivedDataPath build/host CODE_SIGNING_ALLOWED=NO build 2>&1 | tee out/xcodebuild-host.log | tail -40
       - name: Prove the sample SwiftUI lesson (sw-03-2)
         if: success() || failure()
+        timeout-minutes: 20
         run: |
           Packages/Runtimes/.build/debug/towers-cli swift-verify \
             --host-app build/host/Build/Products/Debug-iphonesimulator/PreviewHost.app \
             --lesson content/swiftui/floor-03-lesson-2.json 2>&1 | tee out/swift-verify.txt
       - name: Time ten edits in the canvas
         if: success() || failure()
+        timeout-minutes: 20
         run: |
           Packages/Runtimes/.build/debug/towers-cli canvas-timing \
             --host-app build/host/Build/Products/Debug-iphonesimulator/PreviewHost.app \
             --lesson content/swiftui/floor-03-lesson-2.json --edits 10 --out out/canvas 2>&1 | tee out/canvas-timing.txt
       - name: Crash and endless loop in body
         if: success() || failure()
+        timeout-minutes: 15
         run: |
           Packages/Runtimes/.build/debug/towers-cli canvas-faults \
             --host-app build/host/Build/Products/Debug-iphonesimulator/PreviewHost.app \
